@@ -1,0 +1,3 @@
+// CONVEX_URL comes from Config/Local.xcconfig (git-ignored). See Config/Local.example.xcconfig.
+CONVEX_URL =
+#include? "Local.xcconfig"

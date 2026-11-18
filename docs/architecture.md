@@ -649,6 +649,11 @@ ios/
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
 - **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
 - **UI rules from the decisions**: no tab bar, standard components, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
+- **As built (milestone 1)**:
+  - The package lives at `ios/RentacuentaCore` (not `ios/Packages/RentacuentaCore`). The Convex client is `https://github.com/get-convex/convex-swift` 0.8.2 or later, product `ConvexMobile`.
+  - Core splits the backend into two protocols. `ConvexTransport` (mutation and subscribe by function name, with `WireValue` arguments that only allow string, Double and Bool) is implemented in the app by `ConvexMobileTransport`. `RentacuentaAPI` has one typed method per backend function. `ConvexAPI` implements it on top of the transport, and `FakeAPI` implements it in memory for previews, unit tests and UI tests.
+  - `CONVEX_URL` comes from `ios/Config/Local.xcconfig` (git-ignored, copied from `Local.example.xcconfig`). Release also reads `ios/Config/Release.local.xcconfig` for the prod URL. With no URL, the app runs in demo mode on `FakeAPI`. The launch argument `-useFakeBackend` (plus `-fakeSeed empty|landlord|landlordWithLease`) forces the fake backend, which the XCUITests use.
+  - TestFlight: `ios/scripts/testflight.sh` (archive, export, upload; pass `--skip-upload` to stop after the export). Team ID `497964PB6L`.
 
 ---
 

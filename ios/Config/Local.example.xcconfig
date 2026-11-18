@@ -1,0 +1,3 @@
+// Copy to Config/Local.xcconfig (git-ignored) and set your Convex deployment URL.
+// "//" starts a comment in xcconfig files, so the URL is written with $() between the slashes.
+CONVEX_URL = https:/$()/your-deployment.convex.cloud

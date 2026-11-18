@@ -1,0 +1,95 @@
+import RentacuentaCore
+import SwiftUI
+
+struct CuentaView: View {
+  @Environment(AppModel.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  @State private var confirmLogout = false
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        if let user = model.me?.user {
+          Section {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(user.name).font(.headline)
+              Text(Phone.display(user.phone)).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+          }
+        }
+        Section {
+          Picker("Modo", selection: modeBinding) {
+            Text("Casero").tag(AppMode.landlord)
+            Text("Inquilino").tag(AppMode.tenant)
+          }
+          .pickerStyle(.segmented)
+          .accessibilityIdentifier("cuenta.mode")
+        } header: {
+          Text("¿Cómo quieres usar la app?")
+        } footer: {
+          Text("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
+        }
+        Section {
+          Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("cuenta.logout")
+        }
+        Section {
+          LabeledContent("Versión", value: Self.version)
+          if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.").foregroundStyle(.secondary) }
+        }
+      }
+      .navigationTitle("Cuenta")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Listo") { dismiss() }.accessibilityIdentifier("cuenta.done")
+        }
+      }
+      .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
+        Button("Cerrar sesión", role: .destructive) {
+          dismiss()
+          Task { await model.logOut() }
+        }
+        .accessibilityIdentifier("cuenta.logout.confirm")
+        Button("Cancelar", role: .cancel) {}
+      }
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  private var modeBinding: Binding<AppMode> {
+    Binding(
+      get: { model.mode },
+      set: { newMode in
+        guard newMode != model.mode else { return }
+        dismiss()
+        Task { await model.switchMode(to: newMode) }
+      })
+  }
+
+  private static var version: String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+    let build = info?["CFBundleVersion"] as? String ?? "?"
+    return "\(short) (\(build))"
+  }
+}
+
+struct MiRentaView: View {
+  var body: some View {
+    NavigationStack {
+      ContentUnavailableView {
+        Label("Mi renta", systemImage: "house")
+      } description: {
+        Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+      }
+      .accessibilityIdentifier("mirenta.placeholder")
+      .navigationTitle("Mi renta")
+      .toolbar {
+        ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
+      }
+    }
+  }
+}

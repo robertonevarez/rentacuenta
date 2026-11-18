@@ -1,0 +1,387 @@
+import Foundation
+
+public enum AppMode: String, Codable, Sendable, CaseIterable {
+  case landlord, tenant
+}
+
+public struct UserSummary: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let phone: String
+  public let name: String
+  public let lastMode: AppMode?
+
+  public init(id: String, phone: String, name: String, lastMode: AppMode? = nil) {
+    self.id = id
+    self.phone = phone
+    self.name = name
+    self.lastMode = lastMode
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", phone, name, lastMode }
+}
+
+public struct AuthSuccess: Decodable, Sendable, Equatable {
+  public let sessionToken: String
+  public let user: UserSummary
+
+  public init(sessionToken: String, user: UserSummary) {
+    self.sessionToken = sessionToken
+    self.user = user
+  }
+}
+
+/// `auth.logIn` returns failures as values so the backend can persist the failure counter.
+public enum LoginOutcome: Decodable, Sendable, Equatable {
+  case success(AuthSuccess)
+  case wrongPin(attemptsLeft: Int)
+  case locked(until: Date)
+  case noAccount
+  case unknown(reason: String)
+
+  enum CodingKeys: String, CodingKey { case ok, reason, attemptsLeft, lockedUntil }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    if try c.decode(Bool.self, forKey: .ok) {
+      self = .success(try AuthSuccess(from: decoder))
+      return
+    }
+    let reason = try c.decode(String.self, forKey: .reason)
+    switch reason {
+    case "PIN_INCORRECTO": self = .wrongPin(attemptsLeft: try c.wireIntIfPresent(.attemptsLeft) ?? 0)
+    case "BLOQUEADO": self = .locked(until: try c.wireDateIfPresent(.lockedUntil) ?? .distantFuture)
+    case "NO_EXISTE": self = .noAccount
+    default: self = .unknown(reason: reason)
+    }
+  }
+}
+
+public struct PendingInvite: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let fromName: String
+  public let unitLabel: String
+  public let rentCentavos: Int
+  public let dueDay: Int
+  public let startDate: String
+
+  public init(id: String, fromName: String, unitLabel: String, rentCentavos: Int, dueDay: Int, startDate: String) {
+    self.id = id
+    self.fromName = fromName
+    self.unitLabel = unitLabel
+    self.rentCentavos = rentCentavos
+    self.dueDay = dueDay
+    self.startDate = startDate
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", fromName, unitLabel, rentCentavos, dueDay, startDate }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    fromName = try c.decode(String.self, forKey: .fromName)
+    unitLabel = try c.decode(String.self, forKey: .unitLabel)
+    rentCentavos = try c.wireInt(.rentCentavos)
+    dueDay = try c.wireInt(.dueDay)
+    startDate = try c.decode(String.self, forKey: .startDate)
+  }
+}
+
+public struct MeInfo: Decodable, Sendable, Equatable {
+  public let user: UserSummary
+  public let isLandlord: Bool
+  public let isTenant: Bool
+  public let pendingInvites: [PendingInvite]
+
+  public init(user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = []) {
+    self.user = user
+    self.isLandlord = isLandlord
+    self.isTenant = isTenant
+    self.pendingInvites = pendingInvites
+  }
+}
+
+public enum ChargeStatus: String, Decodable, Sendable {
+  case scheduled, sent, paid, late, expired
+}
+
+public struct AttemptSummary: Decodable, Sendable, Equatable {
+  public let id: String
+  public let kind: String
+  public let status: String
+
+  enum CodingKeys: String, CodingKey { case id = "_id", kind, status }
+}
+
+public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let leaseId: String
+  public let unitLabel: String
+  public let tenantName: String
+  public let period: String
+  public let dueDate: String
+  public let amountCentavos: Int
+  public let status: ChargeStatus
+  public let paidVia: String?
+  public let paidDate: String?
+  public let badge: String
+  public let latestAttempt: AttemptSummary?
+
+  public init(
+    id: String, leaseId: String, unitLabel: String, tenantName: String, period: String, dueDate: String,
+    amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil, paidDate: String? = nil,
+    badge: String? = nil, latestAttempt: AttemptSummary? = nil
+  ) {
+    self.id = id
+    self.leaseId = leaseId
+    self.unitLabel = unitLabel
+    self.tenantName = tenantName
+    self.period = period
+    self.dueDate = dueDate
+    self.amountCentavos = amountCentavos
+    self.status = status
+    self.paidVia = paidVia
+    self.paidDate = paidDate
+    self.badge = badge ?? Badge(status: status, paidVia: paidVia).label
+    self.latestAttempt = latestAttempt
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id = "_id", leaseId, unitLabel, tenantName, period, dueDate, amountCentavos, status, paidVia, paidDate,
+      badge, latestAttempt
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    leaseId = try c.decode(String.self, forKey: .leaseId)
+    unitLabel = try c.decode(String.self, forKey: .unitLabel)
+    tenantName = try c.decode(String.self, forKey: .tenantName)
+    period = try c.decode(String.self, forKey: .period)
+    dueDate = try c.decode(String.self, forKey: .dueDate)
+    amountCentavos = try c.wireInt(.amountCentavos)
+    status = try c.decode(ChargeStatus.self, forKey: .status)
+    paidVia = try c.decodeIfPresent(String.self, forKey: .paidVia)
+    paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
+    badge = try c.decodeIfPresent(String.self, forKey: .badge) ?? Badge(status: status, paidVia: paidVia).label
+    latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
+  }
+
+  public var badgeKind: Badge { Badge(status: status, paidVia: paidVia) }
+}
+
+public struct ChargesPage: Decodable, Sendable, Equatable {
+  public let today: String
+  public let period: String
+  public let rows: [ChargeRow]
+
+  public init(today: String, period: String, rows: [ChargeRow]) {
+    self.today = today
+    self.period = period
+    self.rows = rows
+  }
+}
+
+public struct UnitItem: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public let address: String?
+  public let archived: Bool
+  public let activeLeaseId: String?
+
+  public init(id: String, label: String, address: String? = nil, archived: Bool = false, activeLeaseId: String? = nil) {
+    self.id = id
+    self.label = label
+    self.address = address
+    self.archived = archived
+    self.activeLeaseId = activeLeaseId
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", label, address, archivedAt, activeLeaseId }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    label = try c.decode(String.self, forKey: .label)
+    address = try c.decodeIfPresent(String.self, forKey: .address)
+    archived = try c.decodeIfPresent(Double.self, forKey: .archivedAt) != nil
+    activeLeaseId = try c.decodeIfPresent(String.self, forKey: .activeLeaseId)
+  }
+}
+
+public struct TenantItem: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let name: String
+  public let phone: String
+  public let hasAccount: Bool
+  public let activeLeaseIds: [String]
+
+  public init(id: String, name: String, phone: String, hasAccount: Bool = false, activeLeaseIds: [String] = []) {
+    self.id = id
+    self.name = name
+    self.phone = phone
+    self.hasAccount = hasAccount
+    self.activeLeaseIds = activeLeaseIds
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", name, phone, hasAccount, activeLeaseIds }
+}
+
+public enum BankEntity: String, Codable, Sendable, CaseIterable, Identifiable {
+  case person = "PERSON"
+  case business = "BUSINESS"
+
+  public var id: String { rawValue }
+  public var label: String {
+    switch self {
+    case .person: return "Persona física"
+    case .business: return "Persona moral"
+    }
+  }
+}
+
+public enum BankAccountStatus: String, Decodable, Sendable {
+  case registering = "REGISTERING"
+  case registerFailed = "REGISTER_FAILED"
+  case pending = "PENDING"
+  case processing = "PROCESSING"
+  case active = "ACTIVE"
+  case error = "ERROR"
+
+  public var label: String {
+    switch self {
+    case .registering: return "Registrando"
+    case .pending: return "Pendiente"
+    case .processing: return "En proceso"
+    case .active: return "Activa"
+    case .registerFailed, .error: return "Error"
+    }
+  }
+
+  public var explanation: String {
+    switch self {
+    case .registering: return "Estamos registrando tu CLABE con CoDi."
+    case .pending, .processing: return "CoDi está validando tu cuenta. Puede tardar hasta 5 días hábiles."
+    case .active: return "Lista para recibir pagos con CoDi."
+    case .registerFailed, .error: return "No se pudo registrar. Revisa la CLABE y vuelve a intentarlo."
+    }
+  }
+
+  /// Leases may point at any account that has not failed.
+  public var isUsable: Bool { self != .registerFailed && self != .error }
+
+  public var tone: BadgeTone {
+    switch self {
+    case .active: return .success
+    case .registering, .pending, .processing: return .warning
+    case .registerFailed, .error: return .danger
+    }
+  }
+}
+
+public struct BankAccount: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let alias: String
+  public let holderName: String
+  public let entity: BankEntity
+  public let clabe: String
+  public let status: BankAccountStatus
+  public let errorMessage: String?
+  public let isPeyTestAccount: Bool
+
+  public init(
+    id: String, alias: String, holderName: String, entity: BankEntity, clabe: String, status: BankAccountStatus,
+    errorMessage: String? = nil, isPeyTestAccount: Bool = false
+  ) {
+    self.id = id
+    self.alias = alias
+    self.holderName = holderName
+    self.entity = entity
+    self.clabe = clabe
+    self.status = status
+    self.errorMessage = errorMessage
+    self.isPeyTestAccount = isPeyTestAccount
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id = "_id", alias, holderName, entity, clabe, status, errorMessage, isPeyTestAccount
+  }
+}
+
+public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let unitId: String
+  public let unitLabel: String
+  public let tenantId: String
+  public let tenantName: String
+  public let bankAccountId: String
+  public let rentCentavos: Int
+  public let dueDay: Int
+  public let startDate: String
+  public let status: String
+
+  public init(
+    id: String, unitId: String, unitLabel: String, tenantId: String, tenantName: String, bankAccountId: String,
+    rentCentavos: Int, dueDay: Int, startDate: String, status: String = "active"
+  ) {
+    self.id = id
+    self.unitId = unitId
+    self.unitLabel = unitLabel
+    self.tenantId = tenantId
+    self.tenantName = tenantName
+    self.bankAccountId = bankAccountId
+    self.rentCentavos = rentCentavos
+    self.dueDay = dueDay
+    self.startDate = startDate
+    self.status = status
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id = "_id", unitId, unitLabel, tenantId, tenantName, bankAccountId, rentCentavos, dueDay, startDate, status
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    unitId = try c.decode(String.self, forKey: .unitId)
+    unitLabel = try c.decode(String.self, forKey: .unitLabel)
+    tenantId = try c.decode(String.self, forKey: .tenantId)
+    tenantName = try c.decode(String.self, forKey: .tenantName)
+    bankAccountId = try c.decode(String.self, forKey: .bankAccountId)
+    rentCentavos = try c.wireInt(.rentCentavos)
+    dueDay = try c.wireInt(.dueDay)
+    startDate = try c.decode(String.self, forKey: .startDate)
+    status = try c.decode(String.self, forKey: .status)
+  }
+}
+
+public struct NewLease: Sendable, Equatable {
+  public var unitId: String
+  public var tenantId: String
+  public var bankAccountId: String
+  public var rentCentavos: Int
+  public var dueDay: Int
+  public var startDate: String
+
+  public init(unitId: String, tenantId: String, bankAccountId: String, rentCentavos: Int, dueDay: Int, startDate: String) {
+    self.unitId = unitId
+    self.tenantId = tenantId
+    self.bankAccountId = bankAccountId
+    self.rentCentavos = rentCentavos
+    self.dueDay = dueDay
+    self.startDate = startDate
+  }
+}
+
+public struct NewBankAccount: Sendable, Equatable {
+  public var alias: String
+  public var holderName: String
+  public var clabe: String
+  public var entity: BankEntity
+
+  public init(alias: String, holderName: String, clabe: String, entity: BankEntity) {
+    self.alias = alias
+    self.holderName = holderName
+    self.clabe = clabe
+    self.entity = entity
+  }
+}

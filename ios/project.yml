@@ -1,0 +1,91 @@
+name: Rentacuenta
+options:
+  bundleIdPrefix: com.rentacuenta
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: es
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+settings:
+  base:
+    DEVELOPMENT_TEAM: 497964PB6L
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  RentacuentaCore:
+    path: RentacuentaCore
+  ConvexMobile:
+    url: https://github.com/get-convex/convex-swift
+    from: 0.8.2
+targets:
+  Rentacuenta:
+    type: application
+    platform: iOS
+    sources:
+      - Rentacuenta
+    info:
+      path: Rentacuenta/Info.plist
+      properties:
+        CFBundleDisplayName: rentacuenta
+        CFBundleDevelopmentRegion: es-MX
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CONVEX_URL: $(CONVEX_URL)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rentacuenta.app
+        PRODUCT_NAME: Rentacuenta
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    dependencies:
+      - package: RentacuentaCore
+      - package: ConvexMobile
+  RentacuentaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - RentacuentaUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rentacuenta.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: Rentacuenta
+schemes:
+  Rentacuenta:
+    build:
+      targets:
+        Rentacuenta: all
+        RentacuentaUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: RentacuentaCore/RentacuentaCoreTests
+        - RentacuentaUITests
+    archive:
+      config: Release

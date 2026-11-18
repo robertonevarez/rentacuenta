@@ -1,0 +1,140 @@
+import Foundation
+
+/// Everything the app asks of the backend. `ConvexAPI` is the live implementation and `FakeAPI`
+/// backs previews, unit tests and UI tests.
+public protocol RentacuentaAPI: Sendable {
+  func signUp(phone: String, name: String, pin: String) async throws -> AuthSuccess
+  func logIn(phone: String, pin: String) async throws -> LoginOutcome
+  func logOut(token: String) async throws
+  func me(token: String) -> AsyncThrowingStream<MeInfo, Error>
+  func setMode(token: String, mode: AppMode) async throws
+
+  func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
+  func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error>
+  func createLease(token: String, lease: NewLease) async throws -> String
+
+  func units(token: String) -> AsyncThrowingStream<[UnitItem], Error>
+  func createUnit(token: String, label: String, address: String?) async throws -> String
+
+  func tenants(token: String) -> AsyncThrowingStream<[TenantItem], Error>
+  func createTenant(token: String, name: String, phone: String) async throws -> String
+
+  func bankAccounts(token: String) -> AsyncThrowingStream<[BankAccount], Error>
+  func registerBankAccount(token: String, account: NewBankAccount) async throws -> String
+}
+
+/// Convex function names, from docs/architecture.md section 8.
+public enum ConvexFunction {
+  public static let signUp = "auth:signUp"
+  public static let logIn = "auth:logIn"
+  public static let logOut = "auth:logOut"
+  public static let me = "auth:me"
+  public static let setMode = "auth:setMode"
+  public static let chargesForLandlord = "charges:listForLandlord"
+  public static let leasesList = "leases:list"
+  public static let leasesCreate = "leases:create"
+  public static let unitsList = "units:list"
+  public static let unitsCreate = "units:create"
+  public static let tenantsList = "tenants:list"
+  public static let tenantsCreate = "tenants:create"
+  public static let bankAccountsListMine = "bankAccounts:listMine"
+  public static let bankAccountsRegister = "bankAccounts:register"
+}
+
+public struct ConvexAPI: RentacuentaAPI {
+  let transport: any ConvexTransport
+  let deviceLabel: String?
+
+  public init(transport: any ConvexTransport, deviceLabel: String? = nil) {
+    self.transport = transport
+    self.deviceLabel = deviceLabel
+  }
+
+  private func withDevice(_ args: WireArgs) -> WireArgs {
+    var args = args
+    if let deviceLabel { args["deviceLabel"] = .string(deviceLabel) }
+    return args
+  }
+
+  public func signUp(phone: String, name: String, pin: String) async throws -> AuthSuccess {
+    try await transport.mutation(
+      ConvexFunction.signUp,
+      args: withDevice(["phone": .string(phone), "name": .string(name), "pin": .string(pin)]))
+  }
+
+  public func logIn(phone: String, pin: String) async throws -> LoginOutcome {
+    try await transport.mutation(ConvexFunction.logIn, args: withDevice(["phone": .string(phone), "pin": .string(pin)]))
+  }
+
+  public func logOut(token: String) async throws {
+    let _: WireNull? = try await transport.mutation(ConvexFunction.logOut, args: ["sessionToken": .string(token)])
+  }
+
+  public func me(token: String) -> AsyncThrowingStream<MeInfo, Error> {
+    transport.subscribe(ConvexFunction.me, args: ["sessionToken": .string(token)])
+  }
+
+  public func setMode(token: String, mode: AppMode) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.setMode, args: ["sessionToken": .string(token), "mode": .string(mode.rawValue)])
+  }
+
+  public func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error> {
+    var args: WireArgs = ["sessionToken": .string(token)]
+    if let period { args["period"] = .string(period) }
+    return transport.subscribe(ConvexFunction.chargesForLandlord, args: args)
+  }
+
+  public func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error> {
+    transport.subscribe(ConvexFunction.leasesList, args: ["sessionToken": .string(token)])
+  }
+
+  public func createLease(token: String, lease: NewLease) async throws -> String {
+    try await transport.mutation(
+      ConvexFunction.leasesCreate,
+      args: [
+        "sessionToken": .string(token),
+        "unitId": .string(lease.unitId),
+        "tenantId": .string(lease.tenantId),
+        "bankAccountId": .string(lease.bankAccountId),
+        "rentCentavos": .number(Double(lease.rentCentavos)),
+        "dueDay": .number(Double(lease.dueDay)),
+        "startDate": .string(lease.startDate),
+      ])
+  }
+
+  public func units(token: String) -> AsyncThrowingStream<[UnitItem], Error> {
+    transport.subscribe(ConvexFunction.unitsList, args: ["sessionToken": .string(token)])
+  }
+
+  public func createUnit(token: String, label: String, address: String?) async throws -> String {
+    var args: WireArgs = ["sessionToken": .string(token), "label": .string(label)]
+    if let address, !address.isEmpty { args["address"] = .string(address) }
+    return try await transport.mutation(ConvexFunction.unitsCreate, args: args)
+  }
+
+  public func tenants(token: String) -> AsyncThrowingStream<[TenantItem], Error> {
+    transport.subscribe(ConvexFunction.tenantsList, args: ["sessionToken": .string(token)])
+  }
+
+  public func createTenant(token: String, name: String, phone: String) async throws -> String {
+    try await transport.mutation(
+      ConvexFunction.tenantsCreate, args: ["sessionToken": .string(token), "name": .string(name), "phone": .string(phone)])
+  }
+
+  public func bankAccounts(token: String) -> AsyncThrowingStream<[BankAccount], Error> {
+    transport.subscribe(ConvexFunction.bankAccountsListMine, args: ["sessionToken": .string(token)])
+  }
+
+  public func registerBankAccount(token: String, account: NewBankAccount) async throws -> String {
+    try await transport.mutation(
+      ConvexFunction.bankAccountsRegister,
+      args: [
+        "sessionToken": .string(token),
+        "alias": .string(account.alias),
+        "holderName": .string(account.holderName),
+        "clabe": .string(account.clabe),
+        "entity": .string(account.entity.rawValue),
+      ])
+  }
+}

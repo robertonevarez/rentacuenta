@@ -1,0 +1,36 @@
+import RentacuentaCore
+import SwiftUI
+import UIKit
+
+@main
+struct RentacuentaApp: App {
+  @State private var model = AppEnvironment.makeModel()
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environment(model)
+        .environment(\.locale, Money.locale)
+    }
+  }
+}
+
+enum AppEnvironment {
+  /// `-useFakeBackend` (UI tests, demos without a network) swaps in the in-memory backend.
+  /// `-fakeSeed <empty|landlord|landlordWithLease>` picks its starting data.
+  @MainActor
+  static func makeModel() -> AppModel {
+    let arguments = ProcessInfo.processInfo.arguments
+    if arguments.contains("-useFakeBackend") {
+      let seed = UserDefaults.standard.string(forKey: "fakeSeed").flatMap(FakeAPI.Seed.init(rawValue:)) ?? .landlord
+      let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(2), latency: .milliseconds(150))
+      return AppModel(api: api, store: InMemorySessionStore(), isDemo: true)
+    }
+    guard let url = Bundle.main.object(forInfoDictionaryKey: "CONVEX_URL") as? String, url.hasPrefix("https://") else {
+      return AppModel(api: FakeAPI(seed: .landlord), store: InMemorySessionStore(), isDemo: true)
+    }
+    let transport = ConvexMobileTransport(deploymentUrl: url)
+    return AppModel(
+      api: ConvexAPI(transport: transport, deviceLabel: UIDevice.current.model), store: KeychainSessionStore())
+  }
+}
