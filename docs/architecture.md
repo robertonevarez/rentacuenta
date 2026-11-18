@@ -1,0 +1,753 @@
+# rentacuenta: technical architecture
+
+Status: draft for review, 2026-11-17 (day 4 of the build). Source of truth for product decisions: `docs/decisions.md`. This document adds the technical design on top of it and never overrides it. Anything that had to be chosen here without a decision is listed in section 13.
+
+Facts about external systems were checked on 2026-11-17 against:
+
+- Pey API reference, version 2026-10-20: https://docs.pey.mx/docs/api/codi-api
+- Convex docs: https://docs.convex.dev
+- Next.js blog (16.4 is the current minor): https://nextjs.org/blog/next-16-4
+- Vercel Node.js versions: https://vercel.com/docs/functions/runtimes/node-js/node-js-versions
+
+---
+
+## 1. Overview and component boundaries
+
+| Component | Owns | Talks to |
+| --- | --- | --- |
+| Convex (`/convex`) | All data, all business rules, auth, money-safety guards, Pey calls (actions), Pey webhook (HTTP action), crons, the score | Pey (HTTPS out), Pey webhooks (HTTPS in), iOS app (WebSocket), Next.js server (HTTPS) |
+| iOS app (`/ios`) | UI only: landlord mode and tenant mode, Keychain session, QR rendering, PDF receipts generated on the device | Convex only, through ConvexMobile. It never calls Pey. |
+| Web (`/web`) | Server-rendered public pages: landing `/`, tenant page `/t/[token]`, lender report `/r/[token]`, sample `/r/ejemplo`, invite page `/i/[token]`, privacy notice `/privacidad` | Convex only, from the Next.js server (`fetchQuery`/`preloadQuery`). The browser needs a live Convex connection only on `/t/[token]`. |
+| Pey (`api.pey.mx`) | CoDi push (`POST /codi/pn`), CoDi QR (`POST /codi/qr`), bank account registration (`POST /bank-account`, `GET /bank-account/:id`), signed webhooks | Banxico CoDi. It holds no funds for us. Money settles directly in the landlord's CLABE. |
+
+Rules that hold across all components:
+
+- Only Convex holds secrets: the Pey key, the webhook secret and the PIN pepper. Clients hold a session token or a URL token, nothing else.
+- Every public Convex function takes its credential as an argument (`sessionToken`, or a URL `token`) and authorizes inside the function. Convex auth providers are not used.
+- Everything that touches money or Pey is an `internal*` function. Public functions only create intent rows and schedule internal actions.
+- Money is integer centavos everywhere in Convex. It becomes pesos only at the Pey boundary (`pesos = centavos / 100`) and on display.
+- "Today" means the Mexico City calendar date (`YYYY-MM-DD`). Mexico City is UTC-6 all year (no DST). The date is computed in mutations and actions as `new Date(Date.now() - 6h)` in UTC, and stored in `app_state` for queries.
+
+---
+
+## 2. Data model (`convex/schema.ts`)
+
+Conventions:
+
+- `Id<"x">` references.
+- Dates are `YYYY-MM-DD` strings in Mexico City time. Instants are `number` milliseconds since the epoch.
+- Money fields end in `Centavos` and are always `v.number()` holding an integer. Do not use `v.int64()`: Swift and JSON clients cannot send BigInt easily.
+- Phones are 10-digit strings with no country code. This is the format Pey's `phoneNumber` uses (`^[0-9]{10}$`).
+- `seeded: v.optional(v.boolean())` appears on every table the demo seed writes.
+
+### users
+One row per person. A user is a landlord, a tenant or both, depending on the data linked to them.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| phone | string | unique, 10 digits |
+| name | string | |
+| pinHash | string | base64 PBKDF2 output (see section 6) |
+| pinSalt | string | base64, 16 bytes |
+| pinIterations | number | stored so it can be raised later |
+| failedPinCount | number | resets to 0 on success or on lock |
+| lockLevel | number | 0 = never locked. 1 → 15 min, 2 → 1 h, 3 or more → 24 h. Resets to 0 on success. |
+| lockedUntil | optional number | |
+| lastMode | optional "landlord" \| "tenant" | which home screen to open ("Cobros" or "Mi renta") |
+| createdAt | number | |
+
+Indexes: `by_phone [phone]`.
+
+### sessions
+| Field | Type | Notes |
+| --- | --- | --- |
+| userId | Id<"users"> | |
+| tokenHash | string | SHA-256 of the raw token, hex. The raw token is never stored. |
+| createdAt, expiresAt, lastUsedAt | number | expiresAt = createdAt + 180 days |
+| deviceLabel | optional string | |
+
+Indexes: `by_token_hash [tokenHash]`, `by_user [userId]`.
+
+### bank_accounts
+| Field | Type | Notes |
+| --- | --- | --- |
+| landlordId | Id<"users"> | |
+| peyBankAccountId | optional string | ULID returned by Register Bank Account |
+| alias, holderName | string | Pey `alias` and `name` (legal holder name) |
+| entity | "PERSON" \| "BUSINESS" | |
+| clabe | string | 18 digits. Returned only to its owner. |
+| status | "REGISTERING" \| "REGISTER_FAILED" \| "PENDING" \| "PROCESSING" \| "ACTIVE" \| "ERROR" | the last four mirror Pey `codiStatus` |
+| errorMessage | optional string | Pey `errorMessage` or the local request error |
+| isPeyTestAccount | boolean | true when clabe = `012180015826225713` |
+| mode | "fake" \| "live" | which Pey mode registered it |
+| lastCheckedAt, activatedAt | optional number | |
+| createdAt | number | |
+
+Indexes: `by_landlord [landlordId]`, `by_pey_id [peyBankAccountId]`, `by_status [status]`.
+
+### units
+`landlordId`, `label` (for example "Depto 3"), `address` (optional string), `archivedAt` (optional number), `createdAt`. Index: `by_landlord [landlordId]`.
+
+### tenants
+This is the landlord's record of a tenant. It is linked to a `users` row once a user with that phone exists.
+
+`landlordId`, `name`, `phone`, `userId` (optional Id<"users">), `createdAt`. Indexes: `by_landlord [landlordId]`, `by_phone [phone]`, `by_user [userId]`.
+
+### leases
+| Field | Type | Notes |
+| --- | --- | --- |
+| landlordId | Id<"users"> | |
+| unitId | Id<"units"> | |
+| tenantId | Id<"tenants"> | |
+| bankAccountId | Id<"bank_accounts"> | must be ACTIVE before any charge is sent |
+| rentCentavos | number | for example 1,250,000 = $12,500.00 |
+| dueDay | number | 1-31. In shorter months the due date is clamped to the last day of the month. |
+| startDate | string | first period = month of startDate |
+| endDate | optional string | |
+| status | "active" \| "ended" | |
+| createdFrom | "landlord" \| "invite" | |
+| seeded | optional boolean | |
+
+Indexes: `by_landlord [landlordId]`, `by_tenant [tenantId]`, `by_status [status]`.
+
+### charges
+One per lease per month.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| leaseId, landlordId, tenantId | ids | landlordId and tenantId are copied in for indexing |
+| period | string | `YYYY-MM` |
+| dueDate | string | |
+| graceEndDate | string | dueDate + 3 days |
+| amountCentavos | number | normally lease.rentCentavos (see the demo note in section 13) |
+| numRef | string | 1-7 digits, unique per deployment, assigned at creation |
+| status | "scheduled" \| "sent" \| "paid" \| "late" \| "expired" | section 3 |
+| paidVia | optional "codi" \| "declared" | |
+| paidAt | optional number | from Pey `datePaid` × 1000 |
+| paidDate | optional string | Mexico City date of paidAt |
+| daysLate | optional number | max(0, paidDate − dueDate) in days |
+| paidPaymentId | optional Id<"payments"> | the payment that settled it |
+| autoDuePushAt, autoReminderPushAt | optional number | claim markers for the 08:07 job |
+| demoLive | optional boolean | the on-stage 0.01 charge |
+| seeded | optional boolean | |
+
+Indexes: `by_lease_period [leaseId, period]` (enforces uniqueness by checking before insert), `by_landlord_period [landlordId, period]`, `by_tenant [tenantId, dueDate]`, `by_status_due [status, dueDate]`, `by_due [dueDate]`, `by_num_ref [numRef]`.
+
+### payment_attempts
+One per push or QR request sent to Pey.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| chargeId | Id<"charges"> | |
+| kind | "push" \| "qr" | |
+| initiatedBy | "landlord" \| "tenant_app" \| "tenant_web" \| "cron_due" \| "cron_reminder" | |
+| initiatedByUserId | optional Id<"users"> | |
+| phone | optional string | push only |
+| amountCentavos | number | |
+| numRef | string | copied from the charge |
+| status | "created" \| "pending" \| "paid" \| "expired" \| "failed" | section 3 |
+| peyTransactionId | optional string | push: `transactionId` from the response |
+| peyCodiId | optional string | push: `codiId` (20-digit Banxico folio) |
+| peyQrId | optional string | QR: `id` (IDC) from the response |
+| qrString | optional string | QR payload rendered by the clients |
+| expirationSeconds | number | 600 for QR. For push, from env, at least 360. |
+| expiresAt | optional number | set once Pey accepts the request |
+| failureCode | optional string | guard code (section 4) or Pey `error.type` |
+| failureMessage, peyRequestId | optional string | |
+| mode | "fake" \| "live" | |
+| createdAt, sentAt, paidAt | number / optional | |
+
+Indexes: `by_charge [chargeId, createdAt]`, `by_pey_tx [peyTransactionId]`, `by_pey_qr [peyQrId]`, `by_status_expires [status, expiresAt]`.
+
+### payments
+One per confirmed CoDi transaction. This is the ledger of money received, kept separate from attempts because one QR can be paid twice.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| peyTransactionId | string | unique, the idempotency key |
+| chargeId | optional Id<"charges"> | missing when unmatched |
+| attemptId | optional Id<"payment_attempts"> | |
+| type | "codi.pn.payment_received" \| "codi.qr.payment_received" \| "seed" | |
+| amountCentavos | number | round(amount × 100) |
+| datePaid | number | ms |
+| matchedBy | "pey_id" \| "num_ref" \| "none" | |
+| isDuplicate | boolean | true when the charge was already paid. Recorded, never shown in the apps. |
+| amountMismatch | boolean | |
+| trackingKey | optional string | from `metadata.trackingKey` (the SPEI tracking key) |
+| bankAccountPeyId | optional string | |
+| webhookEventId | optional Id<"webhook_events"> | |
+| seeded | optional boolean | |
+
+Indexes: `by_pey_tx [peyTransactionId]`, `by_charge [chargeId]`.
+
+### webhook_events
+`webhookId` (string, the `webhook-id` header), `type` (string), `receivedAt` (number), `rawBody` (string, as received), `outcome` ("matched" \| "duplicate_event" \| "duplicate_payment" \| "unmatched" \| "other_env" \| "bank_account_updated" \| "ignored" \| "error"), `peyTransactionId` (optional), `paymentId` (optional), `simulated` (boolean, true for fake-Pey events). Indexes: `by_webhook_id [webhookId]`, `by_pey_tx [peyTransactionId]`. Bodies that fail signature verification are not stored. They are only logged.
+
+### declared_payments
+`chargeId`, `leaseId`, `landlordId`, `paidDate` (string), `amountCentavos`, `method` ("efectivo" \| "transferencia" \| "otro"), `note` (optional), `declaredAt`, `undoneAt` (optional). Index: `by_charge [chargeId]`, `by_lease [leaseId]`.
+
+### tenant_links
+These back the tenant web page `/t/<token>`.
+
+`tenantId`, `leaseId`, `token` (string, 22-char base64url of 16 random bytes), `createdByUserId`, `createdAt`, `revokedAt` (optional). Indexes: `by_token [token]`, `by_tenant [tenantId]`. At most one non-revoked row per tenant. The raw token is stored so the landlord can share the link again (see section 13).
+
+### share_links
+These back the lender report `/r/<token>`.
+
+`tenantUserId` (Id<"users">), `token`, `label` (optional, for example "Banco X"), `consentAt` (number), `consentTextVersion` (string), `createdAt`, `expiresAt` (createdAt + 30 days), `revokedAt` (optional), `viewCount` (number), `lastViewedAt` (optional). Indexes: `by_token [token]`, `by_tenant_user [tenantUserId]`.
+
+### invites
+These come from the tenant-invites-landlord flow.
+
+`fromUserId` (the tenant), `landlordPhone`, `landlordName` (optional), `unitLabel`, `rentCentavos`, `dueDay`, `startDate`, `token`, `status` ("pending" \| "accepted" \| "declined" \| "revoked" \| "expired"), `createdAt`, `expiresAt` (createdAt + 14 days), `acceptedByUserId` (optional), `leaseId` (optional), `respondedAt` (optional). Indexes: `by_token [token]`, `by_landlord_phone [landlordPhone, status]`, `by_from [fromUserId]`.
+
+### allowed_phones
+The push allow-list.
+
+`phone`, `label`, `addedAt`. Index: `by_phone [phone]`. Rows are written only by internal mutations (dashboard or `npx convex run`). An empty table means no push is ever sent.
+
+### app_state
+A key-value table. `key` (string), `value` (string), `updatedAt`. Index: `by_key [key]`. Keys:
+
+- `today`: the Mexico City date, written by the midnight job and by the demo reset.
+- `numRefSeq`: the last numRef issued. It runs from 1 to 9,999,999, then wraps, and any value still in use is skipped.
+- `lastMidnightRun`, `lastMorningRun`: audit markers.
+
+---
+
+## 3. State machines
+
+### Charge
+
+| From | To | Trigger | Who |
+| --- | --- | --- | --- |
+| (none) | scheduled | midnight job, lease creation, invite acceptance, demo seed | system |
+| scheduled, expired | sent | an attempt reaches `pending` | landlord "Cobrar ahora", tenant "Pagar", 08:07 job |
+| sent | expired | the last pending attempt expires and none remain pending | expiry handler or midnight sweep |
+| scheduled, sent, expired | late | midnight job when today > graceEndDate and the charge is unpaid | system |
+| scheduled, sent, expired, late | paid (`paidVia: codi`) | a verified Pey payment webhook matched to the charge | Pey |
+| scheduled, sent, expired, late | paid (`paidVia: declared`) | `declared.declare` | landlord |
+| paid (declared) | previous computed status | `declared.undo` | landlord |
+
+Additional rules:
+
+- `late` is sticky. New attempts on a late charge do not change its status. The attempt's own state shows that a request is pending.
+- `paid` is terminal for CoDi. A second payment for a paid charge is stored in `payments` with `isDuplicate: true` and the charge does not change.
+- Badge words: paid → "Pagado" (or "Pagado · declarado" when declared). scheduled, sent and expired → "Pendiente". late → "Atrasado".
+
+### Payment attempt
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | created | public mutation (`cobrarAhora`, `pagarPush`, `pagarQr`) or the 08:07 job. The row is inserted before Pey is called. |
+| created | failed | a guard refused it, or Pey returned 4xx/5xx (`failureCode` = guard code or Pey `error.type`) |
+| created | pending | Pey returned 200 (push) or 201 (QR). The ids are stored and `expiresAt` = now + expirationSeconds. |
+| created | expired | stuck for more than 5 minutes (the action crashed). Midnight sweep. |
+| pending | paid | webhook matched |
+| pending | expired | `expireAttempt` scheduled at `expiresAt` + 60 s, plus the midnight sweep. Pey sends no webhook for a rejected or expired request. |
+| expired | paid | a webhook arrives late. The money is real, so the webhook always wins. |
+
+`failed` and `paid` are terminal.
+
+### Bank account
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | REGISTERING | `bankAccounts.register`. The row is inserted, then the action is scheduled. |
+| REGISTERING | PENDING (or whatever `codiStatus` Pey returned) | `POST /bank-account` returned 200 |
+| REGISTERING | REGISTER_FAILED | Pey returned 4xx/5xx (for example `INVALID_CLABE`). The landlord can retry, which creates a new row. |
+| PENDING | PROCESSING, ACTIVE, ERROR | 3-hourly poll (`GET /bank-account/:id`) |
+| PENDING, PROCESSING | ACTIVE | `bank.account.updated` webhook (only fired on ACTIVE), or the poll |
+| ERROR | (terminal) | the landlord registers again |
+
+Pey says activation takes up to 5 business days. The test CLABE activates immediately (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key).
+
+### Share link (lender)
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | active | `shareLinks.create` with `consent: true` (tenant) |
+| active | expired | computed when read: now ≥ expiresAt (30 days). Nothing is written. |
+| active | revoked | `shareLinks.revoke` (tenant) |
+
+Expired and revoked links render a neutral "Este enlace ya no está disponible" page with a generic link preview.
+
+### Tenant link
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | active | lease creation |
+| active | revoked, and a new active link is created in the same mutation | "Generar nuevo enlace" (landlord) |
+
+### Invite
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | pending | `invites.create` (tenant) |
+| pending | accepted | `invites.accept` by a signed-in user whose phone = landlordPhone. In the same mutation it creates the unit, tenant, lease, tenant_link and the first charge. |
+| pending | declined | `invites.decline` (landlord) |
+| pending | revoked | `invites.revoke` (tenant) |
+| pending | expired | computed when read after 14 days. The midnight job also writes it. |
+
+---
+
+## 4. Pey integration
+
+All calls live in `convex/pey/` as internal actions. Base URL `https://api.pey.mx`, header `Authorization: Bearer <PEY_API_KEY>`. Pey has no sandbox yet ("Pruebas: Próximamente", https://docs.pey.mx/), so dev runs a fake Pey (described below), and live tests use real banks at 0.01 pesos.
+
+### Calls
+
+**Register Bank Account**: `POST /bank-account` (https://docs.pey.mx/docs/api/register-bank-account)
+
+- Sent: `alias`, `name` (holder's legal name), `clabe` (18 digits, valid check digit, CoDi-enabled bank), `entity` (PERSON or BUSINESS).
+- Stored from the response: `id` → `peyBankAccountId`, `codiStatus` → `status`.
+- Before calling, validate the CLABE check digit locally so obvious typos never reach Pey.
+
+**Get Bank Account**: `GET /bank-account/:id` (https://docs.pey.mx/docs/api/get-bank-account)
+
+- Stored: `codiStatus`, `errorMessage`, `lastCheckedAt`.
+- A 404 (`BANK_ACCOUNT_NOT_FOUND`) means the account belongs to another key. Set status ERROR with that message.
+
+**Create Push Notification**: `POST /codi/pn` (https://docs.pey.mx/docs/api/create-push-notification)
+
+- Sent:
+  - `amount` (pesos, > 0);
+  - `phoneNumber` (10 digits);
+  - `concept` (for example "Renta nov 2026 Depto 3", kept to 40 characters or fewer);
+  - `expiration` (seconds, at least 360; the default is 360);
+  - `numRef` (the charge's numRef);
+  - `bankAccountId` (the lease's `peyBankAccountId`, which must be ACTIVE);
+  - `metadata` `{ chargeId, attemptId, env }` (scalar values only).
+- Stored: `transactionId` → `peyTransactionId`, `codiId` → `peyCodiId`.
+
+**Create QR**: `POST /codi/qr` (https://docs.pey.mx/docs/api/create-qr)
+
+- Sent: `amount`, `concept`, `expiration: 600` (10 minutes, as decided), `numRef`, `bankAccountId`, `metadata`, and `generateImage: false`. Clients draw the QR from `qrString`, which is faster according to Pey's docs.
+- Stored: `id` → `peyQrId`, `qrString`.
+
+Errors on every call: the body is `{ error: { message, type, requestId } }`. Store `type` → `failureCode` and `requestId` → `peyRequestId`. A 503 (`SERVICE_UNAVAILABLE`) marks the attempt failed with a message the UI can show ("CoDi no disponible, intenta de nuevo"). There is no automatic retry, because a retry could send a second push.
+
+Optional reconciliation: `GET /transaction/:id` returns `status` PENDING/PAID and `amountBreakdown`. It is not needed for the core flow. It could be used later for a manual "verificar pago" tool.
+
+### Order of operations for a payment request
+1. A public mutation authorizes the caller, runs the in-transaction guards, inserts a `created` attempt and calls `ctx.scheduler.runAfter(0, internal.pey.actions.sendPush | createQr, { attemptId })`.
+2. The action reads the attempt and environment, runs the guards again (defense in depth), calls Pey (live) or the fake, and then runs `internal.pey.attempts.markPending` or `markFailed`.
+3. `markPending` sets the charge to `sent` and schedules `expireAttempt` at `expiresAt + 60 s`.
+4. Clients subscribed to `charges.*` and `attempts.get` update live. The QR appears as soon as `qrString` is set, and the row turns green when the charge becomes `paid`.
+
+### Webhook: `POST /pey/webhook` (Convex HTTP action, `convex/http.ts`)
+Pey allows one webhook URL per API key (https://docs.pey.mx/docs/tutorials/getting-started/set-up-webhooks). The URL is `https://<deployment>.convex.site/pey/webhook`.
+
+Verification follows Standard Webhooks (https://docs.pey.mx/docs/webhooks/introduction and https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md). It is implemented with Web Crypto, which is available in the default Convex runtime (https://docs.convex.dev/functions/runtimes):
+
+1. Read the raw body with `await request.text()`. Never re-serialize parsed JSON before verifying.
+2. Read the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. If any is missing, return 400.
+3. Reject the request if |now − timestamp| > 300 s (replay protection).
+4. Key = base64-decode(`PEY_WEBHOOK_SECRET` without the `whsec_` prefix). Expected = base64(HMAC-SHA256(key, `${id}.${timestamp}.${rawBody}`)).
+5. `webhook-signature` is a space-separated list of `v1,<sig>` entries. Accept if any `v1` entry matches, using a constant-time comparison. Otherwise return 401 and log the failure, without storing it.
+6. Parse the JSON and call one internal mutation, `pey.webhook.process({ webhookId, rawBody, simulated })`, which does all of the following in one transaction:
+   - Event dedupe: if a `webhook_events` row with this `webhookId` exists, return `duplicate_event`.
+   - `codi.pn.payment_received` and `codi.qr.payment_received` (https://docs.pey.mx/docs/webhooks/codi/pn, https://docs.pey.mx/docs/webhooks/codi/qr):
+     - Transaction idempotency: if a `payments` row with `peyTransactionId = transactionId` exists, record the event as `duplicate_event` and stop. Each Pey transaction is handled exactly once.
+     - Env check: if `metadata.externalMetadata.env` is present and differs from this deployment's `APP_ENV`, record `other_env` and stop. This only matters with a shared key (section 11).
+     - Match by Pey id first. For push: `payment_attempts.by_pey_tx = transactionId`. For QR: `payment_attempts.by_pey_qr = codiQrId`.
+     - numRef fallback: if there is no attempt match (for example the webhook beat `markPending`, or the id is missing), use `charges.by_num_ref = numRef`, and also require `bankAccountId` to match the charge's lease account when the payload has one. If more than one charge matches, choose the most recent unpaid one.
+     - Cross-check `metadata.externalMetadata.attemptId` when present. A disagreement is logged but does not block the match.
+     - Insert the `payments` row with `amountCentavos = Math.round(amount * 100)`.
+     - If a charge was found and it is unpaid and amount ≥ `charge.amountCentavos`: set it `paid` (`paidVia: codi`, `paidAt`, `paidDate`, `daysLate`, `paidPaymentId`) and set the attempt to `paid`.
+     - If the charge is already paid: `isDuplicate: true` (hidden). Covers a QR paid twice, or a push and a QR both paid.
+     - If the amount is lower: `amountMismatch: true`, the charge is not marked paid, outcome `matched`.
+     - No match: outcome `unmatched`.
+   - `bank.account.updated` (https://docs.pey.mx/docs/webhooks/bank-account/updated): look up `bank_accounts.by_pey_id = bankAccountId` and set it `ACTIVE` with `activatedAt`.
+   - Any other `type`: outcome `ignored`.
+7. Return 200 for every verified event, including duplicates, unmatched and ignored events, so Pey does not retry forever. Return 500 only on an unexpected exception, so that Pey can retry (whether Pey retries is not documented; see section 13).
+
+### Fake-Pey mode (dev default)
+- `PEY_MODE` = `fake` | `live`. If it is unset, the mode is `fake`. Prod must set `live` explicitly. Live mode with no `PEY_API_KEY` fails closed: the attempt is failed with `PEY_NOT_CONFIGURED`.
+- `convex/pey/fake.ts` implements the same interface as `convex/pey/live.ts` (`registerBankAccount`, `getBankAccount`, `createPush`, `createQr`). It returns ULID-shaped ids prefixed `fake_` and a `qrString` in Pey's format with a fake IDC.
+- Simulated webhooks are real HTTP requests to `${CONVEX_SITE_URL}/pey/webhook` (`CONVEX_SITE_URL` is a built-in Convex variable, see https://docs.convex.dev/production/environment-variables), signed with the deployment's `PEY_WEBHOOK_SECRET` and with the documented payloads. They go through the same verifier and processor as real ones.
+- Triggers for simulated webhooks:
+  - Bank accounts become ACTIVE 30 s after registration.
+  - Payments happen only when `devtools.simulatePayment({ sessionToken, attemptId })` is called. It is public, but it throws unless `PEY_MODE=fake`, and the iOS Debug build shows it as a button.
+  - Optional `FAKE_PEY_AUTOPAY_SECONDS` pays every pending attempt automatically after N seconds.
+- In vitest, the same fake is used and `t.fetch("/pey/webhook", …)` posts the signed payloads (https://docs.convex.dev/testing/convex-test).
+
+### Money-safety guards (`convex/pey/guards.ts`)
+A single pure function, `assertSendable({ kind, amountCentavos, phone?, bankAccount, env, allowList })`, returns `ok` or a failure code. It runs in the public mutation and again in the action, right before `fetch`. Nothing can call Pey's payment endpoints without passing through it.
+
+| Code | Rule |
+| --- | --- |
+| `GUARD_AMOUNT_INVALID` | amount must be an integer > 0 |
+| `GUARD_OVER_CAP` | amount > 10,000 centavos ($100 MXN). This is a hard-coded constant, not an environment variable. |
+| `GUARD_TEST_CLABE_AMOUNT` | the bank account is Pey's test CLABE `012180015826225713` and amount ≠ 1 centavo. Payments to that account are not refunded and go to Pey's founder (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key). |
+| `GUARD_ONE_CENTAVO_ONLY` | `PEY_ONE_CENTAVO_ONLY` is not `"false"` and amount ≠ 1. The default is true on both deployments for the whole hackathon, because agent tests, checkpoint payments and the stage payment are all 0.01. |
+| `GUARD_PHONE_NOT_ALLOWED` | push only: the phone is not in `allowed_phones`. An empty table means every push is refused. |
+| `GUARD_ACCOUNT_NOT_ACTIVE` | the bank account status ≠ ACTIVE |
+| `GUARD_ACCOUNT_NOT_OWNED` | the bank account's landlord ≠ the lease's landlord |
+| `GUARD_CHARGE_PAID` | the charge is already paid. Prevents asking for money twice. |
+| `GUARD_PENDING_EXISTS` | a pending attempt of the same kind already exists for this charge. For QR it returns the existing attempt instead of failing. |
+
+In fake mode the guards still run, so tests prove that they block requests.
+
+### Polling pending bank accounts
+A cron runs every 3 hours: `internal.bankAccounts.pollPending`, an internal action. It reads accounts in PENDING or PROCESSING (index `by_status`), calls `GET /bank-account/:id` for each, and writes the result through `internal.bankAccounts.applyStatus`. It is the only way to see an ERROR, because Pey sends a webhook only on ACTIVE.
+
+---
+
+## 5. Scheduled jobs (`convex/crons.ts`)
+
+Convex `crons.cron()` uses UTC (https://docs.convex.dev/scheduling/cron-jobs). Mexico City = UTC-6, with no DST.
+
+| Job | Mexico City time | UTC cron | Function |
+| --- | --- | --- | --- |
+| Midnight | 00:01 daily | `"1 6 * * *"` | `internal.jobs.midnight` (mutation) |
+| Morning pushes | 08:07 daily | `"7 14 * * *"` | `internal.jobs.morningPushes` (mutation) |
+| Bank account poll | every 3 h | `"17 */3 * * *"` | `internal.bankAccounts.pollPending` (action) |
+
+Midnight runs at 00:01 rather than 00:00 because Convex discourages schedules at the top of the hour. One minute does not change the date logic.
+
+**`jobs.midnight`** computes `today` from `Date.now()`, which is never cached across runs, and is safe to re-run on the same day:
+
+1. Upsert `app_state.today`.
+2. For each active lease whose current period is on or after the start period: if `charges.by_lease_period` has no row for this `YYYY-MM`, insert a `scheduled` charge with a new numRef. Running twice inserts nothing new.
+3. Charges in scheduled, sent or expired with `graceEndDate < today` become `late`. Re-running finds none.
+4. Attempts that are `pending` with `expiresAt < now`, or `created` and older than 5 minutes, become `expired`. The charge moves to `expired` when it has no pending attempts and is not late.
+5. Pending invites past `expiresAt` become `expired`.
+
+If the number of leases ever exceeds what fits in one mutation, step 2 fans out with `ctx.scheduler.runAfter(0, internal.jobs.ensureLeaseCharge, { leaseId })`. This is not needed for the hackathon.
+
+**`jobs.morningPushes`** sends each push at most once per charge and kind:
+
+- Due push: charges with `dueDate == today`, status in scheduled or expired, and no `autoDuePushAt`.
+- Reminder push: charges with `dueDate == today − 3 days` (the last day of grace), status not paid, and no `autoReminderPushAt`.
+- For each one, in the same mutation: set the claim marker, insert a `created` attempt (`cron_due` or `cron_reminder`) and schedule the push action. Because the claim is written in the same transaction that schedules the send, a re-run or overlap cannot send twice. A guard refusal, for example a phone not on the allow-list, is recorded as a failed attempt and nothing is sent.
+
+**Per-attempt expiry**: `internal.jobs.expireAttempt({ attemptId })` is scheduled with `runAt(expiresAt + 60s)`. It does nothing if the attempt is no longer pending.
+
+---
+
+## 6. Auth and access
+
+### Phone + PIN
+- `auth.signUp({ phone, name, pin })`: the phone must be 10 digits, the PIN exactly 6 digits, and the phone not already registered. It creates the user and links any `tenants` rows with that phone (sets `userId`). It returns `{ sessionToken, user }`.
+- `auth.logIn({ phone, pin })` **never throws for a wrong PIN or a lock**, so the failure counter is committed (a thrown error rolls the mutation back). It returns one of:
+  - `{ ok: true, sessionToken, user }`
+  - `{ ok: false, reason: "PIN_INCORRECTO", attemptsLeft }`
+  - `{ ok: false, reason: "BLOQUEADO", lockedUntil }`
+  - `{ ok: false, reason: "NO_EXISTE" }`
+- Lockout: each wrong PIN adds 1 to `failedPinCount`. At 5 failures, `lockLevel += 1`, `lockedUntil = now + [15 min, 1 h, 24 h][min(lockLevel, 3) − 1]`, and `failedPinCount = 0`. While locked, the PIN is not checked at all. A success resets `failedPinCount` and `lockLevel` to 0.
+- Forgot PIN: the screen text says "Contacta al equipo". A team member resets the PIN with `internal.auth.adminResetPin` from the CLI.
+
+### PIN hashing
+PBKDF2-HMAC-SHA256 through `crypto.subtle.deriveBits`, which is available in the default Convex runtime, so `logIn` stays a single mutation.
+
+- 100,000 iterations, a 16-byte random salt, a 32-byte output.
+- The input is `PIN_PEPPER + pin`. `PIN_PEPPER` is an environment variable, so a database export alone cannot be brute-forced over the 10^6 PIN space.
+- Comparison is constant-time.
+- The runtime is about tens of milliseconds, well under the 1 s user-code limit for mutations (https://docs.convex.dev/production/state/limits).
+- bcrypt and argon2 are not used: they need native code or the Node runtime, and the Node runtime is only available to actions.
+
+### Session tokens
+- 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days.
+- Every public function takes `sessionToken` as an argument, including live subscriptions, so ConvexMobile passes it in `with:`. The helper `requireUser(ctx, sessionToken)` hashes the token, looks it up, checks `expiresAt` and returns the user or throws `NO_AUTORIZADO`. The iOS app answers that error by clearing the Keychain and showing login.
+- `auth.logOut` deletes the session row.
+
+### URL tokens
+These are 16 random bytes, base64url (128 bits), stored raw and looked up by index.
+
+| Token | Lifetime | Created by | Revoked by |
+| --- | --- | --- | --- |
+| Tenant web `/t/<token>` | until regenerated | lease creation | landlord "Generar nuevo enlace" (`tenantLinks.regenerate`) |
+| Lender share `/r/<token>` | 30 days | tenant, with consent each time (`shareLinks.create({ consent: true })`) | tenant (`shareLinks.revoke`) |
+| Invite `/i/<token>` | 14 days | tenant (`invites.create`) | tenant (`invites.revoke`) |
+
+Random bytes come from `crypto.getRandomValues`. If the Convex mutation runtime refuses it, fall back to the documented seeded strong PRNG (`Math.random`, https://docs.convex.dev/functions/runtimes). This needs to be verified on day 1 (section 13).
+
+### Authorization rules
+| Function group | Rule |
+| --- | --- |
+| landlord functions (units, tenants, leases, bank accounts, charges for Cobros, cobrarAhora, declared, tenantLinks.regenerate) | `requireUser` and `resource.landlordId == user._id` |
+| tenant functions (myRent, pagarPush, pagarQr, score, shareLinks, invites.create/revoke, receipts) | `requireUser`, plus a `tenants` row with `userId == user._id` linked to the lease or charge |
+| `pagarPush` | the push goes only to the phone of the tenant row (the tenant's own phone). It never takes a phone argument. |
+| `invites.accept/decline` | `user.phone == invite.landlordPhone` and status pending |
+| web `/t` functions | the token must be valid and not revoked. They return the projection for that one lease only. |
+| web `/r` functions | the token must be valid, not revoked and not expired. Each view increments `viewCount` through a separate mutation called from the page. |
+| `devtools.*` | `PEY_MODE == "fake"`, otherwise throw |
+| internal functions | not callable from clients (https://docs.convex.dev/functions/internal-functions) |
+
+### Privacy rules (enforced in the projections and tested)
+- The score is computed only in `score.mine` (tenant), `reports.byToken` and `reports.sample`. No landlord query and no `/t` query imports `lib/score.ts`. The tenant web page does not show the score either, because the landlord holds that link.
+- The lender report projection contains:
+  - the tenant's display name;
+  - the score, tier and component breakdown;
+  - the number of months counted;
+  - per month: period, due date, paid date, on time or not, days late, and the amount;
+  - the "Verificado con CoDi" note and the generation date.
+- The lender report leaves out phones, the landlord's name, CLABE and bank, the unit address, declared payments (and declared months), seeded/demo flags, payment ids and tracking keys.
+- Receipts include the text "Este recibo no es un comprobante fiscal (CFDI)."
+
+---
+
+## 7. Rent score
+
+Pure function `computeScore(charges, today)` in `convex/lib/score.ts`. It has no I/O, so vitest tests it directly and every caller shares it.
+
+### Definitions
+- **Inputs**: all charges for leases whose `tenants.userId` is the tenant user, across landlords.
+- **Counted month**: a charge that is either
+  - (a) paid via CoDi, or
+  - (b) unpaid with `today > graceEndDate`.
+  Whichever happens first applies. Charges paid via `declared` are left out entirely (neither on time nor late). Duplicate payments have no effect.
+- **On time**: paid via CoDi with `paidDate ≤ graceEndDate` (due date + 3 days).
+- **Days late** for a counted month: `min(15, max(0, paidDate − dueDate))` in calendar days. An unpaid counted month counts as 15. Days are counted from the due day, not from the end of grace.
+- `N` = counted months. `O` = on-time months. `S` = current streak: consecutive on-time counted months, newest first, stopping at the first counted month that is not on time. `L` = sum of days late.
+
+### Formula
+```
+onTime  = 40 × O / N
+history = 30 × min(N, 24) / 24
+streak  = 20 × min(S, 12) / 12
+avgLate = 10 × max(0, 1 − (L / N) / 15)
+score   = round1(onTime + history + streak + avgLate)   // round half up to 1 decimal
+tier    = N < 3 or score < 60 → "En construcción"; score ≥ 80 → "Excelente"; else "Bueno"
+```
+When N = 0, the score is null and the tier is "En construcción". The function returns each component, so the app and the report can explain the score ("40 puntos por pagar a tiempo…").
+
+### Demo seed (Ana López, landlord Roberto, rent $12,500 MXN)
+Demo month M with due date = demo day. The reset takes `demoDate` and sets `dueDay` to its day of the month.
+
+| Months | Seeded data |
+| --- | --- |
+| M-12 | paid via CoDi (seeded) **4 days after the due date**. That is past grace, so it is late, with days late = 4. |
+| M-11 … M-1 (11 months) | paid via CoDi (seeded) **on the due date**: on time, days late = 0 |
+| M (live) | `scheduled`, amount 1 centavo (`demoLive`), due today. It is not counted before payment because grace has not ended. |
+
+Before the live payment: N = 12, O = 11, S = 11, L = 4.
+- onTime = 40 × 11/12 = 36.6667
+- history = 30 × 12/24 = 15.0000
+- streak = 20 × 11/12 = 18.3333
+- avgLate = 10 × (1 − (4/12)/15) = 10 × (1 − 4/180) = 9.7778
+- total = 79.7778 → **79.8, Bueno**
+
+After the live payment is made on stage on the due date: N = 13, O = 12, S = 12, L = 4.
+- onTime = 40 × 12/13 = 36.9231
+- history = 30 × 13/24 = 16.2500
+- streak = 20 × 12/12 = 20.0000
+- avgLate = 10 × (1 − 4/195) = 9.7949
+- total = 82.9679 → **83.0, Excelente**
+
+These numbers were checked with a throwaway calculation using exact fractions. Two things matter on stage:
+
+- The live payment must happen on the due date itself. If it is paid one day later (still inside grace), L = 5 and the score is 82.9.
+- The rounding step is required. No seed under these rules produces exactly 79.8 and exactly 83.0 without rounding.
+
+`/r/ejemplo` shows the post-payment state (13 months, 83.0) through `reports.sample`, which builds the same fixture in memory and runs `computeScore`. A test asserts 79.8 and 83.0.
+
+---
+
+## 8. Backend functions per screen
+
+Every function takes `sessionToken` unless it is marked "token". Queries are live subscriptions on iOS.
+
+### iOS: shared
+| Screen | Functions |
+| --- | --- |
+| Login / sign-up / Forgot PIN | `auth.signUp`, `auth.logIn` (mutations) |
+| Cuenta menu | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut`, `auth.changePin` |
+| App start | `appState.today` (query) |
+
+### iOS: landlord mode
+| Screen | Functions |
+| --- | --- |
+| Cobros (home) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. |
+| "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId })` (mutation that returns attemptId), `attempts.get({ attemptId })` (query) |
+| Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
+| Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
+| Tenants and leases | `tenants.list`, `tenants.create`, `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
+| Tenant link | `tenantLinks.getForLease` (returns the URL), `tenantLinks.regenerate` ("Generar nuevo enlace") |
+| CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` |
+| Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
+| Debug (fake mode) | `devtools.simulatePayment({ attemptId })` |
+
+### iOS: tenant mode
+| Screen | Functions |
+| --- | --- |
+| Mi renta (home) | `charges.listForTenant()`: current charge and history, with "declarado" labels |
+| "Pagar" | `payments.pagarPush({ chargeId })`, `payments.pagarQr({ chargeId })`, `attempts.get` (QR string, countdown, status) |
+| Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
+| Mi puntaje | `score.mine()`: score, tier, components, months |
+| Compartir con un prestamista | `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
+| Invitar a mi casero | `invites.create({ landlordPhone, landlordName?, unitLabel, rentCentavos, dueDay, startDate })`, `invites.listMine`, `invites.revoke` |
+
+### Web
+| Page | Functions |
+| --- | --- |
+| `/t/[token]` | `tenantPage.get({ token })` (query, token): tenant first name, unit label, current charge, history. No score, no landlord phone. Also `tenantPage.pagarPush({ token, chargeId })` and `tenantPage.pagarQr({ token, chargeId })`. |
+| `/r/[token]` | `reports.byToken({ token })` (query, token), `reports.recordView({ token })` (mutation, token) |
+| `/r/ejemplo` | `reports.sample()` (query, no credentials) |
+| `/i/[token]` | `invites.getPublic({ token })` (query, token): inviter's first name, unit label, status |
+| `/` | `reports.sample()` for the embedded preview card |
+
+### Internal only
+- Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`.
+- Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.expireAttempt`.
+- Bank accounts: `bankAccounts.pollPending`, `bankAccounts.applyStatus`.
+- Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.seed({ demoDate })`, `demo.reset({ demoDate })` (deletes only `seeded` rows plus the demo live charge and its attempts and payments, then seeds again), `appState.setToday` (tests and demo only).
+
+---
+
+## 9. iOS app structure
+
+```
+ios/
+  project.yml                 XcodeGen spec (app target, test scheme, Debug/Release configs)
+  Config/Debug.xcconfig       CONVEX_URL = dev deployment URL
+  Config/Release.xcconfig     CONVEX_URL = prod deployment URL
+  Rentacuenta/                App target: SwiftUI views, ConvexMobile adapter, Keychain, PDF, QR image
+  Packages/RentacuentaCore/   Swift package: models, view models, formatting, score display, validation
+    Sources/RentacuentaCore/
+    Tests/RentacuentaCoreTests/
+```
+
+- **XcodeGen**: `project.yml` declares the app target, iOS 18 deployment target (an assumption), the local package `Packages/RentacuentaCore`, the remote package `https://github.com/convex/convex-swift` (product `ConvexMobile`), `INFOPLIST_KEY_CONVEX_URL = $(CONVEX_URL)`, and the brand color asset `#3D35B5`. The `.xcodeproj` is generated and git-ignored.
+- **RentacuentaCore** does not depend on ConvexMobile or UIKit, so `swift test` runs on macOS quickly. It defines:
+  - a `Backend` protocol (`subscribe<T: Decodable>(_ name: String, args: [String: Any]) -> AsyncThrowingStream<T, Error>`, `mutation`, `action`);
+  - DTOs, and view models (`@Observable`) for Login, Cobros, CobrarAhora, MiRenta, Pagar, Score, Share and Invite;
+  - `Money` (centavos ↔ "$12,500.00" with the es-MX locale);
+  - the status-to-badge mapping;
+  - phone, PIN and CLABE validators (including the CLABE check digit);
+  - lockout messaging;
+  - the QR countdown;
+  - `ReceiptModel` (lines of text, including the CFDI disclaimer).
+  Tests use a `FakeBackend`.
+- **Convex client**: the app target has `ConvexBackend: Backend`, which wraps one shared `ConvexClient(deploymentUrl:)`. Subscriptions use `convex.subscribe(to:with:yielding:)` consumed as `.values` inside `.task`, so they cancel automatically when the view goes away (https://docs.convex.dev/client/swift). Live green rows come from the `charges.listForTenant/Landlord` subscriptions. The "Cobrar ahora" sheet uses `.presentationDetents([.medium])` so the row stays visible behind it.
+- **Numbers over the wire**: every numeric argument is sent as a Swift `Double`. A Swift `Int` would be encoded as Convex int64, which `v.number()` validators reject. Numeric results are decoded as `Double` and converted to integer centavos in Core with `Int((x).rounded())`. If plain `Double` decoding of ConvexMobile values fails, use the `@ConvexFloat` pattern described at https://docs.convex.dev/client/swift/data-types in the adapter layer only.
+- **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `mx.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
+- **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
+- **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
+- **UI rules from the decisions**: no tab bar, standard components, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
+
+---
+
+## 10. Web structure (`/web`)
+
+Next.js 16 (App Router; pin the latest 16.x patch, given the November 2026 security release, https://nextjs.org/blog), TypeScript, and plain CSS (`app/globals.css` plus CSS Modules where useful). There is no UI framework.
+
+```
+web/app/
+  layout.tsx            lang="es-MX", metadataBase, fonts = system stack
+  page.tsx              landing for judges: pitch line, how it works, link to /r/ejemplo, privacy link
+  t/[token]/page.tsx    tenant page (reactive, see below)
+  r/[token]/page.tsx    lender report (server-rendered, not reactive)
+  r/[token]/opengraph-image.tsx
+  r/ejemplo/page.tsx    static segment, takes precedence over [token]
+  r/ejemplo/opengraph-image.tsx
+  i/[token]/page.tsx    invite landing: "Ana te invitó…" + "Abrir en la app" (rentacuenta:// URL) + TestFlight instructions
+  privacidad/page.tsx   LFPDPPP privacy notice (draft, marked as needing legal review)
+web/lib/convex.ts       NEXT_PUBLIC_CONVEX_URL, imports ../../convex/_generated/api
+```
+
+- **Server rendering**:
+  - `/r/[token]`, `/r/ejemplo` and `/i/[token]` use `fetchQuery` in Server Components. The data is not reactive, and no Convex JavaScript runs in the browser.
+  - `/t/[token]` uses `preloadQuery` on the server and `usePreloadedQuery` in a small client component, so the charge turns "Pagado" live while the tenant pays (https://docs.convex.dev/client/nextjs/app-router/server-rendering).
+  - The pay buttons call Server Actions that use `fetchMutation(tenantPage.pagarPush | pagarQr)`.
+  - Convex's Next.js server rendering support is marked beta.
+- **Route params**: in Next.js 15 and later, `params` is a Promise (`const { token } = await params`).
+- **Privacy headers**: token pages set `robots: { index: false, follow: false }` and `Referrer-Policy: no-referrer` (through `next.config` headers), and their responses are not cached (`dynamic = "force-dynamic"`).
+- **Link previews**: `generateMetadata` on `/r/[token]` sets the title "Historial de renta verificado con CoDi" and a description with the tier, score and number of months. There is no name, phone or landlord in the preview. `opengraph-image.tsx` renders a 1200×630 card with `next/og` `ImageResponse` in the brand color. Expired, revoked or unknown tokens get a generic preview, so a preview never reveals that a link once existed.
+- **Copy**: the lender report uses "usted" and formal Spanish. All other pages use "tú".
+- **Dev**: `next dev -p 3100`. Never use 5000, 7000 or 5432.
+
+---
+
+## 11. Deployment and environments
+
+| | Dev | Prod |
+| --- | --- | --- |
+| Convex | dev deployment (`npx convex dev`, cloud) | prod deployment (`npx convex deploy`) |
+| Convex env | `APP_ENV=dev`, `PEY_MODE=fake` (default), `PEY_WEBHOOK_SECRET` (a generated `whsec_…` in fake mode, or the dev key's secret when live), `PIN_PEPPER`, `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` | `APP_ENV=prod`, `PEY_MODE=live`, `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER` (a different value), `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` |
+| Pey webhook URL | `https://<dev>.convex.site/pey/webhook` (only with a second key) | `https://<prod>.convex.site/pey/webhook` |
+| Web | `localhost:3100` with `.env.local` → dev URL | Vercel production, `NEXT_PUBLIC_CONVEX_URL` → prod URL |
+| iOS | Debug config → dev URL, run in the simulator | Release config → prod URL, TestFlight |
+
+Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables).
+
+**Two keys vs one key**: Pey allows one webhook per key.
+
+- **Two keys (preferred)**: each deployment has its own `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` and webhook URL. Dev can switch to `PEY_MODE=live` for agent tests at 0.01.
+- **One key (fallback)**: the key and its webhook belong to prod. Dev stays in `fake` mode permanently. All real 0.01 tests (agents and checkpoints) run against prod with the allow-list. Every Pey request carries `metadata.env`, so a stray event is recorded as `other_env` instead of being matched.
+
+Other deployment notes:
+
+- **Vercel**:
+  - Project root directory `web`. Keep "include files outside the root directory" enabled so `../convex/_generated` resolves. `convex/_generated` is committed.
+  - Pin Node 24 with `"engines": { "node": "24.x" }`. Vercel's default for new projects is now 26.x (https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
+  - Convex prod is deployed from the repo root with `npx convex deploy` before or with the web deploy. Vercel does not deploy Convex.
+- **TestFlight**: `xcodegen generate`, then `xcodebuild archive` (Release), then `xcodebuild -exportArchive` and upload with the App Store Connect API key (`-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`). The key is still missing on this Mac. Only one simulator or build runs at a time.
+- **Secrets**: these exist only in Convex environment variables and git-ignored `.env.local` files: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER`, and the ASC key path. `.gitignore` covers `.env*`, `*.p8`, `ios/*.xcodeproj` and `build/`. The iOS and web builds contain only public Convex URLs.
+- **Node**: Node 24 LTS locally (`.nvmrc` = `24`). The root `package.json` holds Convex and vitest. `web/package.json` holds Next.js.
+- **Repo layout**: `/convex` (functions plus tests) with the root `package.json`, `/web`, and `/ios`.
+
+---
+
+## 12. Testing
+
+### Layer 1: automatic (run before every commit or milestone)
+| Area | File(s) | What it proves |
+| --- | --- | --- |
+| Score | `convex/lib/score.test.ts` | each definition (grace boundary at day 3 vs day 4, cap at 15, unpaid-after-grace, declared excluded, duplicates ignored, N < 3 tier). Demo fixture = 79.8 Bueno, then 83.0 Excelente. Paid one day late in the demo gives 82.9. |
+| Auth | `convex/auth.test.ts` | sign-up and login. Five wrong PINs lock for 15 min, the next five for 1 h, then 24 h (fake timers). Failures persist (no throw). Success resets. Session expires at 180 days. Logout. |
+| Guards | `convex/pey/guards.test.ts` | over $100 refused, test CLABE ≠ 0.01 refused, one-centavo mode, empty allow-list blocks all pushes, inactive or foreign account refused |
+| Webhook | `convex/pey/webhook.test.ts` | valid, invalid, missing and stale signatures (`t.fetch`). Event dedupe by `webhook-id`. Transaction handled once. Match by `transactionId` and by `codiQrId`. numRef fallback when the attempt has no id yet. QR paid twice gives a hidden duplicate. Unmatched and other_env cases. `bank.account.updated` activates the account. |
+| Payment flows | `convex/payments.test.ts` | cobrarAhora, pagarPush and pagarQr through fake Pey with `finishAllScheduledFunctions`. Attempt states. Expiry after 10 min (QR). A late webhook after expiry still pays. |
+| Jobs | `convex/jobs.test.ts` | midnight creates charges once (run twice), marks late after grace, expires attempts, sets `today`. 08:07 sends the due and reminder pushes exactly once, and respects the allow-list. |
+| Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. |
+| Privacy and authz | `convex/privacy.test.ts` | landlord queries have no `score` field. `/t` projection has no score. Report projection has no phone, landlord or declared data. Cross-landlord and cross-tenant access throws. Expired and revoked links return null. |
+| Links and invites | `convex/links.test.ts` | regenerate revokes the old link, 30-day share expiry, consent required, invite accept creates lease and charge |
+| iOS Core | `ios/Packages/RentacuentaCore/Tests/…` (`swift test`) | Money formatting, Double → centavos, DTO decoding fixtures, badge mapping, validators (CLABE check digit), login view model lockout messages, QR countdown, ReceiptModel includes the CFDI text, view models against FakeBackend |
+| Web | `web`: `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint CLI) | types against `convex/_generated/api`, lint clean |
+
+Vitest config: `environment: "edge-runtime"`, with `convex-test`, `vitest` and `@edge-runtime/vm` as dev dependencies (https://docs.convex.dev/testing/convex-test).
+
+### Layer 2: validator agents after each milestone
+- iOS in the simulator with AXe: sign in, Cobros list, "Cobrar ahora" with a fake payment that turns the row green, tenant "Pagar" QR, share link, Dynamic Type at the largest size.
+- Web with agent-browser: `/`, `/r/ejemplo` (83.0 Excelente visible, OG tags present), `/t/<dev token>`, an expired or revoked `/r` link, and the 3100 port.
+- Real Pey at 0.01: register the test CLABE, send a push to an allow-listed phone, create and pay a QR, and confirm the webhook is matched and the charge is paid. Run against dev with a second key, or against prod in the single-key fallback.
+
+### Layer 3: Roberto
+One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 (the last one on prod, after `demo.reset`).
+
+---
+
+## 13. Assumptions to confirm and open risks
+
+### Assumptions (chosen defaults)
+1. **Charge amount on stage**: Ana's lease is $12,500, but the guard caps requests at $100 and one-centavo mode is on. So the demo live charge is stored as 1 centavo (`demoLive`) and shown as "$0.01 (demo)". Seeded history charges are $12,500. In general, real rent above $100 cannot be charged until the cap is lifted after the hackathon.
+2. **Seeded payments count in the score**: they count as CoDi-confirmed, and are flagged `seeded`. The flag is visible in the admin and dev views, not on the lender report.
+3. **Late** means unpaid after due + 3 days of grace, matching the score's on-time rule. It does not mean unpaid after the due day.
+4. **Declared months**: they are excluded from the score entirely, neither helping nor hurting it, even if the month had already counted as unpaid. The landlord can undo a declaration.
+5. **Days late**: counted from the due date, capped at 15 per month. An unpaid counted month counts as 15. Rounding is half-up to 1 decimal, and the demo numbers depend on it.
+6. **Push expiration**: 600 s by default, set by `PEY_PUSH_EXPIRATION_SECONDS`. Raise it for the 08:07 pushes once Pey confirms the maximum.
+7. **numRef**: one per charge (not per attempt), so the fallback match finds the charge and duplicates are detected.
+8. **Underpayment**: an amount lower than the charge is recorded and does not mark the charge paid. An overpayment marks it paid.
+9. **Invite page**: invites need a public page at `/i/[token]`, which is not in the decisions' route list. The landlord accepts in the iOS app, where pending invites are also matched by the phone they signed in with. The invite expires after 14 days.
+10. **Stored link tokens**: tenant, share and invite tokens are stored raw (128-bit) so links can be shown again. Session tokens are stored hashed.
+11. **Score scope**: the score spans all of the tenant's leases across landlords.
+12. **Lender report content**: no unit address, and the tenant's full name is shown.
+13. **Platform targets**: iOS 18 minimum deployment target. Bundle id `mx.rentacuenta.app` (needs App Store Connect confirmation).
+14. **Concept text**: the CoDi concept is kept to 40 characters or fewer. Pey does not document a limit.
+15. **Due dates**: `dueDay` 29-31 is clamped to the month's last day. The demo reset sets the due day to the demo day.
+16. **Allow-list storage**: the allow-list lives in a table written only by internal functions, not in an environment variable.
+17. **Sign-up**: it is open to any phone, with no SMS verification, as decided. A tenant row is linked to whoever registers that phone first.
+
+### Open risks
+- **Day-1 runtime checks**: confirm that `crypto.subtle.deriveBits` and `crypto.getRandomValues` work inside Convex mutations, both in the real runtime and in convex-test. If they don't, move hashing into an action that calls internal mutations, and keep the failure counter in the mutation.
+- **Webhook retries**: Pey does not document retry behavior. A 500 might never be retried. The 3-hourly poll covers bank accounts but not payments. A manual `GET /transaction/:id` reconciliation tool may be worth adding if events go missing.
+- **Fees in the amount**: `Get Transaction` shows `amountBreakdown.fee` and `applicationFee`. If Pey ever adds a fee to CoDi amounts, the webhook `amount` could exceed the charge. With the current rule (amount at least the charge) that is harmless.
+- **Third-party CLABEs**: these need Pey's written authorization (open item). Without it, Roberto is the only landlord. The code path is identical.
+- **One key only**: dev cannot do live tests, and all real tests hit prod.
+- **Test CLABE**: money sent to it is not refunded. That is acceptable at 0.01.
+- **Swift numbers**: ConvexMobile number decoding is the main client gotcha. Verify decoding with a real dev deployment in milestone 1.
+- **Next.js server rendering**: Convex's support for it is beta. If `preloadQuery` causes trouble, `/t/[token]` falls back to plain `fetchQuery` plus a short client poll.
+- **Demo timing**: the stage payment must land on the due date (Mexico City). If it lands on the next day, the score reads 82.9.
+- **Vercel Node version**: Vercel defaults to Node 26. Forgetting `engines.node = 24.x` silently changes the runtime.
