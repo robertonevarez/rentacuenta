@@ -27,3 +27,6 @@ xcuserdata/
 
 # OS
 .DS_Store
+
+# Vercel CLI link
+.vercel/
