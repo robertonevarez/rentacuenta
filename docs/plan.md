@@ -1,0 +1,60 @@
+# rentacuenta: build plan
+
+Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:59 Mexico City time. Hackathon registration closes 2026-12-10. The build ends 2026-12-10, which leaves two days for the backup video and the submission. Details live in `decisions.md` and `architecture.md`.
+
+## Dependencies on Roberto
+
+| Item | Needed by | Blocks |
+| --- | --- | --- |
+| Convex CLI login on this Mac | now | All backend work in the cloud. Local work can start without it. |
+| App Store Connect key in `~/.appstoreconnect/private_keys` + Issuer ID | Nov 21 | The first TestFlight build |
+| Pey API key applied for, and the email sent | today | Every real payment |
+| Pey API key active | Nov 27 | Live payment #1. Until then, Pey is simulated. |
+| Both iPhones have CoDi registered and receive a 0.01 push | as soon as the key is active | The live demo |
+| Second Pey key (dev) | optional | Without it, live tests run against prod |
+| Hackathon registration | Dec 10 | The submission |
+
+## Milestones
+
+### 1. Foundation (Nov 17-22)
+- The npm workspace (`convex`, `web`), Node 24, typecheck, lint and test scripts.
+- The Convex schema for all tables, and the dev deployment.
+- Day-1 check: `crypto.subtle` works inside Convex mutations.
+- Phone + PIN sign-up and login, with lockout and sessions.
+- The landlord adds a CLABE, which registers it with Pey (simulated until the key arrives), and the 3-hourly status poll.
+- Units, tenants and leases.
+- The webhook endpoint with Standard Webhooks verification, simulated-Pey mode and the money-safety guards.
+- iOS: the XcodeGen project, the `RentacuentaCore` package, login, the landlord "Cobros" screen and the screens to add a unit, tenant and lease.
+- Web: the Next.js skeleton and the landing page, deployed to Vercel (rentacuenta.com if DNS is ready).
+- The first TestFlight build installed on both iPhones.
+
+**Done when:** automated tests pass, an agent can sign up and add a tenant in the simulator, the webhook rejects unsigned requests on the cloud URL, and the TestFlight build opens on a real iPhone.
+
+### 2. Charging (Nov 23-28)
+- The daily jobs: midnight and 08:07, with charge creation, late marking, expiry and reminders.
+- "Cobrar ahora" (push) for landlords, and "Pagar" (push to own phone or QR) for tenants.
+- The webhook marks charges paid, and the landlord's row turns green live.
+- PDF receipts.
+- **Live payment #1** (0.01 pesos), if the Pey key is active.
+
+### 3. Tenant and score (Nov 29-Dec 4)
+- iOS tenant mode: "Mi renta", history, score, next due date, share links (create and revoke).
+- Web: the tenant page `/t/[token]` with live updates, and the lender report `/r/[token]` with link previews, plus `/r/ejemplo`.
+- The rent score, declared payments, "Generar nuevo enlace", and the tenant-invites-landlord flow (`/i/[token]`).
+- **Live payment #2.**
+
+### 4. Demo ready (Dec 5-10)
+- The demo seed (Ana López, $12,500 rent, 79.8 going to 83.0) and the demo reset.
+- The privacy notice (LFPDPPP draft) and the final landing page.
+- Deploy to prod, with the Pey webhook pointed at prod. The final TestFlight build.
+- A full rehearsal of the 2-minute script.
+- **Live payment #3** on prod.
+- Dec 11-12: Roberto records the backup video and submits.
+
+### 5. Android (optional)
+Only if Roberto approves it after milestone 4 passes.
+
+## How each milestone is checked
+1. Automated: `npm run typecheck`, `npm run lint` and `npm test` (Convex and web), plus `swift test` on `RentacuentaCore` and the iOS build with its UI tests, run one at a time.
+2. Validator agents walk through the milestone in the simulator (AXe) and in a browser (agent-browser).
+3. Roberto approves one live 0.01 peso payment at the end of milestones 2, 3 and 4.
