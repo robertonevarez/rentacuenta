@@ -371,6 +371,13 @@ Verification follows Standard Webhooks (https://docs.pey.mx/docs/webhooks/introd
   - Payments happen only when `devtools.simulatePayment({ sessionToken, attemptId })` is called. It is public, but it throws unless `PEY_MODE=fake`, and the iOS Debug build shows it as a button.
   - Optional `FAKE_PEY_AUTOPAY_SECONDS` pays every pending attempt automatically after N seconds.
 - In vitest, the same fake is used and `t.fetch("/pey/webhook", …)` posts the signed payloads (https://docs.convex.dev/testing/convex-test).
+- Implementation notes (milestone 1):
+  - Simulated events use a `webhook-id` starting with `msg_fake_`. The id is covered by the signature, so `webhook_events.simulated` is derived from it.
+  - `internal.pey.fake.deliverWebhook` throws unless `PEY_MODE` is `fake`, so a deployment holding the live secret can never sign a simulated payment.
+  - The fake `getBankAccount` is stateless: it reads the registration time from the ULID timestamp inside the `fake_` id and answers ACTIVE once 30 s have passed, so the 3-hourly poll also works in fake mode.
+  - The client is chosen per row: rows registered in fake mode keep using the fake; rows registered in live mode use the live client only while `PEY_MODE=live` and `PEY_API_KEY` are both set, and fail with `PEY_NOT_CONFIGURED` otherwise.
+  - Payment requests go through `guardedCreatePush` / `guardedCreateQr` in `convex/pey/client.ts`, which run `assertSendable` and derive the peso amount and the phone from the guarded input.
+- HTTP status codes of `/pey/webhook`: 400 for missing headers or a verified body that is not JSON, 401 for a bad or stale signature (more than 300 s off), 500 when `PEY_WEBHOOK_SECRET` is unset or processing throws, 200 with `{ outcome }` otherwise.
 
 ### Money-safety guards (`convex/pey/guards.ts`)
 A single pure function, `assertSendable({ kind, amountCentavos, phone?, bankAccount, env, allowList })`, returns `ok` or a failure code. It runs in the public mutation and again in the action, right before `fetch`. Nothing can call Pey's payment endpoints without passing through it.
@@ -450,6 +457,22 @@ PBKDF2-HMAC-SHA256 through `crypto.subtle.deriveBits`, which is available in the
 ### Session tokens
 - 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days.
 - Every public function takes `sessionToken` as an argument, including live subscriptions, so ConvexMobile passes it in `with:`. The helper `requireUser(ctx, sessionToken)` hashes the token, looks it up, checks `expiresAt` and returns the user or throws `NO_AUTORIZADO`. The iOS app answers that error by clearing the Keychain and showing login.
+- Queries cannot write, so `lastUsedAt` is refreshed only by mutations (`requireUserForWrite`), at most once a day.
+
+### Error codes
+Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`). Results that must commit a write (`auth.logIn`, `auth.changePin`) return `{ ok: false, reason }` instead of throwing.
+
+| Code | Meaning |
+| --- | --- |
+| `NO_AUTORIZADO` | missing, unknown or expired session. Clients sign out. |
+| `NO_ENCONTRADO` | the resource does not exist **or belongs to someone else**. Using `NO_AUTORIZADO` here would sign the user out, and a distinct code would reveal that the id exists. |
+| `DATOS_INVALIDOS` | generic validation failure (empty name, bad date, rent not a positive integer, due day outside 1-31, ...) |
+| `TELEFONO_INVALIDO`, `PIN_INVALIDO`, `TELEFONO_REGISTRADO` | sign-up and tenant creation input checks |
+| `CLABE_INVALIDA` | not 18 digits or wrong check digit (checked before anything is stored) |
+| `CUENTA_NO_VALIDA` | a lease points at a bank account in `REGISTER_FAILED` or `ERROR` |
+| `INQUILINO_EXISTE` | the landlord already has a tenant with that phone |
+| `UNIDAD_OCUPADA` | the unit already has an active lease (create lease, archive unit) |
+| `SOLO_MODO_FAKE` | a `devtools.*` call outside fake mode |
 - `auth.logOut` deletes the session row.
 
 ### URL tokens
@@ -461,7 +484,7 @@ These are 16 random bytes, base64url (128 bits), stored raw and looked up by ind
 | Lender share `/r/<token>` | 30 days | tenant, with consent each time (`shareLinks.create({ consent: true })`) | tenant (`shareLinks.revoke`) |
 | Invite `/i/<token>` | 14 days | tenant (`invites.create`) | tenant (`invites.revoke`) |
 
-Random bytes come from `crypto.getRandomValues`. If the Convex mutation runtime refuses it, fall back to the documented seeded strong PRNG (`Math.random`, https://docs.convex.dev/functions/runtimes). This needs to be verified on day 1 (section 13).
+Random bytes come from `crypto.getRandomValues`, which works inside mutations (verified on day 1, section 13), so no fallback is needed.
 
 ### Authorization rules
 | Function group | Rule |
@@ -565,7 +588,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
 | Tenants and leases | `tenants.list`, `tenants.create`, `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
 | Tenant link | `tenantLinks.getForLease` (returns the URL), `tenantLinks.regenerate` ("Generar nuevo enlace") |
-| CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` |
+| CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` (not built yet: `bank_accounts` has no default field, so the lease form picks the account explicitly) |
 | Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
 | Debug (fake mode) | `devtools.simulatePayment({ attemptId })` |
 
@@ -670,7 +693,7 @@ web/lib/convex.ts       NEXT_PUBLIC_CONVEX_URL, imports ../../convex/_generated/
 | Web | `localhost:3100` with `.env.local` → dev URL | Vercel production, `NEXT_PUBLIC_CONVEX_URL` → prod URL |
 | iOS | Debug config → dev URL, run in the simulator | Release config → prod URL, TestFlight |
 
-Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables).
+Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, and `PUBLIC_WEB_URL` (base of the tenant link URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
 
 **Two keys vs one key**: Pey allows one webhook per key.
 
@@ -741,7 +764,7 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 17. **Sign-up**: it is open to any phone, with no SMS verification, as decided. A tenant row is linked to whoever registers that phone first.
 
 ### Open risks
-- **Day-1 runtime checks**: confirm that `crypto.subtle.deriveBits` and `crypto.getRandomValues` work inside Convex mutations, both in the real runtime and in convex-test. If they don't, move hashing into an action that calls internal mutations, and keep the failure counter in the mutation.
+- **Day-1 runtime checks (resolved 2026-11-17)**: `crypto.subtle.deriveBits` (PBKDF2-SHA256, 100,000 iterations) and `crypto.getRandomValues` both work inside Convex mutations, in convex-test and on the cloud dev deployment (`internal.diagnostics.cryptoCheck`; about 20 ms per hash on the cloud, measured by `internal.diagnostics.cryptoTiming`, and salts differ between runs). Hashing stays in the `logIn` mutation; the action fallback is not needed.
 - **Webhook retries**: Pey does not document retry behavior. A 500 might never be retried. The 3-hourly poll covers bank accounts but not payments. A manual `GET /transaction/:id` reconciliation tool may be worth adding if events go missing.
 - **Fees in the amount**: `Get Transaction` shows `amountBreakdown.fee` and `applicationFee`. If Pey ever adds a fee to CoDi amounts, the webhook `amount` could exceed the charge. With the current rule (amount at least the charge) that is harmless.
 - **Third-party CLABEs**: these need Pey's written authorization (open item). Without it, Roberto is the only landlord. The code path is identical.
