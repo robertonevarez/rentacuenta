@@ -19,7 +19,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 ## Stack
 - **Convex** is the source of truth. It holds the data and runs the daily jobs, the Pey calls, the signed webhook (Standard Webhooks) and the score.
 - There are two Convex deployments, dev and prod. Each gets its own Pey API key and webhook URL, if Pey allows two keys.
-- **iOS app** in SwiftUI with the Convex Swift client. It is one app with a landlord mode and a tenant mode. The project is generated with XcodeGen, and the logic lives in a `RentacuentaCore` Swift package. It reaches the phones through TestFlight.
+- **iOS app** in SwiftUI with the Convex Swift client. It is one app with a landlord mode and a tenant mode. The project is generated with XcodeGen, and the logic lives in a `RentacuentaCore` Swift package. It reaches the demo iPhones by direct install from this Mac (development signing, valid up to a year). Xcode Cloud building to TestFlight is added later, once Roberto creates the App Store Connect app record (decided 2026-11-17).
 - Both demo phones are iPhones.
 - **Web** in Next.js on Vercel, with plain CSS, rendered on the server:
   - the tenant page (`/t/<token>`);
@@ -119,7 +119,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
    - the webhook live in the cloud;
    - the landlord screens;
    - the landing page;
-   - the first TestFlight build.
+   - the app installed directly on both iPhones.
 2. **Charging:**
    - the daily jobs;
    - "Cobrar ahora" and "Pagar" (push and QR);
@@ -138,7 +138,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
    - the demo seed and the reset;
    - the privacy notice;
    - the prod deploy;
-   - the final TestFlight build;
+   - the final build delivered through Xcode Cloud and TestFlight;
    - the rehearsal;
    - live payment #3.
    - Then Roberto records the backup video and submits.

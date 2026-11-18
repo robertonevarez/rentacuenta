@@ -706,7 +706,8 @@ Other deployment notes:
   - Project root directory `web`. Keep "include files outside the root directory" enabled so `../convex/_generated` resolves. `convex/_generated` is committed.
   - Pin Node 24 with `"engines": { "node": "24.x" }`. Vercel's default for new projects is now 26.x (https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
   - Convex prod is deployed from the repo root with `npx convex deploy` before or with the web deploy. Vercel does not deploy Convex.
-- **TestFlight**: `xcodegen generate`, then `xcodebuild archive` (Release), then `xcodebuild -exportArchive` and upload with the App Store Connect API key (`-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`). The key is still missing on this Mac. Only one simulator or build runs at a time.
+- **Phones**: direct install from this Mac first (development signing with automatic provisioning, `xcrun devicectl device install app`). Xcode Cloud builds `main` and delivers to TestFlight later, using `ios/ci_scripts/ci_post_clone.sh` to install XcodeGen and generate the project.
+- **TestFlight (manual fallback)**: `xcodegen generate`, then `xcodebuild archive` (Release), then `xcodebuild -exportArchive` and upload with the App Store Connect API key (`-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`). The key is still missing on this Mac. Only one simulator or build runs at a time.
 - **Secrets**: these exist only in Convex environment variables and git-ignored `.env.local` files: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER`, and the ASC key path. `.gitignore` covers `.env*`, `*.p8`, `ios/*.xcodeproj` and `build/`. The iOS and web builds contain only public Convex URLs.
 - **Node**: Node 24 LTS locally (`.nvmrc` = `24`). The root `package.json` holds Convex and vitest. `web/package.json` holds Next.js.
 - **Repo layout**: `/convex` (functions plus tests) with the root `package.json`, `/web`, and `/ios`.

@@ -7,7 +7,8 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 | Item | Needed by | Blocks |
 | --- | --- | --- |
 | Convex CLI login on this Mac | now | All backend work in the cloud. Local work can start without it. |
-| App Store Connect key in `~/.appstoreconnect/private_keys` + Issuer ID | Nov 21 | The first TestFlight build |
+| Both iPhones connected to this Mac once by cable, with Developer Mode on | Nov 21 | The first direct install |
+| App Store Connect app record for `com.rentacuenta.app`, plus the one-time Xcode Cloud setup in Xcode | Dec 1 | Xcode Cloud builds to TestFlight |
 | Pey API key applied for, and the email sent | today | Every real payment |
 | Pey API key active | Nov 27 | Live payment #1. Until then, Pey is simulated. |
 | Both iPhones have CoDi registered and receive a 0.01 push | as soon as the key is active | The live demo |
@@ -26,9 +27,9 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 - The webhook endpoint with Standard Webhooks verification, simulated-Pey mode and the money-safety guards.
 - iOS: the XcodeGen project, the `RentacuentaCore` package, login, the landlord "Cobros" screen and the screens to add a unit, tenant and lease.
 - Web: the Next.js skeleton and the landing page, deployed to Vercel (rentacuenta.com if DNS is ready).
-- The first TestFlight build installed on both iPhones.
+- The app installed directly on both iPhones from this Mac.
 
-**Done when:** automated tests pass, an agent can sign up and add a tenant in the simulator, the webhook rejects unsigned requests on the cloud URL, and the TestFlight build opens on a real iPhone.
+**Done when:** automated tests pass, an agent can sign up and add a tenant in the simulator, the webhook rejects unsigned requests on the cloud URL, and the directly installed app opens on a real iPhone.
 
 ### 2. Charging (Nov 23-28)
 - The daily jobs: midnight and 08:07, with charge creation, late marking, expiry and reminders.
@@ -43,10 +44,14 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 - The rent score, declared payments, "Generar nuevo enlace", and the tenant-invites-landlord flow (`/i/[token]`).
 - **Live payment #2.**
 
+### 3b. Xcode Cloud (once the app record exists, by Dec 4)
+- A `ci_scripts/ci_post_clone.sh` that installs XcodeGen and generates the project.
+- An Xcode Cloud workflow that builds `main` and delivers to TestFlight.
+
 ### 4. Demo ready (Dec 5-10)
 - The demo seed (Ana López, $12,500 rent, 79.8 going to 83.0) and the demo reset.
 - The privacy notice (LFPDPPP draft) and the final landing page.
-- Deploy to prod, with the Pey webhook pointed at prod. The final TestFlight build.
+- Deploy to prod, with the Pey webhook pointed at prod. The final build through Xcode Cloud and TestFlight (or a direct install if Xcode Cloud isn't ready).
 - A full rehearsal of the 2-minute script.
 - **Live payment #3** on prod.
 - Dec 11-12: Roberto records the backup video and submits.
