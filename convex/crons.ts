@@ -1,0 +1,11 @@
+import { cronJobs } from "convex/server";
+import { internal } from "./_generated/api";
+
+const crons = cronJobs();
+
+// Convex cron schedules are UTC; Mexico City is UTC-6 all year.
+crons.cron("midnight (00:01 Mexico City)", "1 6 * * *", internal.jobs.midnight, {});
+crons.cron("morning pushes (08:07 Mexico City)", "7 14 * * *", internal.jobs.morningPushes, {});
+crons.cron("poll pending bank accounts", "17 */3 * * *", internal.bankAccounts.pollPending, {});
+
+export default crons;

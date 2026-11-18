@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import crons from "./crons";
+import { chargeForLease, landlordWithLease, setup, type TestConvex } from "./test.helpers";
+import type { Id } from "./_generated/dataModel";
+
+const at = (iso: string) => Date.parse(iso);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(at("2026-11-17T18:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function chargesFor(t: TestConvex, leaseId: Id<"leases">) {
+  return await t.run((ctx) =>
+    ctx.db
+      .query("charges")
+      .withIndex("by_lease_period", (q) => q.eq("leaseId", leaseId))
+      .collect(),
+  );
+}
+
+describe("crons", () => {
+  test("three jobs at the documented UTC times", () => {
+    const jobs = (crons as unknown as { crons: Record<string, { schedule: { cron?: string } }> }).crons;
+    expect(Object.values(jobs).map((j) => j.schedule.cron).sort()).toEqual(["1 6 * * *", "17 */3 * * *", "7 14 * * *"]);
+  });
+});
+
+describe("midnight job", () => {
+  test("sets today and creates each month's charge exactly once", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 5 });
+    vi.setSystemTime(at("2026-12-01T06:01:00Z"));
+    const first = await t.mutation(internal.jobs.midnight, {});
+    expect(first).toMatchObject({ today: "2026-12-01", chargesCreated: 1 });
+    const second = await t.mutation(internal.jobs.midnight, {});
+    expect(second.chargesCreated).toBe(0);
+    const charges = await chargesFor(t, a.leaseId);
+    expect(charges.map((c) => [c.period, c.numRef])).toEqual([
+      ["2026-11", "1"],
+      ["2026-12", "2"],
+    ]);
+    expect(await t.query(api.appState.today, { sessionToken: a.landlord.token })).toBe("2026-12-01");
+  });
+
+  test("marks unpaid charges late only after the 3-day grace, once", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 10 });
+    vi.setSystemTime(at("2026-11-17T06:01:00Z"));
+    await t.mutation(internal.jobs.midnight, {});
+    let charge = await chargeForLease(t, a.leaseId);
+    expect(charge.status).toBe("late");
+
+    const b = await landlordWithLease(t, { dueDay: 14 });
+    expect((await t.mutation(internal.jobs.midnight, {})).markedLate).toBe(0);
+    charge = await chargeForLease(t, b.leaseId);
+    expect(charge.status).toBe("scheduled");
+    vi.setSystemTime(at("2026-11-18T06:01:00Z"));
+    expect((await t.mutation(internal.jobs.midnight, {})).markedLate).toBe(1);
+    expect((await t.mutation(internal.jobs.midnight, {})).markedLate).toBe(0);
+    await t.run(async (ctx) => {
+      const paid = (await ctx.db.query("charges").collect()).filter((c) => c.status === "late");
+      expect(paid).toHaveLength(2);
+    });
+  });
+
+  test("expires stale attempts and moves sent charges back to expired, idempotently", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 25 });
+    const charge = await chargeForLease(t, a.leaseId);
+    const now = Date.now();
+    const [pendingId, stuckId] = await t.run(async (ctx) => {
+      await ctx.db.patch(charge._id, { status: "sent" });
+      const common = {
+        chargeId: charge._id,
+        initiatedBy: "landlord" as const,
+        amountCentavos: 1,
+        numRef: charge.numRef,
+        expirationSeconds: 600,
+        mode: "fake" as const,
+      };
+      return [
+        await ctx.db.insert("payment_attempts", {
+          ...common,
+          kind: "qr",
+          status: "pending",
+          expiresAt: now + 600_000,
+          createdAt: now,
+        }),
+        await ctx.db.insert("payment_attempts", { ...common, kind: "push", status: "created", createdAt: now }),
+      ];
+    });
+    expect(await t.mutation(internal.jobs.expireAttempt, { attemptId: pendingId })).toBe(false);
+    vi.setSystemTime(now + 601_000);
+    const result = await t.mutation(internal.jobs.midnight, {});
+    expect(result.attemptsExpired).toBe(2);
+    expect((await t.mutation(internal.jobs.midnight, {})).attemptsExpired).toBe(0);
+    expect(await t.mutation(internal.jobs.expireAttempt, { attemptId: pendingId })).toBe(false);
+    const [p, s, c] = await t.run(async (ctx) => [
+      await ctx.db.get(pendingId),
+      await ctx.db.get(stuckId),
+      await ctx.db.get(charge._id),
+    ] as const);
+    expect([p!.status, s!.status, c!.status]).toEqual(["expired", "expired", "expired"]);
+  });
+
+  test("expires pending invites past 14 days and skips ended leases", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t);
+    await t.mutation(api.leases.end, { sessionToken: a.landlord.token, leaseId: a.leaseId, endDate: "2026-11-30" });
+    await t.run((ctx) =>
+      ctx.db.insert("invites", {
+        fromUserId: a.landlord.userId,
+        landlordPhone: "5500000000",
+        unitLabel: "Casa",
+        rentCentavos: 1,
+        dueDay: 1,
+        startDate: "2026-11-01",
+        token: "tok",
+        status: "pending",
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 14 * 86_400_000,
+      }),
+    );
+    vi.setSystemTime(at("2026-12-02T06:01:00Z"));
+    const result = await t.mutation(internal.jobs.midnight, {});
+    expect(result).toMatchObject({ chargesCreated: 0, invitesExpired: 1 });
+    expect((await t.mutation(internal.jobs.midnight, {})).invitesExpired).toBe(0);
+  });
+
+  test("morning job is a no-send stub that records its run", async () => {
+    const t = setup();
+    await landlordWithLease(t, { dueDay: 17 });
+    const result = await t.mutation(internal.jobs.morningPushes, {});
+    expect(result).toMatchObject({ today: "2026-11-17", dueCandidates: 1, sent: 0 });
+    expect(await t.run((ctx) => ctx.db.query("payment_attempts").collect())).toHaveLength(0);
+  });
+});
