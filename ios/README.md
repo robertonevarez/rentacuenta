@@ -23,6 +23,17 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta \
 
 The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease>`. The seeded landlord signs in with phone `5512345678` and PIN `123456`.
 
-## TestFlight
+## Install on an iPhone
 
-`scripts/testflight.sh` archives with automatic signing, exports an IPA and uploads it. Use `--skip-upload` to stop after the export. The App Store Connect app record for `com.rentacuenta.app` must exist first.
+```sh
+scripts/install-device.sh                      # every connected iPhone, Debug (dev Convex URL)
+scripts/install-device.sh "iPhone de Roberto"  # one device, by name or UDID
+scripts/install-device.sh all Release          # Release config
+scripts/install-device.sh --no-launch          # install without opening the app
+```
+
+It builds with automatic development signing for team `497964PB6L`, using the App Store Connect API key from `~/.appstoreconnect/rentacuenta.env`. That lets Xcode register a new iPhone and refresh the development profile. Then it installs and launches the app with `xcrun devicectl`. The phone must be connected (by cable the first time), unlocked, trusting this Mac, and have Developer Mode on (Settings > Privacy & Security > Developer Mode).
+
+## TestFlight (fallback)
+
+Xcode Cloud will deliver to TestFlight later. Until then, `scripts/testflight.sh` archives with automatic signing, exports an IPA and uploads it. Use `--skip-upload` to stop after the export. The App Store Connect app record for `com.rentacuenta.app` must exist first.
