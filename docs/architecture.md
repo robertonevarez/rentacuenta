@@ -622,7 +622,7 @@ ios/
   Tests use a `FakeBackend`.
 - **Convex client**: the app target has `ConvexBackend: Backend`, which wraps one shared `ConvexClient(deploymentUrl:)`. Subscriptions use `convex.subscribe(to:with:yielding:)` consumed as `.values` inside `.task`, so they cancel automatically when the view goes away (https://docs.convex.dev/client/swift). Live green rows come from the `charges.listForTenant/Landlord` subscriptions. The "Cobrar ahora" sheet uses `.presentationDetents([.medium])` so the row stays visible behind it.
 - **Numbers over the wire**: every numeric argument is sent as a Swift `Double`. A Swift `Int` would be encoded as Convex int64, which `v.number()` validators reject. Numeric results are decoded as `Double` and converted to integer centavos in Core with `Int((x).rounded())`. If plain `Double` decoding of ConvexMobile values fails, use the `@ConvexFloat` pattern described at https://docs.convex.dev/client/swift/data-types in the adapter layer only.
-- **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `mx.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
+- **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `com.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
 - **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
 - **UI rules from the decisions**: no tab bar, standard components, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
@@ -724,7 +724,7 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 ### Assumptions (chosen defaults)
 1. **Charge amount on stage**: Ana's lease is $12,500, but the guard caps requests at $100 and one-centavo mode is on. So the demo live charge is stored as 1 centavo (`demoLive`) and shown as "$0.01 (demo)". Seeded history charges are $12,500. In general, real rent above $100 cannot be charged until the cap is lifted after the hackathon.
 2. **Seeded payments count in the score**: they count as CoDi-confirmed, and are flagged `seeded`. The flag is visible in the admin and dev views, not on the lender report.
-3. **Late** means unpaid after due + 3 days of grace, matching the score's on-time rule. It does not mean unpaid after the due day.
+3. **Late** (confirmed 2026-11-17) means unpaid after due + 3 days of grace, matching the score's on-time rule. It does not mean unpaid after the due day.
 4. **Declared months**: they are excluded from the score entirely, neither helping nor hurting it, even if the month had already counted as unpaid. The landlord can undo a declaration.
 5. **Days late**: counted from the due date, capped at 15 per month. An unpaid counted month counts as 15. Rounding is half-up to 1 decimal, and the demo numbers depend on it.
 6. **Push expiration**: 600 s by default, set by `PEY_PUSH_EXPIRATION_SECONDS`. Raise it for the 08:07 pushes once Pey confirms the maximum.
@@ -732,9 +732,9 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 8. **Underpayment**: an amount lower than the charge is recorded and does not mark the charge paid. An overpayment marks it paid.
 9. **Invite page**: invites need a public page at `/i/[token]`, which is not in the decisions' route list. The landlord accepts in the iOS app, where pending invites are also matched by the phone they signed in with. The invite expires after 14 days.
 10. **Stored link tokens**: tenant, share and invite tokens are stored raw (128-bit) so links can be shown again. Session tokens are stored hashed.
-11. **Score scope**: the score spans all of the tenant's leases across landlords.
-12. **Lender report content**: no unit address, and the tenant's full name is shown.
-13. **Platform targets**: iOS 18 minimum deployment target. Bundle id `mx.rentacuenta.app` (needs App Store Connect confirmation).
+11. **Score scope** (confirmed 2026-11-17): the score spans all of the tenant's leases across landlords.
+12. **Lender report content** (confirmed 2026-11-17): no unit address, and the tenant's full name is shown.
+13. **Platform targets** (confirmed 2026-11-17): iOS 18 minimum deployment target. Bundle id `com.rentacuenta.app`, from Roberto's domain rentacuenta.com.
 14. **Concept text**: the CoDi concept is kept to 40 characters or fewer. Pey does not document a limit.
 15. **Due dates**: `dueDay` 29-31 is clamped to the month's last day. The demo reset sets the due day to the demo day.
 16. **Allow-list storage**: the allow-list lives in a table written only by internal functions, not in an environment variable.

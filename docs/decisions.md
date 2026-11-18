@@ -27,6 +27,8 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - the landing page for judges, with a sample report at `/r/ejemplo` showing Ana López at 83.0 Excelente.
 - **Android** in Kotlin is an optional fifth milestone, only with explicit approval.
 - **Repo:** private GitHub repo `rentacuenta`, with the folders `/convex`, `/web` and `/ios`.
+- **Domain:** Roberto owns rentacuenta.com. The iOS bundle ID is `com.rentacuenta.app`, with iOS 18 as the minimum.
+- **Confirmed 2026-11-17:** a charge shows "Atrasado" only after the 3-day grace; the score covers all of a tenant's leases across landlords; the lender report shows the tenant's full name and no address.
 - **Tooling:**
   - Node 24 LTS for the project.
   - The local web dev server runs on port 3100.
