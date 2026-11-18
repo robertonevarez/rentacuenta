@@ -1,0 +1,42 @@
+import { env } from "../_generated/server";
+
+export type PeyMode = "fake" | "live";
+
+export function peyMode(): PeyMode {
+  return env.PEY_MODE === "live" ? "live" : "fake";
+}
+
+export function appEnv(): string {
+  return env.APP_ENV ?? "dev";
+}
+
+export function oneCentavoOnly(): boolean {
+  return env.PEY_ONE_CENTAVO_ONLY !== "false";
+}
+
+export function pinPepper(): string {
+  const pepper = env.PIN_PEPPER;
+  if (!pepper) throw new Error("PIN_PEPPER is not set");
+  return pepper;
+}
+
+export function webhookSecret(): string | undefined {
+  return env.PEY_WEBHOOK_SECRET || undefined;
+}
+
+export function peyApiKey(): string | undefined {
+  return env.PEY_API_KEY || undefined;
+}
+
+export function pushExpirationSeconds(): number {
+  const configured = Number(env.PEY_PUSH_EXPIRATION_SECONDS);
+  return Number.isFinite(configured) && configured >= 360 ? Math.floor(configured) : 600;
+}
+
+export function publicWebUrl(): string {
+  return (env.PUBLIC_WEB_URL || "https://rentacuenta.com").replace(/\/+$/, "");
+}
+
+export function siteUrl(): string | undefined {
+  return env.CONVEX_SITE_URL || undefined;
+}
