@@ -26,4 +26,13 @@ npx convex dev          # dev deployment, watches convex/
 
 Pey runs in fake mode on dev (signed simulated webhooks to `/pey/webhook`). See `docs/architecture.md` for environment variables.
 
+## Web
+
+```sh
+npm run dev -w web      # http://localhost:3100 (never 5000, 7000 or 5432)
+npm run build -w web
+```
+
+`web/` is an npm workspace (Next.js 16, plain CSS), so the root `typecheck`, `lint` and `test` scripts also run it. It reads `NEXT_PUBLIC_CONVEX_URL` (see `web/.env.example`). It deploys to the Vercel project `rentacuenta` with root directory `web` and Node 24: `vercel deploy --prod` from the repo root.
+
 Secrets (Pey API key, webhook secret, App Store Connect key) never go in git. They live in Convex environment variables and git-ignored `.env.local` files.
