@@ -1,0 +1,29 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.p8
+
+# Convex
+.convex/
+
+# Xcode / Swift
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcarchive
+*.ipa
+
+# OS
+.DS_Store

@@ -1,0 +1,167 @@
+# rentacuenta: decisions and open items
+
+Rebuilt on 2026-11-17 from the earlier planning transcript. The original research folder is lost. Today is day 4 of the build: kickoff was 2026-11-14 and submissions close 2026-12-12 at 23:59 Mexico City time.
+
+## Product
+- A two-sided rent app on CoDi, using the Pey API. Tenants get a bank-confirmed rent history and a 0-100 rent score they can share with lenders, with their consent. Landlords get rent straight to their own CLABE, plus light property management.
+- Either side can start: a landlord adds tenants, or a tenant invites their landlord by phone.
+- Pitch on proof of payment, not on fees. Lending, credit bureau reporting and the down payment plan are pitch only.
+- Pitch line: "Tu renta ya es tu historial crediticio."
+- The UI is in Spanish, mobile-first and usable with one thumb. Written specs only, no mockups. Market facts must be researched online, with sources.
+
+## Hackathon
+- Submission is a public working demo link.
+- Judging weights: use of CoDi and the API 30%, impact 25%, technical execution 15%, design 15%, originality 15%.
+- Registration closes 2026-12-10.
+- Rule 6.3 requires a working production demo.
+- Code written before kickoff must be declared.
+
+## Stack
+- **Convex** is the source of truth. It holds the data and runs the daily jobs, the Pey calls, the signed webhook (Standard Webhooks) and the score.
+- There are two Convex deployments, dev and prod. Each gets its own Pey API key and webhook URL, if Pey allows two keys.
+- **iOS app** in SwiftUI with the Convex Swift client. It is one app with a landlord mode and a tenant mode. The project is generated with XcodeGen, and the logic lives in a `RentacuentaCore` Swift package. It reaches the phones through TestFlight.
+- Both demo phones are iPhones.
+- **Web** in Next.js on Vercel, with plain CSS, rendered on the server:
+  - the tenant page (`/t/<token>`);
+  - the lender report (`/r/<token>`, with link previews);
+  - the landing page for judges, with a sample report at `/r/ejemplo` showing Ana López at 83.0 Excelente.
+- **Android** in Kotlin is an optional fifth milestone, only with explicit approval.
+- **Repo:** private GitHub repo `rentacuenta`, with the folders `/convex`, `/web` and `/ios`.
+- **Tooling:**
+  - Node 24 LTS for the project.
+  - The local web dev server runs on port 3100.
+  - Ports 5000, 7000 and 5432 are off-limits.
+  - Only one iOS simulator and one build run at a time.
+
+## Pey integration
+- Collect only; Pey has no payouts. The app never holds funds.
+- Each landlord's CLABE is registered with Register Bank Account, and every charge uses that landlord's `bankAccountId`.
+- **Fallback:** if Pey hasn't authorized third-party accounts in writing by demo day, Roberto, who owns the API key, is the demo landlord with his own CLABE. The code is the same either way.
+- Payment links are dropped, because they can't route money to a landlord. Only CoDi push and QR are used.
+- No webhook fires when a push is rejected or expires, so attempts are marked expired based on time.
+- The bank-account webhook fires only when an account becomes active. Pending accounts are checked every 3 hours to catch errors.
+- Amounts are sent to Pey in pesos. Convex stores whole centavos.
+- **Money safety:**
+  - The backend refuses any request over $100 MXN.
+  - Agent tests and checkpoint payments are always 0.01 pesos.
+  - Pey's test CLABE is limited to 0.01 pesos.
+  - Pushes go only to an allow-list of phone numbers. An empty list means nothing is sent.
+  - Pey runs in fake mode on dev by default, with signed simulated webhooks.
+- Secrets live only in Convex environment variables and in git-ignored `.env.local` files.
+
+## Flows and rules
+- **Midnight (Mexico City):**
+  - create this month's charges;
+  - mark late charges;
+  - expire old payment requests;
+  - store today's date for every screen to use.
+- **08:07:** send a push on the due day, and a reminder push 3 days later.
+- **Paying:**
+  - The landlord can tap "Cobrar ahora" to send a push.
+  - The tenant can tap "Pagar" to send a push to their own phone or show a QR code.
+  - A QR code expires after 10 minutes.
+- **Charge statuses:** scheduled, sent, paid, late and expired. Each attempt is tracked separately.
+- **Duplicate payments:** a QR paid twice, or a payment for a charge already paid, is recorded but not shown in the app.
+
+## Rent score (0-100, explainable)
+- On-time rate: 40 points. A month counts as on time if paid by the due day plus 3 days of grace.
+- Length of history: 30 points, for up to 24 months.
+- Current streak: 20 points, for up to 12 months.
+- Average days late: 10 points, full at 0 days and zero at 15 days or more.
+- A month counts once it's paid, or once the grace period ends unpaid, whichever comes first.
+- Tiers: 80 and up is Excelente, 60 to 79 is Bueno. Below 60, or under 3 months of history, is En construcción.
+- Only CoDi-confirmed payments count. Payments the landlord declares by hand are shown as "declarado" and are excluded.
+- **Demo:** the seeded history gives 79.8 Bueno. The live payment brings it to 83.0 Excelente.
+- Seeded data is flagged as seeded.
+
+## Auth and privacy
+- **Login:** phone number plus a 6-digit PIN, with no SMS. After 5 wrong PINs the account locks for 15 minutes, then 1 hour, then 24 hours. Sessions last 180 days.
+- **Forgot PIN:** the screen says to contact the team.
+- **Private links:**
+  - the tenant web link, which the landlord can reset with "Generar nuevo enlace";
+  - the lender share link, which expires in 30 days and can be revoked;
+  - the landlord invite link.
+- **Privacy:**
+  - Landlords never see the tenant's score.
+  - The lender report leaves out phone numbers, landlord details and declared payments.
+  - The tenant consents each time they share.
+  - Receipts say they are not an official tax invoice (CFDI).
+  - The privacy notice follows LFPDPPP and needs a lawyer before any real use.
+
+## UX
+- Native iOS look with Apple's standard components. The brand color is añil (indigo) `#3D35B5`.
+- Status is shown as a word on a filled badge (Pagado, Pendiente, Atrasado), never as color alone.
+- There is no tab bar. Landlords land on "Cobros" and tenants on "Mi renta". Someone who is both switches from the "Cuenta" menu.
+- The app says "casero" and uses "tú", except on the lender report.
+- The "Cobrar ahora" sheet stays at half height, so the room can watch the row turn green behind it.
+- Accessibility: large tap targets, Dynamic Type, enough color contrast.
+- Demo seed: tenant "Ana López", landlord Roberto. The lease rent is $12,500 MXN, and the live charge on stage is 0.01 pesos.
+
+## Testing
+1. **Automatic tests:**
+   - the backend with vitest and convex-test, using fake Pey;
+   - the iOS logic with `swift test`;
+   - the web with typecheck and lint.
+2. **Validator agents** after each milestone:
+   - the iOS app in the simulator, using AXe;
+   - the web pages, using agent-browser;
+   - real Pey calls at 0.01 pesos.
+3. **Roberto** approves one live 0.01 peso payment at the end of milestones 2, 3 and 4.
+
+## Milestones (the dates need re-planning, because kickoff has passed)
+1. **Foundation:**
+   - the repo and the data model;
+   - phone and PIN login;
+   - the landlord's CLABE registered with Pey;
+   - units, tenants and leases;
+   - the webhook live in the cloud;
+   - the landlord screens;
+   - the landing page;
+   - the first TestFlight build.
+2. **Charging:**
+   - the daily jobs;
+   - "Cobrar ahora" and "Pagar" (push and QR);
+   - the webhook marks charges paid, with live green rows;
+   - PDF receipts;
+   - live payment #1.
+3. **Tenant and score:**
+   - tenant mode;
+   - the tenant web page;
+   - the score;
+   - share links and the lender report;
+   - declared payments;
+   - the tenant-invites-landlord flow;
+   - live payment #2.
+4. **Demo ready:**
+   - the demo seed and the reset;
+   - the privacy notice;
+   - the prod deploy;
+   - the final TestFlight build;
+   - the rehearsal;
+   - live payment #3.
+   - Then Roberto records the backup video and submits.
+5. **Android:** optional.
+
+## Open items
+- [ ] Pey API key: is Roberto's validation as a persona física con actividad empresarial done? Can there be a second key for dev?
+- [ ] Pey's answers on the email: third-party accounts in writing, the maximum push expiration, the restricted "inmuebles" activity, and who can own the key.
+- [ ] Both demo iPhones: CoDi registered in their bank apps, and a 0.01 peso push received.
+- [ ] App Store Connect API key on this Mac, plus its issuer ID.
+- [ ] Convex CLI login on this Mac.
+- [ ] Sourced numbers on Mexico's rental market for the pitch.
+- [ ] Legal check on credit bureau reporting (pitch only).
+
+## This Mac (checked 2026-11-17)
+- **Ready:**
+  - Xcode 27.2 with iPhone simulators;
+  - Node 24;
+  - Homebrew;
+  - gh, logged in as robertonevarez;
+  - Vercel CLI, logged in as bittendevelopment;
+  - agent-browser;
+  - 104 GB of free disk.
+- **Missing:**
+  - XcodeGen;
+  - AXe;
+  - the Convex CLI login;
+  - the App Store Connect key.
