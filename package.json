@@ -1,0 +1,32 @@
+{
+  "name": "rentacuenta",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "convex dev",
+    "deploy": "convex deploy",
+    "typecheck": "tsc --noEmit -p convex && node scripts/workspaces.mjs typecheck",
+    "lint": "eslint . && node scripts/workspaces.mjs lint",
+    "test": "vitest run && node scripts/workspaces.mjs test"
+  },
+  "dependencies": {
+    "convex": "~1.50.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@eslint/js": "^10.0.1",
+    "convex-test": "^0.0.72",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "standardwebhooks": "^1.3.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.0"
+  }
+}
