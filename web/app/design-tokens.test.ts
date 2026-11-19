@@ -66,6 +66,10 @@ describe("design tokens", () => {
       ]),
       "--line-height-body",
       "--line-height-title",
+      "--font-body",
+      "--font-display",
+      ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "border", "fill", "danger"].map((c) => `--${c}`),
+      ...["paid", "pending", "late", "neutral"].flatMap((status) => [`--status-${status}-bg`, `--status-${status}-text`]),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);
@@ -87,6 +91,11 @@ describe("design tokens", () => {
 
   it.each(cssFiles.map((f) => [rel(f), f]))("%s uses only tokens for spacing, radius, type size and max width", (_, file) => {
     expect(rawCssLengths(readFileSync(file, "utf8"))).toEqual([]);
+  });
+
+  it.each(cssFiles.map((f) => [rel(f), f]))("%s takes colors from tokens.css", (_, file) => {
+    const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi) ?? []).toEqual([]);
   });
 
   // The Open Graph image is rendered by Satori into a 1200x630 PNG, which does not support CSS variables.

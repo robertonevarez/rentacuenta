@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter, SiteHeader } from "../../site-chrome";
 
 export const metadata: Metadata = {
   title: "Reporte de ejemplo",
@@ -9,20 +10,24 @@ export const metadata: Metadata = {
 
 export default function ReporteEjemplo() {
   return (
-    <main className="simple-page">
-      <div className="wrap">
-        <p>
-          <span className="soon">Próximamente</span>
-        </p>
-        <h1>Reporte de ejemplo</h1>
-        <p>
-          Aquí verás el reporte que recibe un prestamista cuando el inquilino comparte su historial: meses pagados con
-          CoDi, fechas de pago y el puntaje de renta con su explicación.
-        </p>
-        <Link className="button primary" href="/">
-          Volver al inicio
-        </Link>
-      </div>
-    </main>
+    <>
+      <SiteHeader />
+      <main className="simple-page">
+        <div className="wrap">
+          <p>
+            <span className="soon">Próximamente</span>
+          </p>
+          <h1>Reporte de ejemplo</h1>
+          <p className="lead">
+            Aquí verás el reporte que recibe un prestamista cuando el inquilino comparte su historial: meses pagados con
+            CoDi, fechas de pago y el puntaje de renta con su explicación.
+          </p>
+          <Link className="button secondary" href="/">
+            Volver al inicio
+          </Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

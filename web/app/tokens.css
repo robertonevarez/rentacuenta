@@ -39,16 +39,20 @@
 
   /* 4. Corner radius */
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
   --radius-full: 999px;
 
   /* 5. Type */
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --type-display-size: clamp(2rem, 8vw, 3.25rem);
-  --type-display-weight: 700;
-  --type-title-size: 1.5rem;
-  --type-title-weight: 700;
+  /* --font-allo and --font-lora are set by next/font in layout.tsx; the rest covers a failed load. */
+  --font-body: var(--font-allo, system-ui), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-lora, Georgia), Georgia, "Times New Roman", serif;
+  --type-display-size: clamp(2.25rem, 8.5vw, 3.25rem);
+  --type-display-weight: 400;
+  --type-title-size: clamp(1.625rem, 5vw, 2.125rem);
+  --type-title-weight: 400;
+  --type-hero-number-size: clamp(2rem, 7vw, 2.75rem);
+  --type-points-size: 1.375rem;
   --type-headline-size: 1.0625rem;
   --type-headline-weight: 600;
   --type-body-size: 1.0625rem;
@@ -58,28 +62,61 @@
   --type-footnote-size: 0.8125rem;
   --type-footnote-weight: 400;
   --type-badge-size: 0.875rem;
-  --type-badge-weight: 600;
+  --type-badge-weight: 500;
+  --type-eyebrow-size: 0.8125rem;
+  --type-eyebrow-weight: 500;
   --line-height-body: 1.5;
-  --line-height-title: 1.2;
+  --line-height-title: 1.15;
+  --letter-spacing-display: -0.015em;
+  --letter-spacing-eyebrow: 0.08em;
 
-  /* 6. Color */
-  --brand: #3d35b5;
-  --brand-dark: #2c2689;
-  --brand-tint: #eeedfb;
-  --text: #16151f;
-  --muted: #4a4858;
-  --bg: #ffffff;
-  --bg-alt: #f6f6fa;
-  --border: #dddce8;
-  /* Status colors are reserved for status badges. */
-  --status-paid-bg: #1b7a3d;
-  --status-pending-bg: #8a5a00;
-  --status-late-bg: #b3261e;
+  /* 6. Color: monochrome ink on ivory; status is the only hue. */
+  --bg: #f4f1ea;
+  --surface: #fcfbf8;
+  --ink: #1c1b18;
+  --ink-secondary: #5f5c55;
+  /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
+  --ink-tertiary: #8a877f;
+  --on-ink: #fcfbf8;
+  --border: #dcd8ce;
+  --fill: #eae6dc;
+  --danger: #a33a2a;
+  /* Status colors are reserved for status badges: pale fill, dark text (all at least 6:1). */
+  --status-paid-bg: #e2eadb;
+  --status-paid-text: #2e5626;
+  --status-pending-bg: #f2e6cc;
+  --status-pending-text: #6e4a0c;
+  --status-late-bg: #f4ddd6;
+  --status-late-text: #8c2f1f;
+  --status-neutral-bg: #e7e4dc;
+  --status-neutral-text: #4a4842;
 }
 
 @media (min-width: 720px) {
   :root {
     --screen-margin: var(--space-6);
     --section-padding: var(--space-12);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a17;
+    --surface: #262521;
+    --ink: #f2efe7;
+    --ink-secondary: #b3afa5;
+    --ink-tertiary: #858178;
+    --on-ink: #1b1a17;
+    --border: #3a3833;
+    --fill: #312f2b;
+    --danger: #edb3a6;
+    --status-paid-bg: #2a3625;
+    --status-paid-text: #b5cfa5;
+    --status-pending-bg: #3b3020;
+    --status-pending-text: #e3c68c;
+    --status-late-bg: #3e2622;
+    --status-late-text: #edb3a6;
+    --status-neutral-bg: #33312c;
+    --status-neutral-text: #c9c5bb;
   }
 }

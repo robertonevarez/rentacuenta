@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { PITCH } from "@/lib/site";
+import { SiteFooter, SiteHeader } from "./site-chrome";
+
+const sampleCharges = [
+  { name: "Ana López", unit: "Depto 1", amount: "$12,500.00", status: "paid", label: "Pagado" },
+  { name: "Luis Ortega", unit: "Depto 2", amount: "$12,500.00", status: "pending", label: "Pendiente" },
+  { name: "Marta Ruiz", unit: "Depto 3", amount: "$12,500.00", status: "late", label: "Atrasado" },
+];
 
 const scoreParts = [
   { points: 40, title: "Pagar a tiempo", text: "Qué parte de tus meses pagaste a más tardar 3 días después del día de pago." },
@@ -11,32 +18,50 @@ const scoreParts = [
 export default function Home() {
   return (
     <>
-      <header className="topbar">
-        <div className="wrap topbar-inner">
-          <span className="wordmark">rentacuenta</span>
-          <Link className="topbar-link" href="/r/ejemplo">
-            Reporte de ejemplo
-          </Link>
-        </div>
-      </header>
+      <SiteHeader isHome />
 
       <main>
         <section className="hero">
-          <div className="wrap">
-            <p className="eyebrow">Renta con CoDi · Hackatón Nacional 2026</p>
-            <h1>{PITCH}.</h1>
-            <p className="lead">
-              Cada pago de renta con CoDi queda confirmado por el banco. rentacuenta lo convierte en un historial y en
-              un puntaje de renta que el inquilino puede compartir con quien le preste.
-            </p>
-            <div className="actions">
-              <Link className="button primary" href="/r/ejemplo">
-                Ver el reporte de ejemplo
-              </Link>
-              <a className="button secondary" href="#como-funciona">
-                Cómo funciona
-              </a>
+          <div className="wrap hero-grid">
+            <div>
+              <p className="eyebrow">Renta con CoDi · Hackatón Nacional 2026</p>
+              <h1>{PITCH}.</h1>
+              <p className="lead">
+                Cada pago de renta con CoDi queda confirmado por el banco. rentacuenta lo convierte en un historial y en
+                un puntaje de renta que el inquilino puede compartir con quien le preste.
+              </p>
+              <div className="actions">
+                <Link className="button primary" href="/r/ejemplo">
+                  Ver el reporte de ejemplo
+                </Link>
+                <a className="button secondary" href="#como-funciona">
+                  Cómo funciona
+                </a>
+              </div>
             </div>
+
+            <aside className="ledger" aria-label="Ejemplo de la pantalla Cobros del casero">
+              <p className="eyebrow">Noviembre 2026</p>
+              <p className="ledger-total">$12,500.00</p>
+              <p className="ledger-sub">cobrado de $37,500.00</p>
+              <div className="ledger-bar" aria-hidden="true">
+                <span />
+              </div>
+              <ul className="ledger-rows">
+                {sampleCharges.map((charge) => (
+                  <li key={charge.unit}>
+                    <span className="ledger-who">
+                      <strong>{charge.name}</strong>
+                      <span>{charge.unit}</span>
+                    </span>
+                    <span className="ledger-what">
+                      <span className="amount">{charge.amount}</span>
+                      <span className={`badge ${charge.status}`}>{charge.label}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </aside>
           </div>
         </section>
 
@@ -54,7 +79,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section alt" aria-labelledby="como-funciona">
+        <section className="section" aria-labelledby="como-funciona">
           <div className="wrap">
             <h2 id="como-funciona">Cómo funciona</h2>
             <p className="section-intro">
@@ -84,22 +109,11 @@ export default function Home() {
                     Con <strong>Cobrar ahora</strong> le llega al inquilino una solicitud de pago CoDi a su celular.
                   </li>
                   <li>La renta llega directo a tu cuenta bancaria.</li>
-                  <li>Ves en vivo quién ya pagó.</li>
+                  <li>
+                    Ves en vivo quién ya pagó: <span className="badge paid">Pagado</span>{" "}
+                    <span className="badge pending">Pendiente</span> <span className="badge late">Atrasado</span>
+                  </li>
                 </ol>
-                <ul className="demo-list" aria-label="Ejemplo de la lista de cobros">
-                  <li>
-                    <span>Depto 1</span>
-                    <span className="badge paid">Pagado</span>
-                  </li>
-                  <li>
-                    <span>Depto 2</span>
-                    <span className="badge pending">Pendiente</span>
-                  </li>
-                  <li>
-                    <span>Depto 3</span>
-                    <span className="badge late">Atrasado</span>
-                  </li>
-                </ul>
               </article>
             </div>
 
@@ -141,7 +155,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section alt" aria-labelledby="por-que-ahora">
+        <section className="section band" aria-labelledby="por-que-ahora">
           <div className="wrap">
             <h2 id="por-que-ahora">¿Por qué ahora?</h2>
             <p>
@@ -162,14 +176,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section alt" aria-labelledby="app">
+        <section className="section" aria-labelledby="app">
           <div className="wrap">
             <h2 id="app">Prueba la app para iPhone</h2>
             <p>
               <span className="soon">Próximamente</span> Publicaremos aquí el enlace de TestFlight.
             </p>
             <ol className="steps">
-              <li>Instala TestFlight desde la App Store en tu iPhone (iOS 18 o posterior).</li>
+              <li>Instala TestFlight desde la App Store en tu iPhone (iOS 26 o posterior).</li>
               <li>Abre el enlace de invitación de rentacuenta desde tu iPhone.</li>
               <li>Instala la app y entra con tu número de celular y un PIN de 6 dígitos.</li>
             </ol>
@@ -190,12 +204,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="wrap footer-inner">
-          <span>rentacuenta · Hackatón Nacional 2026</span>
-          <Link href="/privacidad">Aviso de privacidad</Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

@@ -1,7 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { BRAND_COLOR, DESCRIPTION, PITCH, SITE_NAME, resolveSiteUrl } from "@/lib/site";
+import { Lora } from "next/font/google";
+import localFont from "next/font/local";
+import { BACKGROUND_COLOR, BACKGROUND_COLOR_DARK, DESCRIPTION, PITCH, SITE_NAME, resolveSiteUrl } from "@/lib/site";
 import "./tokens.css";
 import "./globals.css";
+
+const lora = Lora({
+  subsets: ["latin"],
+  weight: "variable",
+  style: "normal",
+  display: "swap",
+  variable: "--font-lora",
+});
+
+// Allo 1.0.3 (OFL 1.1), vendored from github.com/joshpuckett/allo. The "Friendly" variable file
+// fixes roundness at 50 and keeps the weight and optical-size axes, at half the full file's size.
+const allo = localFont({
+  src: "./fonts/AlloVariableFriendly.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  variable: "--font-allo",
+  fallback: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   metadataBase: resolveSiteUrl(),
@@ -27,14 +48,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: BRAND_COLOR,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: BACKGROUND_COLOR },
+    { media: "(prefers-color-scheme: dark)", color: BACKGROUND_COLOR_DARK },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es-MX">
+    <html lang="es-MX" className={`${lora.variable} ${allo.variable}`}>
       <body>{children}</body>
     </html>
   );
