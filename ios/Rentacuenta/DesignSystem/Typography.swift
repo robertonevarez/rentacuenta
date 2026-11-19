@@ -19,9 +19,9 @@ enum Typography {
   /// Every Lora role (display, title, hero and the navigation titles) is medium, 500.
   static let display = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle).weight(.medium)
   static let title = Font.custom(FontFamily.lora, size: 22, relativeTo: .title2).weight(.medium)
-  /// The month's collected total on Cobros. A single figure with no column to line up with, so it
-  /// keeps Lora's proportional numerals.
-  static let hero = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle).weight(.medium)
+  /// The month's collected total on Cobros, larger than the navigation title so the number leads.
+  /// A single figure with no column to line up with, so it keeps Lora's proportional numerals.
+  static let hero = Font.custom(FontFamily.lora, size: 48, relativeTo: .largeTitle).weight(.medium)
   /// Allo medium, so no sans text is heavier than the Lora headings.
   static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)
@@ -51,6 +51,11 @@ enum SystemChromeStyle {
     let barButtonFont = allo(FontFamily.alloMedium, 17, style: .body)
     for state in [UIControl.State.normal, .highlighted, .disabled] {
       UIBarButtonItem.appearance().setTitleTextAttributes([.font: barButtonFont], for: state)
+    }
+
+    let tabFont = allo(FontFamily.alloMedium, 10, style: .caption2)
+    for state in [UIControl.State.normal, .selected] {
+      UITabBarItem.appearance().setTitleTextAttributes([.font: tabFont], for: state)
     }
 
     let segmented = UISegmentedControl.appearance()

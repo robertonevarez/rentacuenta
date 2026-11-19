@@ -340,22 +340,27 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
   public let unitLabel: String
   public let tenantId: String
   public let tenantName: String
+  public let tenantPhone: String
   public let bankAccountId: String
+  public let bankAccountAlias: String
   public let rentCentavos: Int
   public let dueDay: Int
   public let startDate: String
   public let status: String
 
   public init(
-    id: String, unitId: String, unitLabel: String, tenantId: String, tenantName: String, bankAccountId: String,
-    rentCentavos: Int, dueDay: Int, startDate: String, status: String = "active"
+    id: String, unitId: String, unitLabel: String, tenantId: String, tenantName: String, tenantPhone: String = "",
+    bankAccountId: String, bankAccountAlias: String = "", rentCentavos: Int, dueDay: Int, startDate: String,
+    status: String = "active"
   ) {
     self.id = id
     self.unitId = unitId
     self.unitLabel = unitLabel
     self.tenantId = tenantId
     self.tenantName = tenantName
+    self.tenantPhone = tenantPhone
     self.bankAccountId = bankAccountId
+    self.bankAccountAlias = bankAccountAlias
     self.rentCentavos = rentCentavos
     self.dueDay = dueDay
     self.startDate = startDate
@@ -363,7 +368,8 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case id = "_id", unitId, unitLabel, tenantId, tenantName, bankAccountId, rentCentavos, dueDay, startDate, status
+    case id = "_id", unitId, unitLabel, tenantId, tenantName, tenantPhone, bankAccountId, bankAccountAlias, rentCentavos,
+      dueDay, startDate, status
   }
 
   public init(from decoder: Decoder) throws {
@@ -373,7 +379,9 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
     unitLabel = try c.decode(String.self, forKey: .unitLabel)
     tenantId = try c.decode(String.self, forKey: .tenantId)
     tenantName = try c.decode(String.self, forKey: .tenantName)
+    tenantPhone = try c.decodeIfPresent(String.self, forKey: .tenantPhone) ?? ""
     bankAccountId = try c.decode(String.self, forKey: .bankAccountId)
+    bankAccountAlias = try c.decodeIfPresent(String.self, forKey: .bankAccountAlias) ?? ""
     rentCentavos = try c.wireInt(.rentCentavos)
     dueDay = try c.wireInt(.dueDay)
     startDate = try c.decode(String.self, forKey: .startDate)
@@ -381,6 +389,44 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
   }
 }
 
+/// One month of a lease's history, from `charges.listForLease`, newest first.
+public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
+  public let id: String
+  public let period: String
+  public let dueDate: String
+  public let amountCentavos: Int
+  public let status: ChargeStatus
+  public let paidVia: String?
+  public let paidDate: String?
+
+  public init(
+    id: String, period: String, dueDate: String, amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil,
+    paidDate: String? = nil
+  ) {
+    self.id = id
+    self.period = period
+    self.dueDate = dueDate
+    self.amountCentavos = amountCentavos
+    self.status = status
+    self.paidVia = paidVia
+    self.paidDate = paidDate
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    period = try c.decode(String.self, forKey: .period)
+    dueDate = try c.decode(String.self, forKey: .dueDate)
+    amountCentavos = try c.wireInt(.amountCentavos)
+    status = try c.decode(ChargeStatus.self, forKey: .status)
+    paidVia = try c.decodeIfPresent(String.self, forKey: .paidVia)
+    paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
+  }
+
+  public var badge: Badge { Badge(status: status, paidVia: paidVia) }
+}
 public struct NewLease: Sendable, Equatable {
   public var unitId: String
   public var tenantId: String

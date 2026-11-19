@@ -8,7 +8,7 @@ struct CobrosView: View {
   @State private var sheet: Sheet?
 
   enum Sheet: String, Identifiable {
-    case clabe, unit, tenant, lease
+    case clabe, rental
     var id: String { rawValue }
   }
 
@@ -21,20 +21,23 @@ struct CobrosView: View {
     NavigationStack {
       content
         .navigationTitle("Cobros")
-        .paletteBackground()
+        .background(Palette.canvas)
         .toolbar {
-          ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
-          // While setting up, the steps on screen are the way to add things; the menu would repeat them.
+          // While setting up, the steps on screen are the way to add things.
           if vm.content == .list {
-            ToolbarItem(placement: .topBarTrailing) { addMenu }
+            ToolbarItem(placement: .topBarTrailing) {
+              Button("Nueva renta", systemImage: "plus") { sheet = .rental }
+                .accessibilityIdentifier("toolbar.add")
+            }
           }
+        }
+        .navigationDestination(for: RentalRoute.self) { route in
+          RentalDetailView(session: session, leaseId: route.leaseId)
         }
         .sheet(item: $sheet) { sheet in
           switch sheet {
           case .clabe: AddClabeView(session: session, holderName: model.me?.user.name ?? "")
-          case .unit: AddUnitView(session: session)
-          case .tenant: AddTenantView(session: session)
-          case .lease: AddLeaseView(session: session)
+          case .rental: NewRentalView(session: session)
           }
         }
     }
@@ -47,38 +50,35 @@ struct CobrosView: View {
     case .loading:
       ProgressView("Cargando…")
         .foregroundStyle(Palette.inkSecondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     case .setup(let steps):
-      setupList(steps)
+      setup(steps)
     case .list:
-      chargesList
+      ledger
     }
   }
 
-  private var addMenu: some View {
-    Menu {
-      Button("Agregar contrato", systemImage: "doc.text") { sheet = .lease }
-      Button("Agregar unidad", systemImage: "house") { sheet = .unit }
-      Button("Agregar inquilino", systemImage: "person.badge.plus") { sheet = .tenant }
-      Button("Agregar CLABE", systemImage: "building.columns") { sheet = .clabe }
-    } label: {
-      Label("Agregar", systemImage: "plus")
-    }
-    .accessibilityIdentifier("toolbar.add")
-  }
-
-  private func setupList(_ steps: [CobrosViewModel.SetupStep]) -> some View {
+  private func setup(_ steps: [CobrosViewModel.SetupStep]) -> some View {
     List {
       Section {
-        ContentUnavailableView {
-          Label("Aún no tienes cobros", systemImage: "banknote")
-            .font(Typography.title)
-        } description: {
-          Text("Cuatro pasos y tus inquilinos te pagan con CoDi, directo a tu cuenta.")
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("cobros.empty")
+        LeadingHeader(
+          title: "Empieza a cobrar",
+          message: "Dos pasos y tus inquilinos te pagan con CoDi, directo a tu cuenta.")
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("cobros.empty")
+          .canvasBlock()
       }
-      .listRowBackground(Color.clear)
+      Section {
+        ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+          Button {
+            sheet = sheetFor(step.kind)
+          } label: {
+            SetupStepRow(number: index + 1, title: step.title, detail: step.detail, done: step.done)
+          }
+          .accessibilityIdentifier("setup.\(step.kind.rawValue)")
+          .canvasRows()
+        }
+      }
       if let next = vm.nextStep {
         Section {
           Button {
@@ -88,95 +88,92 @@ struct CobrosView: View {
           }
           .primaryActionStyle()
           .accessibilityIdentifier("setup.next")
-        }
-        .listRowBackground(Color.clear)
-      }
-      Section {
-        ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-          setupStepRow(step, number: index + 1)
+          .canvasBlock()
         }
       }
-      .paletteRows()
-      if let account = vm.primaryAccount { accountSection(account) }
+      if let problem = vm.accountProblem { accountAlert(problem) }
       errorSection
     }
-    .listStyle(.insetGrouped)
-    .paletteGroupedBackground()
+    .canvasList()
     .refreshable { restartSubscriptions() }
   }
 
-  private func setupStepRow(_ step: CobrosViewModel.SetupStep, number: Int) -> some View {
-    Button {
-      sheet = sheetFor(step.kind)
-    } label: {
-      LabeledContent {
-        if step.done { Text("Listo") }
-      } label: {
-        Label {
-          Text(step.title).foregroundStyle(Palette.ink)
-        } icon: {
-          Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
-            .foregroundStyle(step.done ? BadgeTone.success.foreground : Palette.ink)
-        }
-      }
-    }
-    .accessibilityLabel(step.done ? "\(step.title), listo" : step.title)
-    .accessibilityIdentifier("setup.\(step.kind.rawValue)")
-  }
-
-  private var chargesList: some View {
+  private var ledger: some View {
     List {
+      if let problem = vm.accountProblem { accountAlert(problem) }
       Section {
-        MonthSummary(month: vm.monthTitle, paidCentavos: vm.paidCentavos, totalCentavos: vm.totalCentavos)
+        CollectedSummary(
+          month: vm.monthName, paidCentavos: vm.paidCentavos, totalCentavos: vm.totalCentavos,
+          segments: vm.segments
+        )
+        .canvasBlock()
       }
-      .listRowBackground(Color.clear)
-      if !vm.rows.isEmpty {
+      if !vm.dueRows.isEmpty {
         Section {
-          ForEach(vm.rows) { row in ChargeRowView(row: row) }
+          ForEach(vm.dueRows) { row in chargeRow(row) }
+        } header: {
+          SectionLabel("Por cobrar")
         }
-        .paletteRows()
+      }
+      if !vm.paidRows.isEmpty {
+        Section {
+          ForEach(vm.paidRows) { row in chargeRow(row) }
+        } header: {
+          SectionLabel("Pagado")
+        }
       }
       if !vm.upcomingLeases.isEmpty {
-        Section("Próximos contratos") {
+        Section {
           ForEach(vm.upcomingLeases) { lease in
-            VStack(alignment: .leading, spacing: Spacing.stackTight) {
-              Text(lease.tenantName).font(Typography.headline)
-              Text("\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))")
-                .font(Typography.subheadline)
-                .foregroundStyle(Palette.inkSecondary)
+            NavigationLink(value: RentalRoute(leaseId: lease.id)) {
+              LedgerRow(
+                name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
+                amount: Money.short(centavos: lease.rentCentavos))
             }
-            .accessibilityElement(children: .combine)
+            .navigationLinkIndicatorVisibility(.hidden)
+            .canvasRows()
           }
+        } header: {
+          SectionLabel("Próximas")
         }
-        .paletteRows()
       }
-      if let account = vm.primaryAccount { accountSection(account) }
       errorSection
     }
-    .listStyle(.insetGrouped)
-    .paletteGroupedBackground()
+    .canvasList()
+    .animation(.smooth, value: vm.paidRows.map(\.id))
+    .sensoryFeedback(trigger: vm.paidRows.count) { old, new in new > old ? .success : nil }
     .refreshable { restartSubscriptions() }
   }
 
-  private func accountSection(_ account: BankAccount) -> some View {
+  private func chargeRow(_ row: ChargeRow) -> some View {
+    let detail = vm.detail(for: row)
+    return NavigationLink(value: RentalRoute(leaseId: row.leaseId)) {
+      LedgerRow(
+        name: row.tenantName, detail: detail.text, amount: Money.short(centavos: row.amountCentavos),
+        isLate: detail.isLate, isPaid: row.status == .paid)
+    }
+    .navigationLinkIndicatorVisibility(.hidden)
+    .accessibilityIdentifier("charge.row")
+    .canvasRows()
+  }
+
+  /// Shown only when the newest CLABE failed to register: charges can't reach the landlord.
+  private func accountAlert(_ account: BankAccount) -> some View {
     Section {
-      BankAccountRow(account: account)
-        .accessibilityIdentifier("account.status")
-      if !account.status.isUsable {
+      VStack(alignment: .leading, spacing: Spacing.stackRegular) {
+        ErrorText(message: account.errorMessage ?? account.status.explanation)
         Button("Registrar otra CLABE") { sheet = .clabe }
           .buttonFont()
+          .accessibilityIdentifier("account.retry")
       }
-    } header: {
-      Text("Cuenta para cobrar")
-    } footer: {
-      Text(account.errorMessage ?? account.status.explanation)
+      .accessibilityIdentifier("account.alert")
+      .canvasBlock()
     }
-    .paletteRows()
   }
 
   @ViewBuilder private var errorSection: some View {
     if let message = vm.errorMessage {
-      Section { ErrorText(message: message) }.paletteRows()
+      Section { ErrorText(message: message).canvasBlock() }
     }
   }
 
@@ -189,25 +186,7 @@ struct CobrosView: View {
   private func sheetFor(_ kind: CobrosViewModel.SetupStep.Kind) -> Sheet {
     switch kind {
     case .clabe: return .clabe
-    case .unit: return .unit
-    case .tenant: return .tenant
-    case .lease: return .lease
+    case .rental: return .rental
     }
-  }
-}
-
-struct ChargeRowView: View {
-  let row: ChargeRow
-
-  var body: some View {
-    RentRow(
-      name: row.tenantName,
-      unit: row.unitLabel,
-      detail: "Vence el \(MXDate.short(row.dueDate))",
-      amount: Money.format(centavos: row.amountCentavos),
-      badge: row.badge,
-      tone: row.badgeKind.tone
-    )
-    .accessibilityIdentifier("charge.row")
   }
 }

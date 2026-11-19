@@ -92,19 +92,37 @@ extension QuestionStep where Footer == EmptyView {
 }
 
 /// Pushes a flow's steps one screen at a time, so every screen keeps a single input and the system
-/// back button and swipe return to the previous question. `next` pushes the following step.
+/// back button and swipe return to the previous question. `next` pushes the step that `following`
+/// returns, which may depend on the answers so far (a flow skips the screens that don't apply).
 struct QuestionFlow<Step: Hashable, Content: View>: View {
-  let steps: [Step]
-  var index = 0
+  let step: Step
+  let following: (Step) -> Step?
   @ViewBuilder let content: (_ step: Step, _ next: @escaping () -> Void) -> Content
-  @State private var showsNext = false
+  @State private var nextStep: Step?
+
+  init(
+    first step: Step, following: @escaping (Step) -> Step?,
+    @ViewBuilder content: @escaping (_ step: Step, _ next: @escaping () -> Void) -> Content
+  ) {
+    self.step = step
+    self.following = following
+    self.content = content
+  }
+
+  /// A fixed sequence of steps.
+  init(steps: [Step], @ViewBuilder content: @escaping (_ step: Step, _ next: @escaping () -> Void) -> Content) {
+    self.init(
+      first: steps[0],
+      following: { current in
+        guard let i = steps.firstIndex(of: current), i + 1 < steps.count else { return nil }
+        return steps[i + 1]
+      }, content: content)
+  }
 
   var body: some View {
-    content(steps[index]) { showsNext = true }
-      .navigationDestination(isPresented: $showsNext) {
-        if index + 1 < steps.count {
-          QuestionFlow(steps: steps, index: index + 1, content: content)
-        }
+    content(step) { nextStep = following(step) }
+      .navigationDestination(item: $nextStep) { next in
+        QuestionFlow(first: next, following: following, content: content)
       }
   }
 }

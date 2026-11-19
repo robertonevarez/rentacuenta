@@ -1,21 +1,29 @@
 import RentacuentaCore
 import SwiftUI
 
+/// The Cuenta tab: who is signed in, the CLABE (landlord mode), the mode switch and logout.
 struct CuentaView: View {
   @Environment(AppModel.self) private var model
-  @Environment(\.dismiss) private var dismiss
+  let session: SessionContext
+  @State private var accounts: AccountsViewModel
   @State private var confirmLogout = false
+  @State private var addsClabe = false
+
+  init(session: SessionContext) {
+    self.session = session
+    _accounts = State(initialValue: AccountsViewModel(session: session))
+  }
 
   var body: some View {
     NavigationStack {
       List {
         if let user = model.me?.user {
           Section {
-            ScreenHeader(title: user.name, message: Phone.display(user.phone), titleFont: Typography.title)
-              .accessibilityElement(children: .combine)
+            LedgerRow(name: user.name, detail: Phone.display(user.phone), amount: "")
+              .canvasRows()
           }
-          .listRowBackground(Color.clear)
         }
+        if model.mode == .landlord { bankSection }
         Section {
           Picker("Usar como", selection: modeBinding) {
             Text("Casero").tag(AppMode.landlord)
@@ -23,43 +31,57 @@ struct CuentaView: View {
           }
           .pickerStyle(.segmented)
           .accessibilityIdentifier("cuenta.mode")
+          .canvasBlock()
         } header: {
-          Text("Usar como")
+          SectionLabel("Usar como")
         }
-        .paletteRows()
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
             .buttonFont()
             .accessibilityIdentifier("cuenta.logout")
+            .canvasRows()
+          LabeledContent("Versión", value: Self.version).canvasRows()
         }
-        .paletteRows()
-        Section {
-          LabeledContent("Versión", value: Self.version)
-        }
-        .paletteRows()
       }
-      .listStyle(.insetGrouped)
-      .paletteGroupedBackground()
+      .canvasList()
+      .background(Palette.canvas)
       .navigationTitle("Cuenta")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close) { dismiss() }
-            .buttonFont()
-            .accessibilityIdentifier("cuenta.done")
-        }
-      }
       .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
         Button("Cerrar sesión", role: .destructive) {
-          dismiss()
           Task { await model.logOut() }
         }
         .accessibilityIdentifier("cuenta.logout.confirm")
         Button("Cancelar", role: .cancel) {}
       }
+      .sheet(isPresented: $addsClabe) {
+        AddClabeView(session: session, holderName: model.me?.user.name ?? "")
+      }
     }
-    .tint(Palette.ink)
-    .presentationDetents([.medium, .large])
+    .task { accounts.start() }
+    .onDisappear { accounts.stop() }
+  }
+
+  @ViewBuilder private var bankSection: some View {
+    let list = accounts.accounts ?? []
+    Section {
+      ForEach(list) { account in
+        BankAccountRow(account: account)
+          .accessibilityIdentifier("account.status")
+          .canvasRows()
+      }
+      Button(list.isEmpty ? "Agregar CLABE" : "Registrar otra CLABE") { addsClabe = true }
+        .buttonFont()
+        .accessibilityIdentifier("cuenta.addClabe")
+        .canvasRows()
+    } header: {
+      SectionLabel("Cuenta para cobrar")
+    } footer: {
+      if let account = list.first {
+        Text(account.errorMessage ?? account.status.explanation)
+          .font(Typography.footnote)
+          .foregroundStyle(Palette.inkSecondary)
+      }
+    }
   }
 
   private var modeBinding: Binding<AppMode> {
@@ -67,7 +89,6 @@ struct CuentaView: View {
       get: { model.mode },
       set: { newMode in
         guard newMode != model.mode else { return }
-        dismiss()
         Task { await model.switchMode(to: newMode) }
       })
   }
@@ -92,10 +113,24 @@ struct MiRentaView: View {
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("mirenta.placeholder")
       .navigationTitle("Mi renta")
-      .paletteBackground()
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
+      .background(Palette.canvas)
+    }
+  }
+}
+
+struct HistorialView: View {
+  var body: some View {
+    NavigationStack {
+      ContentUnavailableView {
+        Label("Historial", systemImage: "clock")
+          .font(Typography.title)
+      } description: {
+        Text("Aquí verás cada pago y su recibo.")
       }
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("historial.placeholder")
+      .navigationTitle("Historial")
+      .background(Palette.canvas)
     }
   }
 }

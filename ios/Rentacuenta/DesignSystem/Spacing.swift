@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Spacing for the inside of our own views (rent row, status badge, welcome hero), from the
+/// Spacing for the inside of our own views (ledger row, status badge, welcome hero), from the
 /// 4-point scale in docs/design-system.md. Lists, forms, sheets, toolbars and buttons take their
 /// margins, insets and section spacing from the system, so nothing here applies to them.
 enum Spacing {
@@ -20,4 +20,16 @@ enum Spacing {
   static let buttonStackGap = space3
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
+
+  // Sizes of the ledger's own marks. Scaled with Dynamic Type through @ScaledMetric where used.
+  /// The initials circle at the start of ledger and setup rows.
+  static let avatarSize: CGFloat = 40
+  /// The late dot before a row's detail line.
+  static let dotSize = space2
+  /// A month in the twelve-month strip.
+  static let monthDotSize = space3
+  /// The ring of a month that is still due.
+  static let ringWidth: CGFloat = 1.5
+  /// Height of the segmented bar under the Cobros total.
+  static let barHeight = space2
 }

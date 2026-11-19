@@ -34,6 +34,10 @@ describe("units, tenants and leases", () => {
     expect(cobros.rows[0]).toMatchObject({ unitLabel: "Depto 3", tenantName: "Ana López", badge: "Pendiente" });
     expect((await t.query(api.charges.listForLandlord, { ...tok, period: "2026-10" })).rows).toEqual([]);
 
+    const history = await t.query(api.charges.listForLease, { ...tok, leaseId: a.leaseId });
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ period: "2026-11", amountCentavos: 1_250_000, status: "scheduled", badge: "Pendiente" });
+
     const link = await t.query(api.tenantLinks.getForLease, { ...tok, leaseId: a.leaseId });
     expect(link!.token).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(link!.url).toBe(`https://rentacuenta.com/t/${link!.token}`);

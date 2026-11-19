@@ -13,48 +13,67 @@ public final class CobrosViewModel {
   }
 
   public struct SetupStep: Equatable, Identifiable, Sendable {
-    public enum Kind: String, Sendable { case clabe, unit, tenant, lease }
+    public enum Kind: String, Sendable { case clabe, rental }
     public let kind: Kind
     public let title: String
+    /// One quiet line under the title, for example while CoDi validates the CLABE.
+    public let detail: String?
     public let done: Bool
     public var id: String { kind.rawValue }
   }
 
+  /// The secondary line of a charge row and whether it is the one place the app uses color.
+  public struct RowDetail: Equatable, Sendable {
+    public let text: String
+    public let isLate: Bool
+  }
+
   public internal(set) var page: ChargesPage?
   public internal(set) var leases: [LeaseItem]?
-  public internal(set) var units: [UnitItem]?
-  public internal(set) var tenants: [TenantItem]?
   public internal(set) var accounts: [BankAccount]?
   public private(set) var errorMessage: String?
 
   private let session: SessionContext
-  @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+  @ObservationIgnored private let queries = LiveQueries()
 
   public init(session: SessionContext) { self.session = session }
 
   public var content: Content {
-    guard let leases, let units, let tenants, let accounts, page != nil else { return .loading }
+    guard let leases, let accounts, page != nil else { return .loading }
     if leases.isEmpty {
+      let clabeInProgress = accounts.contains { $0.status.isUsable }
+      let clabeActive = accounts.contains { $0.status == .active }
       return .setup([
-        SetupStep(kind: .clabe, title: "Agrega tu CLABE", done: accounts.contains { $0.status.isUsable }),
-        SetupStep(kind: .unit, title: "Agrega una unidad", done: !units.isEmpty),
-        SetupStep(kind: .tenant, title: "Agrega a tu inquilino", done: !tenants.isEmpty),
-        SetupStep(kind: .lease, title: "Crea el contrato", done: false),
+        SetupStep(
+          kind: .clabe, title: "Agrega tu CLABE",
+          detail: clabeInProgress && !clabeActive ? "CoDi la valida en hasta 5 días hábiles." : nil,
+          done: clabeInProgress),
+        SetupStep(kind: .rental, title: "Agrega tu primera renta", detail: nil, done: false),
       ])
     }
     return .list
   }
 
-  /// The step the empty state offers as its one primary action. A CLABE that is registered but
-  /// still waiting for CoDi to validate it counts as handled, so the button moves on to the unit;
+  /// The step the setup card offers as its one primary action. A CLABE that is registered but
+  /// still waiting for CoDi to validate it counts as handled, so the button moves on to the rental;
   /// a rejected one does not.
   public var nextStep: SetupStep? {
     guard case .setup(let steps) = content else { return nil }
-    let clabeInProgress = (accounts ?? []).contains { $0.status != .registerFailed && $0.status != .error }
-    return steps.first { !$0.done && !($0.kind == .clabe && clabeInProgress) }
+    return steps.first { !$0.done }
   }
 
   public var rows: [ChargeRow] { page?.rows ?? [] }
+
+  /// "Por cobrar": every unpaid charge, earliest due date first, so late ones lead.
+  public var dueRows: [ChargeRow] { rows.filter { $0.status != .paid } }
+
+  /// "Pagado": this month's paid charges, most recent payment first.
+  public var paidRows: [ChargeRow] {
+    rows.filter { $0.status == .paid }.sorted { ($0.paidDate ?? "", $0.dueDate) > ($1.paidDate ?? "", $1.dueDate) }
+  }
+
+  /// One segment per charge for the progress bar, paid ones first so it fills from the leading edge.
+  public var segments: [Bool] { paidRows.map { _ in true } + dueRows.map { _ in false } }
 
   /// Active leases with no charge this month, for example ones that start next month.
   public var upcomingLeases: [LeaseItem] {
@@ -62,43 +81,51 @@ public final class CobrosViewModel {
     return (leases ?? []).filter { $0.status == "active" && !charged.contains($0.id) }
   }
 
-  public var monthTitle: String { page.map { MXDate.monthTitle($0.period).capitalized(with: Money.locale) } ?? "" }
+  public var monthName: String { page.map { MXDate.monthName($0.period).capitalized(with: Money.locale) } ?? "" }
 
   public var totalCentavos: Int { rows.reduce(0) { $0 + $1.amountCentavos } }
-  public var paidCentavos: Int { rows.filter { $0.status == .paid }.reduce(0) { $0 + $1.amountCentavos } }
+  public var paidCentavos: Int { paidRows.reduce(0) { $0 + $1.amountCentavos } }
 
-  /// The account the home screen highlights: the newest one, since a retry creates a new row.
+  /// The newest account, since a retry creates a new row.
   public var primaryAccount: BankAccount? { accounts?.first }
 
-  public func start() {
-    guard tasks.isEmpty else { return }
-    let api = session.api, token = session.token
-    tasks = [
-      Task { [weak self] in
-        do { for try await v in api.charges(token: token, period: nil) { self?.page = v } } catch { self?.fail(error) }
-      },
-      Task { [weak self] in
-        do { for try await v in api.leases(token: token) { self?.leases = v } } catch { self?.fail(error) }
-      },
-      Task { [weak self] in
-        do { for try await v in api.units(token: token) { self?.units = v } } catch { self?.fail(error) }
-      },
-      Task { [weak self] in
-        do { for try await v in api.tenants(token: token) { self?.tenants = v } } catch { self?.fail(error) }
-      },
-      Task { [weak self] in
-        do { for try await v in api.bankAccounts(token: token) { self?.accounts = v } } catch { self?.fail(error) }
-      },
-    ]
+  /// Cobros shows the bank account only when it needs attention: the newest one failed to register.
+  public var accountProblem: BankAccount? {
+    guard let account = primaryAccount, !account.status.isUsable else { return nil }
+    return account
   }
 
-  public func stop() {
-    tasks.forEach { $0.cancel() }
-    tasks = []
+  public func detail(for row: ChargeRow) -> RowDetail {
+    Self.detail(for: row, today: page?.today ?? MXDate.string(from: Date()))
   }
+
+  public static func detail(for row: ChargeRow, today: String) -> RowDetail {
+    if row.status == .paid {
+      let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
+      return RowDetail(text: "\(row.unitLabel) · \(row.paidVia == "declared" ? "declarado" : when)", isLate: false)
+    }
+    let days = MXDate.days(from: row.dueDate, to: today)
+    if row.status == .late || row.status == .expired {
+      let late = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
+      return RowDetail(text: "\(row.unitLabel) · \(late)", isLate: true)
+    }
+    if days == 0 { return RowDetail(text: "\(row.unitLabel) · vence hoy", isLate: false) }
+    let verb = days > 0 ? "venció" : "vence"
+    return RowDetail(text: "\(row.unitLabel) · \(verb) el \(MXDate.short(row.dueDate))", isLate: false)
+  }
+
+  public func start() {
+    guard !queries.isRunning else { return }
+    let api = session.api, token = session.token
+    let fail: @MainActor (Error) -> Void = { [weak self] in self?.fail($0) }
+    queries.add(api.charges(token: token, period: nil), onValue: { [weak self] in self?.page = $0 }, onError: fail)
+    queries.add(api.leases(token: token), onValue: { [weak self] in self?.leases = $0 }, onError: fail)
+    queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)
+  }
+
+  public func stop() { queries.cancel() }
 
   private func fail(_ error: Error) {
-    guard !(error is CancellationError) else { return }
     errorMessage = session.onError(error)
   }
 }

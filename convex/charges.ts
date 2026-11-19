@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { requireUser } from "./lib/auth";
+import { assertOwned, requireUser } from "./lib/auth";
 import { storedToday } from "./lib/appState";
 import { badgeFor } from "./lib/status";
 import { periodOf } from "./lib/time";
@@ -48,5 +48,29 @@ export const listForLandlord = query({
     );
     rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.unitLabel.localeCompare(b.unitLabel, "es"));
     return { today, period, rows };
+  },
+});
+
+/** Rental detail: the lease's last 12 charges, newest first. */
+export const listForLease = query({
+  args: { sessionToken: v.string(), leaseId: v.id("leases") },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.sessionToken);
+    assertOwned(await ctx.db.get(args.leaseId), user);
+    const charges = await ctx.db
+      .query("charges")
+      .withIndex("by_lease_period", (q) => q.eq("leaseId", args.leaseId))
+      .order("desc")
+      .take(12);
+    return charges.map((charge) => ({
+      _id: charge._id,
+      period: charge.period,
+      dueDate: charge.dueDate,
+      amountCentavos: charge.amountCentavos,
+      status: charge.status,
+      paidVia: charge.paidVia,
+      paidDate: charge.paidDate,
+      badge: badgeFor(charge),
+    }));
   },
 });

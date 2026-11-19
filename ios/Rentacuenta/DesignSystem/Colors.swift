@@ -7,6 +7,8 @@ import SwiftUI
 enum Palette {
   /// Screen background: neutral light gray in light mode, near-black in dark mode.
   static let background = Color("Background")
+  /// The flat canvas of the main tabs: white in light mode, near-black in dark mode.
+  static let canvas = Color("Canvas")
   /// List and form rows on top of `background`.
   static let rowBackground = Color("SecondaryBackground")
   /// Primary text and the app tint (same values as the AccentColor asset).

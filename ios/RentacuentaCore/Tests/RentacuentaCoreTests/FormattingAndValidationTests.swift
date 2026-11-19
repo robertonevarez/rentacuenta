@@ -8,6 +8,10 @@ import Testing
     #expect(Money.format(centavos: 1_250_000) == "$12,500.00")
     #expect(Money.format(centavos: 1) == "$0.01")
     #expect(Money.format(centavos: 0) == "$0.00")
+    #expect(Money.short(centavos: 1_250_000) == "$12,500")
+    #expect(Money.short(centavos: 1_250_050) == "$12,500.50")
+    #expect(Money.short(centavos: 1) == "$0.01")
+    #expect(Money.short(centavos: 0) == "$0")
     #expect(Money.format(centavos: 123_456_789) == "$1,234,567.89")
   }
 
@@ -145,6 +149,13 @@ import Testing
   @Test func formats() {
     #expect(MXDate.short("2026-11-05") == "5 nov")
     #expect(MXDate.monthTitle("2026-11") == "noviembre 2026")
+    #expect(MXDate.monthName("2026-11") == "noviembre")
+    #expect(MXDate.monthInitial("2026-11") == "N")
+    #expect(MXDate.addingMonths(1, to: "2026-12") == "2027-01")
+    #expect(MXDate.addingMonths(-11, to: "2026-11") == "2025-12")
+    #expect(MXDate.days(from: "2026-11-05", to: "2026-11-09") == 4)
+    #expect(MXDate.days(from: "2026-11-30", to: "2026-12-01") == 1)
+    #expect(MXDate.days(from: "2026-11-09", to: "2026-11-05") == -4)
     #expect(MXDate.adding(days: 3, to: "2026-11-29") == "2026-12-02")
   }
 }

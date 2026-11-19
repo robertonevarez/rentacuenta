@@ -42,10 +42,12 @@ final class RentacuentaUITests: XCTestCase {
     app.buttons["signin.submit"].tap()
 
     XCTAssertTrue(app.navigationBars["Cobros"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Rentas"].exists)
+    XCTAssertTrue(app.tabBars.buttons["Cuenta"].exists)
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "cobros.empty").firstMatch.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["setup.next"].exists)
     XCTAssertTrue(app.buttons["setup.clabe"].exists)
-    XCTAssertTrue(app.buttons["setup.lease"].exists)
+    XCTAssertTrue(app.buttons["setup.rental"].exists)
   }
 
   func testWrongCodeShowsAttemptsLeftThenLogsIn() {
@@ -59,7 +61,7 @@ final class RentacuentaUITests: XCTestCase {
     XCTAssertTrue(app.navigationBars["Cobros"].waitForExistence(timeout: 5))
   }
 
-  func testAddClabeUnitTenantAndLease() {
+  func testAddClabeThenFirstRental() {
     let app = launch()
     logIn(app)
     XCTAssertTrue(app.buttons["setup.clabe"].waitForExistence(timeout: 5))
@@ -70,49 +72,43 @@ final class RentacuentaUITests: XCTestCase {
     app.buttons["clabe.holder.next"].tap()
     app.buttons["clabe.entity.next"].tap()
     app.buttons["clabe.save"].tap()
-    XCTAssertTrue(element(app, containing: "Cuenta de rentas", "Pendiente").waitForExistence(timeout: 5))
-    XCTAssertTrue(element(app, containing: "Cuenta de rentas", "Activa").waitForExistence(timeout: 8))
+    XCTAssertTrue(element(app, containing: "Agrega tu CLABE", "listo").waitForExistence(timeout: 5))
 
-    app.buttons["setup.unit"].tap()
-    type("Depto 3", into: app.textFields["unit.label"])
-    app.buttons["unit.label.next"].tap()
-    app.buttons["unit.save"].tap()
+    app.buttons["setup.next"].tap()
+    type("Depto 3", into: app.textFields["rental.unitLabel"])
+    app.buttons["rental.unitLabel.next"].tap()
+    type("Ana López", into: app.textFields["rental.tenantName"])
+    app.buttons["rental.tenantName.next"].tap()
+    type("5598765432", into: app.textFields["rental.tenantPhone"])
+    app.buttons["rental.tenantPhone.next"].tap()
+    type("12500", into: app.textFields["rental.rent"])
+    XCTAssertTrue(element(app, containing: "$12,500").waitForExistence(timeout: 5))
+    app.buttons["rental.rent.next"].tap()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rental.firstCharge").firstMatch.waitForExistence(timeout: 5))
+    app.buttons["rental.save"].tap()
 
-    XCTAssertTrue(app.buttons["setup.tenant"].waitForExistence(timeout: 5))
-    app.buttons["setup.tenant"].tap()
-    type("Ana López", into: app.textFields["tenant.name"])
-    app.buttons["tenant.name.next"].tap()
-    type("5598765432", into: app.textFields["tenant.phone"])
-    app.buttons["tenant.save"].tap()
-
-    XCTAssertTrue(app.buttons["setup.lease"].waitForExistence(timeout: 5))
-    app.buttons["setup.lease"].tap()
-    XCTAssertTrue(app.buttons["lease.unit.next"].waitForExistence(timeout: 5))
-    app.buttons["lease.unit.next"].tap()
-    app.buttons["lease.tenant.next"].tap()
-    type("12500", into: app.textFields["lease.rent"])
-    XCTAssertTrue(element(app, containing: "$12,500.00").waitForExistence(timeout: 5))
-    app.buttons["lease.rent.next"].tap()
-    app.buttons["lease.dueDay.next"].tap()
-    app.buttons["lease.start.next"].tap()
-    app.buttons["lease.save"].tap()
-
-    let row = element(app, containing: "Ana López", "Depto 3", "$12,500.00", "Pendiente")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "cobros.summary").firstMatch.waitForExistence(timeout: 5))
+    app.tabBars.buttons["Rentas"].tap()
+    let row = element(app, containing: "Ana López", "Depto 3", "$12,500")
     XCTAssertTrue(row.waitForExistence(timeout: 5))
+    row.tap()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rental.months").firstMatch.waitForExistence(timeout: 5))
   }
 
   func testSwitchToTenantModeAndLogOut() {
     let app = launch(seed: "landlordWithLease")
     logIn(app)
-    XCTAssertTrue(element(app, containing: "Ana López", "Pendiente").waitForExistence(timeout: 5))
+    XCTAssertTrue(element(app, containing: "Ana López", "$12,500").waitForExistence(timeout: 5))
 
-    app.buttons["toolbar.cuenta"].tap()
+    app.tabBars.buttons["Cuenta"].tap()
+    XCTAssertTrue(element(app, containing: "Cuenta de rentas", "Activa").waitForExistence(timeout: 5))
     let tenantSegment = app.buttons["Inquilino"]
     XCTAssertTrue(tenantSegment.waitForExistence(timeout: 5))
     tenantSegment.tap()
     XCTAssertTrue(app.navigationBars["Mi renta"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.tabBars.buttons["Historial"].exists)
 
-    app.buttons["toolbar.cuenta"].tap()
+    app.tabBars.buttons["Cuenta"].tap()
     app.buttons["cuenta.logout"].tap()
     let confirm = app.buttons.matching(identifier: "cuenta.logout.confirm").firstMatch
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))

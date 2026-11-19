@@ -182,40 +182,67 @@ struct AddClabeView: View {
   }
 }
 
-struct AddLeaseView: View {
-  @State private var vm: AddLeaseViewModel
+/// "Nueva renta": unit, tenant, rent and pay day in one flow. Existing units and tenants are offered
+/// first; picking "new" adds their questions. The account question appears only with two or more
+/// usable accounts.
+struct NewRentalView: View {
+  @Environment(AppModel.self) private var model
+  @State private var vm: NewRentalViewModel
+  @State private var firstStep: NewRentalViewModel.Step?
+  @State private var addsClabe = false
   @Environment(\.dismiss) private var dismiss
 
-  enum Step: CaseIterable { case unit, tenant, rent, dueDay, start, account }
-
-  init(session: SessionContext) {
-    _vm = State(initialValue: AddLeaseViewModel(session: session))
+  init(session: SessionContext, unitId: String? = nil) {
+    let vm = NewRentalViewModel(session: session)
+    if let unitId { vm.unitChoice = .existing(unitId) }
+    _vm = State(initialValue: vm)
+    self.session = session
   }
+
+  private let session: SessionContext
 
   var body: some View {
     QuestionSheet(isBusy: vm.isSaving) {
-      if !vm.isLoaded {
+      if let firstStep, !vm.needsAccount {
+        flow(from: firstStep)
+      } else if vm.needsAccount {
+        needsAccount
+      } else {
         ProgressView("Cargando…")
           .foregroundStyle(Palette.inkSecondary)
           .paletteBackground()
           .toolbar { closeButton }
-      } else if let missing = vm.missingPrerequisite {
-        ContentUnavailableView {
-          Label("Falta un paso", systemImage: "info.circle")
-            .font(Typography.title)
-        } description: {
-          Text(missing)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("lease.missing")
-        .paletteBackground()
-        .toolbar { closeButton }
-      } else {
-        flow
       }
     }
     .task { vm.start() }
     .onDisappear { vm.stop() }
+    // Fixed once loaded, so the first screen doesn't change when the new unit appears on save.
+    .onChange(of: vm.isLoaded, initial: true) { _, loaded in
+      if loaded && firstStep == nil { firstStep = vm.firstStep }
+    }
+  }
+
+  private var needsAccount: some View {
+    ContentUnavailableView {
+      Label("Primero, tu CLABE", systemImage: "building.columns")
+        .font(Typography.title)
+    } description: {
+      Text("La renta llega directo a tu cuenta. Agrégala y sigue con la renta.")
+    } actions: {
+      Button {
+        addsClabe = true
+      } label: {
+        Text("Agregar CLABE").foregroundStyle(Palette.onInk)
+      }
+      .primaryActionStyle()
+      .accessibilityIdentifier("rental.addClabe")
+    }
+    .accessibilityIdentifier("rental.needsAccount")
+    .paletteBackground()
+    .toolbar { closeButton }
+    .sheet(isPresented: $addsClabe) {
+      AddClabeView(session: session, holderName: model.me?.user.name ?? "")
+    }
   }
 
   private var closeButton: some ToolbarContent {
@@ -226,92 +253,142 @@ struct AddLeaseView: View {
     }
   }
 
-  private var flow: some View {
+  private func flow(from first: NewRentalViewModel.Step) -> some View {
+    QuestionFlow(first: first, following: { vm.step(after: $0) }) { step, next in
+      stepView(step, next: next)
+    }
+  }
+
+  private func actionTitle(_ step: NewRentalViewModel.Step) -> String {
+    vm.isLast(step) ? "Crear renta" : "Continuar"
+  }
+
+  private func identifier(_ step: NewRentalViewModel.Step) -> String {
+    vm.isLast(step) ? "rental.save" : "rental.\(step).next"
+  }
+
+  @ViewBuilder
+  private func stepView(_ step: NewRentalViewModel.Step, next: @escaping () -> Void) -> some View {
     @Bindable var vm = vm
-    return QuestionFlow(steps: Step.allCases) { step, next in
-      switch step {
-      case .unit:
-        QuestionStep(
-          title: "¿Qué unidad?", actionTitle: "Continuar", canContinue: vm.unitId != nil,
-          identifier: "lease.unit.next", action: next
-        ) { _ in
-          Picker("Unidad", selection: $vm.unitId) {
-            ForEach(vm.availableUnits) { Text($0.label).tag(String?.some($0.id)) }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-          .accessibilityIdentifier("lease.unit")
+    let action = vm.isLast(step) ? save : next
+    switch step {
+    case .unit:
+      QuestionStep(
+        title: "¿Qué unidad?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
+        identifier: identifier(step), action: action
+      ) { _ in
+        Picker("Unidad", selection: $vm.unitChoice) {
+          ForEach(vm.availableUnits) { Text($0.label).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
+          Text("Otra unidad").tag(NewRentalViewModel.Choice?.some(.new))
         }
-      case .tenant:
-        QuestionStep(
-          title: "¿Quién la renta?", actionTitle: "Continuar", canContinue: vm.tenantId != nil,
-          identifier: "lease.tenant.next", action: next
-        ) { _ in
-          Picker("Inquilino", selection: $vm.tenantId) {
-            ForEach(vm.tenants) { Text($0.name).tag(String?.some($0.id)) }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-          .accessibilityIdentifier("lease.tenant")
+        .pickerStyle(.inline)
+        .labelsHidden()
+        .accessibilityIdentifier("rental.unit")
+      }
+    case .unitLabel:
+      QuestionStep(
+        title: "¿Qué unidad rentas?", message: "Por ejemplo, Depto 3.", actionTitle: actionTitle(step),
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { focus in
+        TextField("Unidad", text: $vm.unitLabel, prompt: Text("Nombre de la unidad"))
+          .autocorrectionDisabled()
+          .focused(focus)
+          .accessibilityIdentifier("rental.unitLabel")
+      }
+    case .tenant:
+      QuestionStep(
+        title: "¿Quién la renta?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
+        identifier: identifier(step), action: action
+      ) { _ in
+        Picker("Inquilino", selection: $vm.tenantChoice) {
+          ForEach(vm.tenants) { Text($0.name).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
+          Text("Alguien nuevo").tag(NewRentalViewModel.Choice?.some(.new))
         }
-      case .rent:
-        QuestionStep(
-          title: "Renta mensual", message: "En pesos.", actionTitle: "Continuar",
-          canContinue: vm.rentCentavos != nil, identifier: "lease.rent.next", action: next
-        ) { focus in
-          HStack {
-            Text("$").foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
-            TextField("Renta mensual", text: $vm.rentText, prompt: Text("12500"))
-              .keyboardType(.decimalPad)
-              .focused(focus)
-              .accessibilityIdentifier("lease.rent")
+        .pickerStyle(.inline)
+        .labelsHidden()
+        .accessibilityIdentifier("rental.tenant")
+      }
+    case .tenantName:
+      QuestionStep(
+        title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", actionTitle: actionTitle(step),
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { focus in
+        TextField("Nombre", text: $vm.tenantName, prompt: Text("Nombre y apellidos"))
+          .textContentType(.name)
+          .textInputAutocapitalization(.words)
+          .autocorrectionDisabled()
+          .focused(focus)
+          .accessibilityIdentifier("rental.tenantName")
+      }
+    case .tenantPhone:
+      QuestionStep(
+        title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", actionTitle: actionTitle(step),
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { focus in
+        TextField("Celular", text: $vm.tenantPhone.phoneFormatted(), prompt: Text("55 1234 5678"))
+          .keyboardType(.numberPad)
+          .textContentType(.telephoneNumber)
+          .focused(focus)
+          .accessibilityIdentifier("rental.tenantPhone")
+      } footer: {
+        ErrorText(message: vm.phoneHint, identifier: "rental.phoneHint")
+      }
+    case .rent:
+      QuestionStep(
+        title: "¿Cuánto paga al mes?", message: "En pesos.", actionTitle: actionTitle(step),
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { focus in
+        HStack {
+          Text("$").foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+          TextField("Renta mensual", text: $vm.rentText, prompt: Text("12500"))
+            .keyboardType(.decimalPad)
+            .focused(focus)
+            .accessibilityIdentifier("rental.rent")
+        }
+      } footer: {
+        VStack(alignment: .leading) {
+          if let rent = vm.rentCentavos {
+            Text("Cobrarás \(Money.short(centavos: rent)) cada mes.").accessibilityIdentifier("rental.rentPreview")
           }
-        } footer: {
-          VStack(alignment: .leading) {
-            if let rent = vm.rentCentavos {
-              Text("Cobrarás \(Money.format(centavos: rent)) cada mes.").accessibilityIdentifier("lease.rentPreview")
-            }
-            ErrorText(message: vm.rentHint, identifier: "lease.rentHint")
+          ErrorText(message: vm.rentHint, identifier: "rental.rentHint")
+        }
+      }
+    case .dueDay:
+      QuestionStep(
+        title: "¿Qué día paga?", message: "Con 3 días de gracia. Si el mes es más corto, vence el último día.",
+        actionTitle: actionTitle(step), isLoading: vm.isLast(step) && vm.isSaving,
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { _ in
+        Picker("Día de pago", selection: $vm.dueDay) {
+          ForEach(1...31, id: \.self) { Text("Día \($0)").tag($0) }
+        }
+        .pickerStyle(.wheel)
+        .labelsHidden()
+        .accessibilityIdentifier("rental.dueDay")
+      } footer: {
+        VStack(alignment: .leading) {
+          Text(vm.firstChargeText).accessibilityIdentifier("rental.firstCharge")
+          if vm.isLast(step), let account = vm.account {
+            Text("Llega a \(account.alias) \(CLABE.masked(account.clabe)).")
+          }
+          if vm.isLast(step) { ErrorText(message: vm.errorMessage) }
+        }
+      }
+    case .account:
+      QuestionStep(
+        title: "¿A qué cuenta llega la renta?", actionTitle: actionTitle(step), isLoading: vm.isSaving,
+        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+      ) { _ in
+        Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
+          ForEach(vm.usableAccounts) { account in
+            Text("\(account.alias) \(CLABE.masked(account.clabe))").tag(String?.some(account.id))
           }
         }
-      case .dueDay:
-        QuestionStep(
-          title: "Día de pago", message: "3 días de gracia. Si el mes es más corto, vence el último día.",
-          actionTitle: "Continuar", canContinue: true, identifier: "lease.dueDay.next", action: next
-        ) { _ in
-          Picker("Día de pago", selection: $vm.dueDay) {
-            ForEach(1...31, id: \.self) { Text("Día \($0)").tag($0) }
-          }
-          .pickerStyle(.wheel)
-          .labelsHidden()
-          .accessibilityIdentifier("lease.dueDay")
-        }
-      case .start:
-        QuestionStep(
-          title: "¿Cuándo empieza?", actionTitle: "Continuar", canContinue: true,
-          identifier: "lease.start.next", action: next
-        ) { _ in
-          DatePicker("Empieza", selection: $vm.startDate, displayedComponents: .date)
-            .datePickerStyle(.graphical)
-            .labelsHidden()
-            .accessibilityIdentifier("lease.start")
-        }
-      case .account:
-        QuestionStep(
-          title: "¿A qué cuenta llega la renta?", actionTitle: "Crear contrato", isLoading: vm.isSaving,
-          canContinue: vm.canSave, identifier: "lease.save", action: save
-        ) { _ in
-          Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
-            ForEach(vm.usableAccounts) { account in
-              Text("\(account.alias) \(CLABE.masked(account.clabe))").tag(String?.some(account.id))
-            }
-          }
-          .pickerStyle(.inline)
-          .labelsHidden()
-          .accessibilityIdentifier("lease.account")
-        } footer: {
-          ErrorText(message: vm.errorMessage)
-        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        .accessibilityIdentifier("rental.account")
+      } footer: {
+        ErrorText(message: vm.errorMessage)
       }
     }
   }

@@ -42,6 +42,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var dueDate: String
     var amountCentavos: Int
     var status: ChargeStatus
+    var paidDate: String? = nil
   }
 
   struct State {
@@ -235,27 +236,52 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           guard let lease = state.leases.first(where: { $0.id == charge.leaseId }) else { return nil }
           let unit = state.units.first { $0.item.id == lease.unitId }?.item
           let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
-          let status: ChargeStatus =
-            charge.status != .paid && today > MXDate.adding(days: 3, to: charge.dueDate) ? .late : charge.status
+          let status = Self.effectiveStatus(charge, today: today)
           return ChargeRow(
             id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
-            period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status)
+            period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
+            paidVia: status == .paid ? "codi" : nil, paidDate: charge.paidDate)
         }
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
       return ChargesPage(today: today, period: period, rows: rows)
     }
   }
 
+  public func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      guard state.leases.contains(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      return state.charges
+        .filter { $0.leaseId == leaseId }
+        .sorted { $0.period > $1.period }
+        .prefix(12)
+        .map { charge in
+          LeaseCharge(
+            id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
+            status: Self.effectiveStatus(charge, today: today), paidVia: charge.status == .paid ? "codi" : nil,
+            paidDate: charge.paidDate)
+        }
+    }
+  }
+
+  /// Unpaid charges past their grace days read as late, as the backend's midnight job marks them.
+  private static func effectiveStatus(_ charge: Charge, today: String) -> ChargeStatus {
+    charge.status != .paid && today > MXDate.adding(days: 3, to: charge.dueDate) ? .late : charge.status
+  }
+
   public func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error> {
     stream(token: token) { state, user in
       state.leases.filter { $0.landlordId == user.id }.map { lease in
-        LeaseItem(
+        let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
+        return LeaseItem(
           id: lease.id, unitId: lease.unitId,
           unitLabel: state.units.first { $0.item.id == lease.unitId }?.item.label ?? "",
-          tenantId: lease.tenantId,
-          tenantName: state.tenants.first { $0.item.id == lease.tenantId }?.item.name ?? "",
-          bankAccountId: lease.bankAccountId, rentCentavos: lease.rentCentavos, dueDay: lease.dueDay,
-          startDate: lease.startDate)
+          tenantId: lease.tenantId, tenantName: tenant?.name ?? "", tenantPhone: tenant?.phone ?? "",
+          bankAccountId: lease.bankAccountId,
+          bankAccountAlias: state.accounts.first { $0.item.id == lease.bankAccountId }?.item.alias ?? "",
+          rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate)
       }
     }
   }
@@ -381,6 +407,17 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
+  /// Test hook: a CoDi payment arrives for a charge, as the Pey webhook would report it.
+  public func markChargePaid(id: String) {
+    let today = today()
+    locked { state in
+      guard let i = state.charges.firstIndex(where: { $0.id == id }) else { return }
+      state.charges[i].status = .paid
+      state.charges[i].paidDate = today
+    }
+    notify()
+  }
+
   /// Test hook: a signed-in token for the seeded landlord.
   public func makeSession(phone: String = FakeAPI.demoPhone) -> String? {
     locked { state in
@@ -421,6 +458,15 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           id: leaseId, landlordId: roberto.id, unitId: unit.id, tenantId: tenant.id, bankAccountId: account.id,
           rentCentavos: 1_250_000, dueDay: dueDay, startDate: MXDate.adding(days: -365, to: today)))
       let period = MXDate.period(of: today)
+      // Five months paid on the due date, so the rental detail has history to show.
+      for back in (1...5).reversed() {
+        let past = MXDate.addingMonths(-back, to: period)
+        let due = MXDate.dueDate(period: past, dueDay: dueDay)
+        state.charges.append(
+          Charge(
+            id: state.newId("charges"), leaseId: leaseId, landlordId: roberto.id, period: past, dueDate: due,
+            amountCentavos: 1_250_000, status: .paid, paidDate: due))
+      }
       state.charges.append(
         Charge(
           id: state.newId("charges"), leaseId: leaseId, landlordId: roberto.id, period: period,

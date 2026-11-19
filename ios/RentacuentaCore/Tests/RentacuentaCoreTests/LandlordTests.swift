@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 @Suite struct CobrosViewModelTests {
-  @Test func emptyLandlordShowsSetupSteps() async {
+  @Test func emptyLandlordShowsTwoSetupSteps() async {
     let api = FakeAPI(bankActivationDelay: nil)
     let session = makeSession(api)
     let vm = CobrosViewModel(session: session)
@@ -17,66 +17,243 @@ import Testing
       Issue.record("expected setup, got \(vm.content)")
       return
     }
-    #expect(steps.map(\.kind) == [.clabe, .unit, .tenant, .lease])
+    #expect(steps.map(\.kind) == [.clabe, .rental])
     #expect(steps.allSatisfy { !$0.done })
     #expect(vm.nextStep?.kind == .clabe)
 
-    _ = try? await api.createUnit(token: session.token, label: "Depto 3", address: nil)
-    #expect(await eventually {
-      if case .setup(let s) = vm.content { return s[1].done }
-      return false
-    })
+    _ = try? await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    #expect(await eventually { vm.nextStep?.kind == .rental })
+    if case .setup(let s) = vm.content {
+      #expect(s[0].done)
+      #expect(s[0].detail == "CoDi la valida en hasta 5 días hábiles.")
+    }
   }
 
-  @Test func nextStepSkipsAPendingClabe() {
+  @Test func nextStepSkipsAPendingClabeButNotAFailedOne() {
     let vm = CobrosViewModel(session: makeSession(FakeAPI()))
     vm.page = ChargesPage(today: "2026-11-17", period: "2026-11", rows: [])
-    vm.units = []
-    vm.tenants = []
     vm.leases = []
-    func account(_ status: BankAccountStatus) -> BankAccount {
-      BankAccount(
-        id: "b", alias: "Cuenta de rentas", holderName: "Roberto", entity: .person, clabe: "012180015826225713",
-        status: status)
-    }
     vm.accounts = [account(.error)]
     #expect(vm.nextStep?.kind == .clabe)
     vm.accounts = [account(.pending)]
-    #expect(vm.nextStep?.kind == .unit)
-    vm.leases = [
-      LeaseItem(id: "l1", unitId: "u", unitLabel: "Casa", tenantId: "t", tenantName: "Ana", bankAccountId: "b",
-                rentCentavos: 100, dueDay: 1, startDate: "2026-12-01")
-    ]
+    #expect(vm.nextStep?.kind == .rental)
+    vm.leases = [lease(start: "2026-12-01")]
     #expect(vm.nextStep == nil)
   }
 
-  @Test func listWithChargeAndBadge() async {
+  @Test func listWithChargeAndHistory() async {
     let vm = CobrosViewModel(session: makeSession(FakeAPI(seed: .landlordWithLease)))
     vm.start()
     defer { vm.stop() }
     #expect(await eventually { vm.content == .list })
     #expect(vm.rows.count == 1)
-    #expect(vm.rows[0].tenantName == "Ana López")
-    #expect(vm.rows[0].badge == "Pendiente")
-    #expect(Money.format(centavos: vm.totalCentavos) == "$12,500.00")
+    #expect(vm.dueRows.map(\.tenantName) == ["Ana López"])
+    #expect(vm.paidRows.isEmpty)
+    #expect(Money.short(centavos: vm.totalCentavos) == "$12,500")
     #expect(vm.paidCentavos == 0)
+    #expect(vm.segments == [false])
     #expect(vm.upcomingLeases.isEmpty)
-    #expect(vm.primaryAccount?.status == .active)
+    #expect(vm.accountProblem == nil)
+  }
+
+  @Test func paymentMovesTheRowToPagado() async throws {
+    let api = FakeAPI(seed: .landlordWithLease)
+    let vm = CobrosViewModel(session: makeSession(api))
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.dueRows.count == 1 })
+    api.markChargePaid(id: try #require(vm.dueRows.first).id)
+    #expect(await eventually { vm.paidRows.count == 1 })
+    #expect(vm.dueRows.isEmpty)
+    #expect(vm.paidCentavos == 1_250_000)
+    #expect(vm.segments == [true])
+  }
+
+  @Test func rowDetailWording() {
+    func row(_ status: ChargeStatus, due: String = "2026-11-05", paid: String? = nil, via: String? = nil) -> ChargeRow {
+      ChargeRow(
+        id: "c", leaseId: "l", unitLabel: "Depto 3", tenantName: "Ana", period: "2026-11", dueDate: due,
+        amountCentavos: 100, status: status, paidVia: via, paidDate: paid)
+    }
+    let detail = CobrosViewModel.detail(for:today:)
+    #expect(detail(row(.scheduled), "2026-11-02") == .init(text: "Depto 3 · vence el 5 nov", isLate: false))
+    #expect(detail(row(.sent), "2026-11-05") == .init(text: "Depto 3 · vence hoy", isLate: false))
+    #expect(detail(row(.sent), "2026-11-07") == .init(text: "Depto 3 · venció el 5 nov", isLate: false))
+    #expect(detail(row(.late), "2026-11-09") == .init(text: "Depto 3 · 4 días tarde", isLate: true))
+    #expect(detail(row(.late, due: "2026-11-08"), "2026-11-09") == .init(text: "Depto 3 · 1 día tarde", isLate: true))
+    #expect(detail(row(.paid, paid: "2026-11-04", via: "codi"), "2026-11-09").text == "Depto 3 · pagó el 4 nov")
+    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · declarado")
+  }
+
+  @Test func failedAccountIsTheOnlyAccountBanner() {
+    let vm = CobrosViewModel(session: makeSession(FakeAPI()))
+    vm.accounts = [account(.pending)]
+    #expect(vm.accountProblem == nil)
+    vm.accounts = [account(.registerFailed), account(.active)]
+    #expect(vm.accountProblem?.status == .registerFailed)
   }
 
   @Test func upcomingLeasesHaveNoChargeYet() {
     let vm = CobrosViewModel(session: makeSession(FakeAPI()))
     vm.page = ChargesPage(today: "2026-11-17", period: "2026-11", rows: [])
-    vm.units = []
-    vm.tenants = []
     vm.accounts = []
-    vm.leases = [
-      LeaseItem(id: "l1", unitId: "u", unitLabel: "Casa", tenantId: "t", tenantName: "Ana", bankAccountId: "b",
-                rentCentavos: 100, dueDay: 1, startDate: "2026-12-01")
-    ]
+    vm.leases = [lease(start: "2026-12-01")]
     #expect(vm.content == .list)
     #expect(vm.upcomingLeases.map(\.id) == ["l1"])
-    #expect(vm.monthTitle == "Noviembre 2026")
+    #expect(vm.monthName == "Noviembre")
+  }
+}
+
+@MainActor
+@Suite struct RentalTests {
+  @Test func rentasListsRentalsAndFreeUnits() async throws {
+    let api = FakeAPI(seed: .landlordWithLease)
+    let session = makeSession(api)
+    _ = try await api.createUnit(token: session.token, label: "Depto 4", address: nil)
+    let vm = RentasViewModel(session: session)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded && vm.freeUnits.count == 1 })
+    #expect(vm.rentals.map(\.tenantName) == ["Ana López"])
+    #expect(vm.rentals[0].tenantPhone == "5598765432")
+    #expect(vm.rentals[0].bankAccountAlias == "Cuenta de rentas")
+    #expect(vm.freeUnits.map(\.label) == ["Depto 4"])
+    #expect(!vm.isEmpty)
+    #expect(RentasViewModel.detail(for: lease(start: "2026-12-01"), today: "2026-11-19") == "Casa · empieza el 1 dic")
+    #expect(RentasViewModel.detail(for: lease(start: "2026-01-01"), today: "2026-11-19") == "Casa · día 1")
+  }
+
+  @Test func detailShowsTwelveMonths() async throws {
+    let api = FakeAPI(seed: .landlordWithLease)
+    let session = makeSession(api)
+    let rentas = RentasViewModel(session: session)
+    rentas.start()
+    defer { rentas.stop() }
+    #expect(await eventually { !rentas.rentals.isEmpty })
+    let vm = RentalDetailViewModel(session: session, leaseId: rentas.rentals[0].id)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.charges?.count == 6 && vm.lease != nil })
+    #expect(vm.months.count == 12)
+    #expect(vm.months.map(\.state) == Array(repeating: .none, count: 6) + Array(repeating: .paid, count: 5) + [.pending])
+    #expect(vm.months.last?.period == MXDate.period(of: MXDate.string(from: Date())))
+    #expect(vm.summary == "5 de 6 meses pagados")
+    #expect(!vm.isGone)
+  }
+
+  @Test func monthStates() {
+    func charge(_ status: ChargeStatus) -> LeaseCharge {
+      LeaseCharge(id: "c", period: "2026-11", dueDate: "2026-11-05", amountCentavos: 1, status: status)
+    }
+    #expect(RentalDetailViewModel.state(of: nil) == .none)
+    #expect(RentalDetailViewModel.state(of: charge(.paid)) == .paid)
+    #expect(RentalDetailViewModel.state(of: charge(.expired)) == .late)
+    #expect(RentalDetailViewModel.state(of: charge(.late)) == .late)
+    #expect(RentalDetailViewModel.state(of: charge(.sent)) == .pending)
+  }
+
+  @Test func newRentalWithEverythingNewSkipsPickers() async throws {
+    let api = FakeAPI(bankActivationDelay: nil)
+    let session = makeSession(api)
+    _ = try await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    let vm = NewRentalViewModel(session: session, today: MXDate.date(from: "2026-11-19")!)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded && vm.bankAccountId != nil })
+    #expect(vm.firstStep == .unitLabel)
+    #expect(vm.step(after: .unitLabel) == .tenantName)
+    #expect(vm.step(after: .tenantName) == .tenantPhone)
+    #expect(vm.step(after: .tenantPhone) == .rent)
+    #expect(vm.step(after: .rent) == .dueDay)
+    #expect(vm.isLast(.dueDay))
+
+    vm.unitLabel = "Depto 3"
+    vm.tenantName = "Ana López"
+    vm.tenantPhone = "+52 1 55 9876 5432"
+    #expect(vm.tenantPhone == "5598765432")
+    vm.rentText = "12,500"
+    vm.dueDay = 5
+    #expect(vm.startDate == "2026-12-01")
+    #expect(vm.firstChargeText == "El primer cobro es el 5 dic.")
+    vm.dueDay = 25
+    #expect(vm.startDate == "2026-11-19")
+    #expect(vm.firstChargeText == "El primer cobro es el 25 nov.")
+    #expect(vm.canContinue(.dueDay))
+    #expect(await vm.save() != nil)
+
+    let rentas = RentasViewModel(session: session)
+    rentas.start()
+    defer { rentas.stop() }
+    #expect(await eventually { rentas.rentals.count == 1 })
+    #expect(rentas.rentals[0].unitLabel == "Depto 3")
+    #expect(rentas.rentals[0].tenantName == "Ana López")
+    #expect(rentas.rentals[0].rentCentavos == 1_250_000)
+    #expect(rentas.rentals[0].startDate == "2026-11-19")
+  }
+
+  @Test func newRentalPicksExistingUnitAndTenant() async throws {
+    let api = FakeAPI(bankActivationDelay: nil)
+    let session = makeSession(api)
+    _ = try await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    _ = try await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Otra", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    let unitId = try await api.createUnit(token: session.token, label: "Casa", address: nil)
+    let tenantId = try await api.createTenant(token: session.token, name: "Luis", phone: "5511112222")
+    let vm = NewRentalViewModel(session: session)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded })
+    #expect(vm.firstStep == .unit)
+    #expect(vm.unitChoice == nil)
+    #expect(!vm.canContinue(.unit))
+    vm.unitChoice = .existing(unitId)
+    #expect(vm.step(after: .unit) == .tenant)
+    vm.tenantChoice = .new
+    #expect(vm.step(after: .tenant) == .tenantName)
+    vm.tenantPhone = "5511112222"
+    #expect(vm.phoneHint == "Ya tienes a Luis con ese teléfono. Regresa y elígelo de la lista.")
+    #expect(!vm.canContinue(.tenantPhone))
+    vm.tenantChoice = .existing(tenantId)
+    #expect(vm.step(after: .tenant) == .rent)
+    #expect(vm.step(after: .dueDay) == .account)
+    vm.rentText = "doce mil"
+    #expect(vm.rentHint != nil)
+    #expect(!vm.canSave)
+    vm.rentText = "8000"
+    #expect(vm.canSave)
+    #expect(await vm.save() != nil)
+    #expect(await eventually { vm.availableUnits.isEmpty })
+  }
+
+  @Test func newRentalKeepsAPreselectedUnitWhileLoading() async throws {
+    let api = FakeAPI(bankActivationDelay: nil)
+    let session = makeSession(api)
+    let unitId = try await api.createUnit(token: session.token, label: "Casa", address: nil)
+    let vm = NewRentalViewModel(session: session)
+    vm.unitChoice = .existing(unitId)
+    vm.accounts = []
+    vm.tenants = []
+    #expect(vm.unitChoice == .existing(unitId))
+    vm.units = [UnitItem(id: unitId, label: "Casa")]
+    #expect(vm.unitChoice == .existing(unitId))
+    #expect(vm.tenantChoice == .new)
+    vm.units = []
+    #expect(vm.unitChoice == .new)
+  }
+
+  @Test func newRentalNeedsAUsableAccount() async {
+    let vm = NewRentalViewModel(session: makeSession(FakeAPI()))
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded })
+    #expect(vm.needsAccount)
   }
 }
 
@@ -130,60 +307,16 @@ import Testing
     vm.alias = "Rentas"
     #expect(await vm.save() != nil)
   }
+}
 
-  @Test func addLeaseNeedsEverything() async throws {
-    let api = FakeAPI(bankActivationDelay: nil)
-    let session = makeSession(api)
-    let today = MXDate.date(from: "2026-11-17")!
-    let vm = AddLeaseViewModel(session: session, today: today)
-    #expect(vm.dueDay == 17)
-    #expect(!vm.isLoaded)
-    #expect(vm.missingPrerequisite == "Primero agrega tu CLABE para recibir la renta.")
+private func account(_ status: BankAccountStatus) -> BankAccount {
+  BankAccount(
+    id: "b", alias: "Cuenta de rentas", holderName: "Roberto", entity: .person, clabe: "012180015826225713",
+    status: status)
+}
 
-    vm.accounts = [BankAccount(id: "b0", alias: "Mala", holderName: "R", entity: .person, clabe: "x", status: .registerFailed)]
-    #expect(vm.bankAccountId == nil)
-    vm.accounts = [BankAccount(id: "b1", alias: "Rentas", holderName: "R", entity: .person, clabe: "x", status: .pending)]
-    #expect(vm.bankAccountId == "b1")
-    vm.units = [UnitItem(id: "u1", label: "Ocupada", activeLeaseId: "l9")]
-    #expect(vm.missingPrerequisite == "Agrega una unidad libre antes de crear el contrato.")
-    vm.units.append(UnitItem(id: "u2", label: "Libre"))
-    #expect(vm.unitId == "u2")
-    vm.tenants = [TenantItem(id: "t1", name: "Ana", phone: "5598765432")]
-    #expect(vm.tenantId == "t1")
-    #expect(vm.isLoaded)
-    #expect(vm.missingPrerequisite == nil)
-
-    vm.rentText = "doce mil"
-    #expect(vm.rentHint != nil)
-    #expect(!vm.canSave)
-    vm.rentText = "12,500"
-    vm.dueDay = 5
-    let draft = try #require(vm.draft)
-    #expect(draft == NewLease(unitId: "u2", tenantId: "t1", bankAccountId: "b1", rentCentavos: 1_250_000, dueDay: 5, startDate: "2026-11-17"))
-    vm.dueDay = 32
-    #expect(vm.draft == nil)
-  }
-
-  @Test func addLeaseEndToEndCreatesCharge() async throws {
-    let api = FakeAPI(bankActivationDelay: nil)
-    let session = makeSession(api)
-    _ = try await api.registerBankAccount(
-      token: session.token, account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
-    _ = try await api.createUnit(token: session.token, label: "Depto 3", address: nil)
-    _ = try await api.createTenant(token: session.token, name: "Ana López", phone: "5598765432")
-
-    let vm = AddLeaseViewModel(session: session)
-    vm.start()
-    defer { vm.stop() }
-    vm.rentText = "12500"
-    #expect(await eventually { vm.canSave })
-    #expect(await vm.save() != nil)
-
-    let cobros = CobrosViewModel(session: session)
-    cobros.start()
-    defer { cobros.stop() }
-    #expect(await eventually { cobros.content == .list && cobros.rows.count == 1 })
-    #expect(cobros.rows[0].amountCentavos == 1_250_000)
-    #expect(await eventually { vm.availableUnits.isEmpty })
-  }
+private func lease(start: String) -> LeaseItem {
+  LeaseItem(
+    id: "l1", unitId: "u", unitLabel: "Casa", tenantId: "t", tenantName: "Ana", bankAccountId: "b",
+    rentCentavos: 100, dueDay: 1, startDate: start)
 }

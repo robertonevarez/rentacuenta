@@ -1,0 +1,196 @@
+import RentacuentaCore
+import SwiftUI
+
+struct RentasView: View {
+  @Environment(AppModel.self) private var model
+  let session: SessionContext
+  @State private var vm: RentasViewModel
+  @State private var sheet: Sheet?
+
+  enum Sheet: Identifiable {
+    case rental(unitId: String?)
+    case unit, tenant
+    var id: String {
+      switch self {
+      case .rental(let unitId): return "rental-\(unitId ?? "")"
+      case .unit: return "unit"
+      case .tenant: return "tenant"
+      }
+    }
+  }
+
+  init(session: SessionContext) {
+    self.session = session
+    _vm = State(initialValue: RentasViewModel(session: session))
+  }
+
+  var body: some View {
+    NavigationStack {
+      content
+        .navigationTitle("Rentas")
+        .background(Palette.canvas)
+        .toolbar {
+          ToolbarItem(placement: .topBarTrailing) { addMenu }
+        }
+        .navigationDestination(for: RentalRoute.self) { route in
+          RentalDetailView(session: session, leaseId: route.leaseId)
+        }
+        .sheet(item: $sheet) { sheet in
+          switch sheet {
+          case .rental(let unitId): NewRentalView(session: session, unitId: unitId)
+          case .unit: AddUnitView(session: session)
+          case .tenant: AddTenantView(session: session)
+          }
+        }
+    }
+    .task { vm.start() }
+    .onDisappear { vm.stop() }
+  }
+
+  private var addMenu: some View {
+    Menu {
+      Button("Nueva renta", systemImage: "doc.text") { sheet = .rental(unitId: nil) }
+        .accessibilityIdentifier("rentas.add.rental")
+      Button("Agregar unidad", systemImage: "house") { sheet = .unit }
+        .accessibilityIdentifier("rentas.add.unit")
+      Button("Agregar inquilino", systemImage: "person.badge.plus") { sheet = .tenant }
+        .accessibilityIdentifier("rentas.add.tenant")
+    } label: {
+      Label("Agregar", systemImage: "plus")
+    }
+    .accessibilityIdentifier("rentas.add")
+  }
+
+  @ViewBuilder private var content: some View {
+    if !vm.isLoaded {
+      ProgressView("Cargando…")
+        .foregroundStyle(Palette.inkSecondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if vm.isEmpty {
+      ContentUnavailableView {
+        Label("Aún no tienes rentas", systemImage: "house")
+          .font(Typography.title)
+      } description: {
+        Text("Agrega la unidad, a tu inquilino y la renta en un solo paso.")
+      } actions: {
+        Button {
+          sheet = .rental(unitId: nil)
+        } label: {
+          Text("Nueva renta").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("rentas.empty.add")
+      }
+      .accessibilityIdentifier("rentas.empty")
+    } else {
+      list
+    }
+  }
+
+  private var list: some View {
+    List {
+      if !vm.rentals.isEmpty {
+        Section {
+          ForEach(vm.rentals) { lease in
+            NavigationLink(value: RentalRoute(leaseId: lease.id)) {
+              LedgerRow(
+                name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
+                amount: Money.short(centavos: lease.rentCentavos))
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("rental.row")
+            .canvasRows()
+          }
+        }
+      }
+      if !vm.freeUnits.isEmpty {
+        Section {
+          ForEach(vm.freeUnits) { unit in
+            Button {
+              sheet = .rental(unitId: unit.id)
+            } label: {
+              LedgerRow(name: unit.label, detail: "Sin inquilino", amount: "")
+            }
+            .accessibilityHint("Agrega una renta en esta unidad")
+            .canvasRows()
+          }
+        } header: {
+          SectionLabel("Unidades libres")
+        }
+      }
+      if let message = vm.errorMessage {
+        Section { ErrorText(message: message).canvasBlock() }
+      }
+    }
+    .canvasList()
+  }
+}
+
+struct RentalDetailView: View {
+  @State private var vm: RentalDetailViewModel
+
+  init(session: SessionContext, leaseId: String) {
+    _vm = State(initialValue: RentalDetailViewModel(session: session, leaseId: leaseId))
+  }
+
+  var body: some View {
+    Group {
+      if let lease = vm.lease {
+        detail(lease)
+          .navigationTitle(lease.tenantName)
+          .navigationSubtitle(lease.unitLabel)
+      } else if vm.isGone {
+        ContentUnavailableView("Esta renta ya no está activa", systemImage: "house")
+          .font(Typography.body)
+      } else {
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }
+    .navigationBarTitleDisplayMode(.large)
+    .background(Palette.canvas)
+    .task { vm.start() }
+    .onDisappear { vm.stop() }
+  }
+
+  private func detail(_ lease: LeaseItem) -> some View {
+    List {
+      Section {
+        MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
+      } header: {
+        SectionLabel("Últimos 12 meses")
+      }
+      Section {
+        LabeledContent("Renta", value: Money.short(centavos: lease.rentCentavos)).canvasRows()
+        LabeledContent("Día de pago", value: "Día \(lease.dueDay)").canvasRows()
+        if !lease.tenantPhone.isEmpty {
+          LabeledContent("Celular", value: Phone.display(lease.tenantPhone)).canvasRows()
+        }
+        if !lease.bankAccountAlias.isEmpty {
+          LabeledContent("Llega a", value: lease.bankAccountAlias).canvasRows()
+        }
+        LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
+      } header: {
+        SectionLabel("Contrato")
+      }
+      if let charges = vm.charges, !charges.isEmpty {
+        Section {
+          ForEach(charges) { charge in
+            LabeledContent {
+              Text(charge.badge.label)
+            } label: {
+              Text(MXDate.monthTitle(charge.period).capitalized(with: Money.locale))
+              Text(Money.short(centavos: charge.amountCentavos)).monospacedDigit()
+            }
+            .canvasRows()
+          }
+        } header: {
+          SectionLabel("Pagos")
+        }
+      }
+      if let message = vm.errorMessage {
+        Section { ErrorText(message: message).canvasBlock() }
+      }
+    }
+    .canvasList()
+  }
+}

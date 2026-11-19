@@ -12,6 +12,8 @@ public protocol RentacuentaAPI: Sendable {
   func setMode(token: String, mode: AppMode) async throws
 
   func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
+  /// The lease's last 12 charges, newest first.
+  func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error>
   func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error>
   func createLease(token: String, lease: NewLease) async throws -> String
 
@@ -34,6 +36,7 @@ public enum ConvexFunction {
   public static let me = "auth:me"
   public static let setMode = "auth:setMode"
   public static let chargesForLandlord = "charges:listForLandlord"
+  public static let chargesForLease = "charges:listForLease"
   public static let leasesList = "leases:list"
   public static let leasesCreate = "leases:create"
   public static let unitsList = "units:list"
@@ -90,6 +93,11 @@ public struct ConvexAPI: RentacuentaAPI {
     var args: WireArgs = ["sessionToken": .string(token)]
     if let period { args["period"] = .string(period) }
     return transport.subscribe(ConvexFunction.chargesForLandlord, args: args)
+  }
+
+  public func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error> {
+    transport.subscribe(
+      ConvexFunction.chargesForLease, args: ["sessionToken": .string(token), "leaseId": .string(leaseId)])
   }
 
   public func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error> {

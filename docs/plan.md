@@ -33,6 +33,8 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 
 **Status (2026-11-19): done, tagged `milestone-1`.** Beyond the list: phone + SMS code sign-in (static code 123456 until an SMS provider is chosen), one input per screen, the monochrome palette with Lora 500 headings, the animated welcome backdrop, and every common Mexican phone format accepted. Still open from this milestone: the latest web changes are not deployed to rentacuenta.com yet.
 
+**Main app overhaul (2026-11-19, before milestone 2): done.** Tab bar (Cobros, Rentas, Cuenta / Mi renta, Historial, Cuenta), flat left-aligned ledger on Cobros with live-payment animation, one "Nueva renta" flow, Rentas tab and rental detail with a twelve-month strip (`charges.listForLease`), Cuenta tab with the CLABE. "Cobrar ahora" and "Compartir enlace" on the rental detail come with milestones 2 and 3.
+
 ### 2. Charging (Nov 23-28)
 - The daily jobs: midnight and 08:07, with charge creation, late marking, expiry and reminders.
 - "Cobrar ahora" (push) for landlords, and "Pagar" (push to own phone or QR) for tenants.

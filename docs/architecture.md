@@ -584,13 +584,16 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Screen | Functions |
 | --- | --- |
 | Sign-in (phone, code, name if new) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
-| Cuenta menu | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut` |
+| Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut` |
 | App start | `appState.today` (query) |
 
 ### iOS: landlord mode
 | Screen | Functions |
 | --- | --- |
-| Cobros (home) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. |
+| Cobros (home) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
+| Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units) |
+| Rental detail | `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
+| Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
 | "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId })` (mutation that returns attemptId), `attempts.get({ attemptId })` (query) |
 | Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
@@ -656,7 +659,7 @@ ios/
 - **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `com.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
 - **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
-- **UI rules from the decisions**: no tab bar, Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
+- **UI rules from the decisions**: a native tab bar with three tabs per mode, Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
 - **As built (milestone 1)**:
   - The package lives at `ios/RentacuentaCore` (not `ios/Packages/RentacuentaCore`). The Convex client is `https://github.com/get-convex/convex-swift` 0.8.2 or later, product `ConvexMobile`.
   - Core splits the backend into two protocols. `ConvexTransport` (mutation and subscribe by function name, with `WireValue` arguments that only allow string, Double and Bool) is implemented in the app by `ConvexMobileTransport`. `RentacuentaAPI` has one typed method per backend function. `ConvexAPI` implements it on top of the transport, and `FakeAPI` implements it in memory for previews, unit tests and UI tests.

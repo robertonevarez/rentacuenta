@@ -43,6 +43,30 @@ public enum MXDate {
     return string(from: n)
   }
 
+  /// Calendar days from `from` to `to`; negative when `to` is earlier.
+  public static func days(from: String, to: String) -> Int {
+    guard let a = date(from: from), let b = date(from: to) else { return 0 }
+    return calendar.dateComponents([.day], from: a, to: b).day ?? 0
+  }
+
+  /// "2026-11" plus 1 -> "2026-12"; minus 11 -> "2025-12".
+  public static func addingMonths(_ months: Int, to period: String) -> String {
+    let parts = period.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 2 else { return period }
+    let index = parts[0] * 12 + (parts[1] - 1) + months
+    return String(format: "%04d-%02d", index / 12, index % 12 + 1)
+  }
+
+  /// "2026-11" -> "N", for the twelve-month strip.
+  public static func monthInitial(_ period: String) -> String {
+    String(monthTitle(period).prefix(1)).uppercased(with: Money.locale)
+  }
+
+  /// "2026-11" -> "noviembre"
+  public static func monthName(_ period: String) -> String {
+    String(monthTitle(period).split(separator: " ").first ?? "")
+  }
+
   /// "2026-11-05" -> "5 nov"
   public static func short(_ dateString: String) -> String {
     let months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]

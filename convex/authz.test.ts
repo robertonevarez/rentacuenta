@@ -41,6 +41,7 @@ describe("authorization", () => {
     await expect(t.query(api.tenantLinks.getForLease, { ...tok, leaseId: a.leaseId })).rejects.toThrow(
       "NO_ENCONTRADO",
     );
+    await expect(t.query(api.charges.listForLease, { ...tok, leaseId: a.leaseId })).rejects.toThrow("NO_ENCONTRADO");
     await expect(t.mutation(api.tenantLinks.regenerate, { ...tok, leaseId: a.leaseId })).rejects.toThrow(
       "NO_ENCONTRADO",
     );

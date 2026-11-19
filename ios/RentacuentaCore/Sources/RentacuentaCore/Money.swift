@@ -21,6 +21,13 @@ public enum Money {
     return formatter(fractionDigits: 2).string(from: value as NSDecimalNumber) ?? "$0.00"
   }
 
+  /// Drops the centavos when there are none: 1_250_000 -> "$12,500", 1_250_050 -> "$12,500.50".
+  public static func short(centavos: Int) -> String {
+    guard centavos % 100 == 0 else { return format(centavos: centavos) }
+    let value = Decimal(centavos / 100)
+    return formatter(fractionDigits: 0).string(from: value as NSDecimalNumber) ?? "$0"
+  }
+
   /// Parses what a person types for an amount in pesos ("12500", "12,500.50", "$12 500") into centavos.
   /// Returns nil for empty, negative, malformed or more-than-2-decimal input.
   public static func parsePesos(_ text: String) -> Int? {
