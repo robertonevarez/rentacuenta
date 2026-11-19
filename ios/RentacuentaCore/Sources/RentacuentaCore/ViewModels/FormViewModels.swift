@@ -55,7 +55,7 @@ public final class AddUnitViewModel {
 public final class AddTenantViewModel {
   public var name = ""
   public var phone = "" {
-    didSet { if phone != Digits.sanitize(phone, max: Phone.length) { phone = Digits.sanitize(phone, max: Phone.length) } }
+    didSet { if phone != Phone.input(phone) { phone = Phone.input(phone) } }
   }
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
@@ -66,6 +66,7 @@ public final class AddTenantViewModel {
 
   public var phoneHint: String? {
     guard !phone.isEmpty, !Phone.isValid(phone) else { return nil }
+    if phone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
     return "El teléfono lleva 10 dígitos. Llevas \(phone.count)."
   }
 
@@ -80,7 +81,7 @@ public final class AddTenantViewModel {
     defer { isSaving = false }
     do {
       return try await session.api.createTenant(
-        token: session.token, name: name.trimmingCharacters(in: .whitespacesAndNewlines), phone: phone)
+        token: session.token, name: name.trimmingCharacters(in: .whitespacesAndNewlines), phone: Phone.normalize(phone))
     } catch {
       errorMessage = session.onError(error)
       return nil

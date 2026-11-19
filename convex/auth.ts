@@ -15,7 +15,7 @@ import {
   isCodeShaped,
   newCode,
 } from "./lib/smsCode";
-import { isValidPhone } from "./lib/validation";
+import { isValidPhone, normalizePhone } from "./lib/validation";
 import { mode } from "./schema";
 
 const HOUR_MS = 60 * 60_000;
@@ -61,7 +61,8 @@ function isOpen(row: Doc<"sms_codes">, now: number) {
  */
 export const requestCode = mutation({
   args: { phone: v.string() },
-  handler: async (ctx, { phone }) => {
+  handler: async (ctx, args) => {
+    const phone = normalizePhone(args.phone);
     if (!isValidPhone(phone)) throw appError("TELEFONO_INVALIDO");
     const sms = smsMode();
     // No SMS provider is wired up yet; live mode refuses rather than pretending to send.
@@ -103,17 +104,18 @@ export const verifyCode = mutation({
   args: { phone: v.string(), code: v.string(), deviceLabel: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const row = isValidPhone(args.phone)
+    const phone = normalizePhone(args.phone);
+    const row = isValidPhone(phone)
       ? await ctx.db
           .query("sms_codes")
-          .withIndex("by_phone", (q) => q.eq("phone", args.phone))
+          .withIndex("by_phone", (q) => q.eq("phone", phone))
           .order("desc")
           .first()
       : null;
     if (!row || !isOpen(row, now)) return { ok: false as const, reason: "CODIGO_VENCIDO" as const };
 
     const matches =
-      isCodeShaped(args.code) && constantTimeEqual(await hashCode(args.phone, args.code), row.codeHash);
+      isCodeShaped(args.code) && constantTimeEqual(await hashCode(phone, args.code), row.codeHash);
     if (!matches) {
       const attempts = row.attempts + 1;
       await ctx.db.patch(row._id, { attempts });
@@ -125,7 +127,7 @@ export const verifyCode = mutation({
       };
     }
 
-    const user = await userByPhone(ctx, args.phone);
+    const user = await userByPhone(ctx, phone);
     if (user) {
       await ctx.db.patch(row._id, { verifiedAt: now, usedAt: now });
       const sessionToken = await createSession(ctx, user._id, args.deviceLabel);

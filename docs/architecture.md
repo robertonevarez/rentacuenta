@@ -37,7 +37,7 @@ Conventions:
 - `Id<"x">` references.
 - Dates are `YYYY-MM-DD` strings in Mexico City time. Instants are `number` milliseconds since the epoch.
 - Money fields end in `Centavos` and are always `v.number()` holding an integer. Do not use `v.int64()`: Swift and JSON clients cannot send BigInt easily.
-- Phones are 10-digit strings with no country code. This is the format Pey's `phoneNumber` uses (`^[0-9]{10}$`).
+- Phones are 10-digit strings with no country code. This is the format Pey's `phoneNumber` uses (`^[0-9]{10}$`). A valid number never starts with 0 or 1 (Mexico's numbering plan since August 2019). The backend (`normalizePhone` in `convex/lib/validation.ts`) and the app (`Phone` in RentacuentaCore) accept any common written form and reduce it to the 10 digits: spaces, dashes, dots and parentheses are ignored, and the prefixes `+52`, `+52 1`, `00 52`, `044`, `045` and `01` are removed when a 10-digit national number follows. The app shows numbers grouped by area code: "55 1234 5678" for the 2-digit codes (55, 56, 33, 81) and "664 123 4567" for the rest.
 - `seeded: v.optional(v.boolean())` appears on every table the demo seed writes.
 
 ### users
@@ -448,7 +448,7 @@ If the number of leases ever exceeds what fits in one mutation, step 2 fans out 
 ### Phone + SMS code
 One flow for new and returning people (`convex/auth.ts`, `convex/lib/smsCode.ts`):
 
-- `auth.requestCode({ phone })`: the phone must be 10 digits. It issues a 6-digit code and returns `{ isNewUser, resendAfterMs, demoCode? }`. A second request within 30 s reuses the open code instead of issuing another; a later one replaces it (the old one gets `usedAt`). At most 5 codes per phone per hour (`DEMASIADOS_CODIGOS`).
+- `auth.requestCode({ phone })`: the phone must reduce to a 10-digit national number (see Phones above). It issues a 6-digit code and returns `{ isNewUser, resendAfterMs, demoCode? }`. A second request within 30 s reuses the open code instead of issuing another; a later one replaces it (the old one gets `usedAt`). At most 5 codes per phone per hour (`DEMASIADOS_CODIGOS`).
 - `auth.verifyCode({ phone, code })` **never throws for a wrong code**, so the attempt counter is committed. It checks the phone's latest code and returns one of:
   - `{ ok: true, status: "signedIn", sessionToken, user }` for a phone with an account;
   - `{ ok: true, status: "needsName", signupToken }` for a new phone (the token is 32 random bytes; only its hash is stored);

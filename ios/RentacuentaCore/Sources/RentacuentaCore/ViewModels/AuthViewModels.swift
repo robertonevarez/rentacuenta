@@ -12,7 +12,7 @@ public final class PhoneSignInViewModel {
   }
 
   public var phone = "" {
-    didSet { if phone != Digits.sanitize(phone, max: Phone.length) { phone = Digits.sanitize(phone, max: Phone.length) } }
+    didSet { if phone != Phone.input(phone) { phone = Phone.input(phone) } }
   }
   public var code = "" {
     didSet { if code != Digits.sanitize(code, max: SMSCode.length) { code = Digits.sanitize(code, max: SMSCode.length) } }
@@ -55,7 +55,7 @@ public final class PhoneSignInViewModel {
     errorMessage = nil
     defer { isWorking = false }
     do {
-      let request = try await api.requestCode(phone: phone)
+      let request = try await api.requestCode(phone: Phone.normalize(phone))
       isNewUser = request.isNewUser
       demoCode = request.demoCode
       resendAvailableAt = now().addingTimeInterval(TimeInterval(request.resendAfterSeconds))
@@ -74,7 +74,7 @@ public final class PhoneSignInViewModel {
     errorMessage = nil
     defer { isWorking = false }
     do {
-      let outcome = try await api.verifyCode(phone: phone, code: code)
+      let outcome = try await api.verifyCode(phone: Phone.normalize(phone), code: code)
       switch outcome {
       case .signedIn(let auth):
         return .signedIn(auth)

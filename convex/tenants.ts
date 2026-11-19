@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireUser, requireUserForWrite } from "./lib/auth";
 import { appError } from "./lib/errors";
-import { isValidPhone } from "./lib/validation";
+import { isValidPhone, normalizePhone } from "./lib/validation";
 
 export const list = query({
   args: { sessionToken: v.string() },
@@ -34,7 +34,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const user = await requireUserForWrite(ctx, args.sessionToken);
     const name = args.name.trim();
-    const phone = args.phone.replace(/\D/g, "");
+    const phone = normalizePhone(args.phone);
     if (!name || name.length > 120) throw appError("DATOS_INVALIDOS");
     if (!isValidPhone(phone)) throw appError("TELEFONO_INVALIDO");
     if (phone === user.phone) throw appError("DATOS_INVALIDOS");

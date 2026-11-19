@@ -31,26 +31,81 @@ import Testing
 }
 
 @Suite struct ValidationTests {
-  @Test func phone() {
-    #expect(Phone.isValid("5512345678"))
-    #expect(Phone.isValid("55 1234 5678"))
-    #expect(Phone.isValid("55-1234-5678"))
-    #expect(!Phone.isValid("551234567"))
-    #expect(!Phone.isValid("55123456789"))
-    #expect(!Phone.isValid("55123456a8"))
-    #expect(!Phone.isValid("+525512345678"))
+  @Test(arguments: [
+    "5512345678", "55 1234 5678", "55-1234-5678", "55.1234.5678", "(55) 1234-5678", "(55)12345678",
+    "+52 55 1234 5678", "+525512345678", "52 55 1234 5678", "+52 1 55 1234 5678", "+5215512345678",
+    "0052 55 1234 5678", "00 52 1 55 1234 5678", "044 55 1234 5678", "045 55 1234 5678",
+    "01 55 1234 5678", "Tel: 55 1234 5678", "\u{202A}+52 55 1234 5678\u{202C}", " 55\u{00A0}1234\u{00A0}5678 ",
+  ])
+  func phoneFormatsNormalizeToTenDigits(_ text: String) {
+    #expect(Phone.isValid(text))
+    #expect(Phone.normalize(text) == "5512345678")
+    #expect(Phone.input(text) == "5512345678")
+    #expect(Phone.display(text) == "55 1234 5678")
+  }
+
+  @Test(arguments: [
+    "", "551234567", "55123456789", "55123456a8", "0551234567", "1551234567", "+1 415 555 0100",
+    "52 1551234567", "+52 0 55 1234 5678", "123",
+  ])
+  func phoneRejectsNonNationalNumbers(_ text: String) {
+    #expect(!Phone.isValid(text))
+  }
+
+  @Test func phoneGroupsByAreaCode() {
     #expect(Phone.display("5512345678") == "55 1234 5678")
+    #expect(Phone.display("5612345678") == "56 1234 5678")
+    #expect(Phone.display("3312345678") == "33 1234 5678")
+    #expect(Phone.display("8112345678") == "81 1234 5678")
+    #expect(Phone.display("6641234567") == "664 123 4567")
+    #expect(Phone.display("+52 222 123 4567") == "222 123 4567")
+    #expect(Phone.display("123") == "123")
+  }
+
+  @Test func phoneTypingGroupsAsYouGo() {
     #expect(Phone.typing("") == "")
     #expect(Phone.typing("5") == "5")
     #expect(Phone.typing("55") == "55")
     #expect(Phone.typing("551") == "55 1")
     #expect(Phone.typing("551234") == "55 1234")
     #expect(Phone.typing("5512345") == "55 1234 5")
-    #expect(Phone.typing("55 1234 5678") == "55 1234 5678")
-    #expect(Phone.typing("+52 55-1234-56789") == "52 5512 3456")
-    #expect(Digits.sanitize("55a12-34 5678999", max: 10) == "5512345678")
+    #expect(Phone.typing("55123456789") == "55 1234 5678")
+    #expect(Phone.typing("66") == "66")
+    #expect(Phone.typing("664") == "664")
+    #expect(Phone.typing("6641") == "664 1")
+    #expect(Phone.typing("664123") == "664 123")
+    #expect(Phone.typing("6641234") == "664 123 4")
+    #expect(Phone.typing("66412345678") == "664 123 4567")
+    #expect(Phone.typing("044") == "044")
   }
 
+  /// Feeds digits one at a time through the field's get/set round trip, as the keyboard does.
+  private func typeIntoField(_ keys: String) -> (shown: String, stored: String) {
+    var stored = ""
+    for key in keys { stored = Phone.input(Phone.typing(stored) + String(key)) }
+    return (Phone.typing(stored), stored)
+  }
+
+  @Test(arguments: [
+    ("5512345678", "55 1234 5678"), ("6641234567", "664 123 4567"), ("525512345678", "55 1234 5678"),
+    ("5215512345678", "55 1234 5678"), ("0445512345678", "55 1234 5678"), ("015512345678", "55 1234 5678"),
+    ("00525512345678", "55 1234 5678"), ("005215512345678", "55 1234 5678"),
+  ])
+  func phoneTypedKeyByKey(_ keys: String, _ shown: String) {
+    let result = typeIntoField(keys)
+    #expect(result.shown == shown)
+    #expect(Phone.isValid(result.stored))
+    #expect(Phone.normalize(result.stored) == shown.filter(\.isNumber))
+  }
+
+  @Test func phoneStopsAtTenDigitsForPlainNumbers() {
+    #expect(typeIntoField("551234567899").stored == "5512345678")
+    #expect(typeIntoField("664123456789").stored == "6641234567")
+  }
+
+  @Test func digitsSanitize() {
+    #expect(Digits.sanitize("55a12-34 5678999", max: 10) == "5512345678")
+  }
   @Test func smsCode() {
     #expect(SMSCode.isValid("123456"))
     #expect(!SMSCode.isValid("12345"))

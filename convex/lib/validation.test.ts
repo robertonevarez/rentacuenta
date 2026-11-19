@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addDays, daysBetween, dueDateFor, isValidDate, mexicoDate } from "./time";
-import { PEY_TEST_CLABE, clabeCheckDigit, isValidClabe, isValidPhone } from "./validation";
+import { PEY_TEST_CLABE, clabeCheckDigit, isValidClabe, isValidPhone, normalizePhone } from "./validation";
 
 describe("CLABE", () => {
   test("accepts Pey's test CLABE and other valid check digits", () => {
@@ -21,10 +21,24 @@ describe("CLABE", () => {
 });
 
 describe("phone", () => {
-  test("10-digit phones only", () => {
+  test("10-digit national numbers only", () => {
     expect(isValidPhone("5512345678")).toBe(true);
+    expect(isValidPhone("6641234567")).toBe(true);
     expect(isValidPhone("+525512345678")).toBe(false);
     expect(isValidPhone("551234567")).toBe(false);
+    expect(isValidPhone("0551234567")).toBe(false);
+    expect(isValidPhone("1551234567")).toBe(false);
+  });
+
+  test.each([
+    "5512345678", "55 1234 5678", "(55) 1234-5678", "55.1234.5678", "+52 55 1234 5678", "+52 1 55 1234 5678",
+    "0052 55 1234 5678", "00 52 1 55 1234 5678", "044 55 1234 5678", "045 55 1234 5678", "01 55 1234 5678",
+  ])("normalizes %s", (text) => {
+    expect(normalizePhone(text)).toBe("5512345678");
+  });
+
+  test.each(["551234567", "55123456789", "+1 415 555 0100", "52 1551234567"])("leaves %s invalid", (text) => {
+    expect(isValidPhone(normalizePhone(text))).toBe(false);
   });
 });
 

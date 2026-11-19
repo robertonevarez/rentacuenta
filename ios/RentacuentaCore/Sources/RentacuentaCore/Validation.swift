@@ -7,33 +7,66 @@ public enum Digits {
   }
 }
 
+/// Mexican phone numbers. Since August 2019 every number is 10 digits (area code included) and
+/// never starts with 0 or 1. People still paste or autofill older and international forms, so
+/// these prefixes are removed when what follows is a 10-digit national number: `+52`, `+52 1`
+/// (the old mobile prefix), `00 52` (dialing from abroad), `044` / `045` (old mobile prefixes)
+/// and `01` (old long distance). Spaces, dashes, dots, parentheses and other non-digits are ignored.
 public enum Phone {
   public static let length = 10
+  /// Mexico City (55, 56), Guadalajara (33) and Monterrey (81) have 2-digit area codes and are
+  /// written "55 1234 5678"; every other area code has 3 digits: "664 123 4567".
+  static let twoDigitAreaCodes: Set<Substring> = ["55", "56", "33", "81"]
+  private static let prefixes = ["521", "52", "044", "045", "01"]
 
+  /// The 10-digit national number when `text` is one, with or without a prefix; otherwise its digits.
   public static func normalize(_ text: String) -> String {
-    text.filter(\.isASCIIDigitChar)
+    var d = text.filter(\.isASCIIDigitChar)
+    if d.count > length + 2, d.hasPrefix("00") { d.removeFirst(2) }
+    for prefix in prefixes where d.count == length + prefix.count && d.hasPrefix(prefix) {
+      let national = String(d.dropFirst(prefix.count))
+      if isNational(national) { return national }
+    }
+    return d
   }
 
-  /// Exactly 10 digits once spaces and dashes are removed. No country code.
-  public static func isValid(_ text: String) -> Bool {
-    let compact = text.filter { !$0.isWhitespace && $0 != "-" }
-    return compact.count == length && compact.allSatisfy(\.isASCIIDigitChar)
+  public static func isValid(_ text: String) -> Bool { isNational(normalize(text)) }
+
+  /// What a phone field keeps while someone types or pastes: a prefixed number collapses to its
+  /// 10 digits as soon as it is complete. Digits stop at 10, except while the start can only be a
+  /// prefix (0 or 52), so "044 55…" or "52 1 55…" can be typed out in full.
+  public static func input(_ text: String) -> String {
+    let d = text.filter(\.isASCIIDigitChar)
+    let national = normalize(d)
+    if d.count > length, isNational(national) { return national }
+    return String(d.prefix(maxDigits(startingWith: d)))
   }
 
-  /// "5512345678" -> "55 1234 5678"
+  /// "5512345678" -> "55 1234 5678", "6641234567" -> "664 123 4567"
   public static func display(_ phone: String) -> String {
     let d = normalize(phone)
-    guard d.count == length else { return phone }
+    guard isNational(d) else { return phone }
     return typing(d)
   }
 
-  /// Groups digits as they are typed, the way Mexican mobile numbers are written: "55",
-  /// "55 12", "55 1234 5", "55 1234 5678". Anything that isn't a digit is dropped and the result
-  /// stops at 10 digits.
+  /// Groups digits as they are typed, by area code: "55", "55 12", "55 1234 5678"; "66", "664 1",
+  /// "664 123 4567". A prefix still being typed is shown as plain digits.
   public static func typing(_ text: String) -> String {
-    let d = Digits.sanitize(text, max: length)
-    let groups = [d.prefix(2), d.dropFirst(2).prefix(4), d.dropFirst(6)].filter { !$0.isEmpty }
-    return groups.joined(separator: " ")
+    let d = input(text)
+    guard d.count <= length, d.first.map({ $0 != "0" && $0 != "1" }) ?? true else { return d }
+    let area = twoDigitAreaCodes.contains(d.prefix(2)) ? 2 : 3
+    let groups = [d.prefix(area), d.dropFirst(area).prefix(area == 2 ? 4 : 3), d.dropFirst(6)]
+    return groups.filter { !$0.isEmpty }.joined(separator: " ")
+  }
+
+  private static func isNational(_ d: String) -> Bool {
+    d.count == length && d.allSatisfy(\.isASCIIDigitChar) && d.first.map { $0 != "0" && $0 != "1" } == true
+  }
+
+  private static func maxDigits(startingWith d: String) -> Int {
+    if d.hasPrefix("00") { return length + 5 }
+    if d.hasPrefix("0") || d.hasPrefix("52") { return length + 3 }
+    return length
   }
 }
 
