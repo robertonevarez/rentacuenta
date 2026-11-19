@@ -7,7 +7,12 @@ enum Spacing {
   static let space1: CGFloat = 4
   static let space2: CGFloat = 8
   static let space3: CGFloat = 12
+  static let space4: CGFloat = 16
   static let space6: CGFloat = 24
+
+  /// Corner radius of our own cards (the welcome hero), matching `radius.md` on the web. System
+  /// containers keep their own radii.
+  static let cardRadius: CGFloat = 16
 
   /// Between lines of one text block (name, unit, due date).
   static let stackTight = space1

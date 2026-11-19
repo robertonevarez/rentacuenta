@@ -8,21 +8,17 @@ struct WelcomeView: View {
     NavigationStack {
       VStack(spacing: Spacing.sectionGap) {
         Spacer()
-        VStack(spacing: Spacing.sectionGap) {
-          Text("rentacuenta")
-            .font(Typography.title)
-            .accessibilityAddTraits(.isHeader)
-          VStack(spacing: Spacing.stackRegular) {
-            Text("Tu renta ya es tu historial crediticio.")
-              .font(Typography.display)
-            Text("Cobra con CoDi, directo a tu cuenta. El banco confirma cada pago.")
-              .font(Typography.body)
-              .foregroundStyle(Palette.inkSecondary)
+        // Small screens and large text sizes drop the hero rather than crowd the headline.
+        ViewThatFits(in: .vertical) {
+          VStack(spacing: Spacing.sectionGap) {
+            WelcomeHero()
+            Spacer().frame(height: Spacing.space6)
+            headline
           }
+          headline
         }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
         if let notice = model.notice {
+
           Label(notice, systemImage: "info.circle")
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
@@ -56,6 +52,23 @@ struct WelcomeView: View {
       .scenePadding()
       .paletteBackground()
     }
+  }
+
+  private var headline: some View {
+    VStack(spacing: Spacing.sectionGap) {
+      Text("rentacuenta")
+        .font(Typography.title)
+        .accessibilityAddTraits(.isHeader)
+      VStack(spacing: Spacing.stackRegular) {
+        Text("Tu renta ya es tu historial crediticio.")
+          .font(Typography.display)
+        Text("Cobra con CoDi, directo a tu cuenta. El banco confirma cada pago.")
+          .font(Typography.body)
+          .foregroundStyle(Palette.inkSecondary)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .fixedSize(horizontal: false, vertical: true)
   }
 }
 
