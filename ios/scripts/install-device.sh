@@ -83,20 +83,30 @@ PY
   rm -f "$json"
 }
 
-DEVICES=()
-while IFS= read -r line; do
-  [[ -n "$line" ]] && DEVICES+=("$line")
-done < <(list_iphones)
+select_devices() {
+  DEVICES=()
+  while IFS= read -r line; do
+    [[ -n "$line" ]] && DEVICES+=("$line")
+  done < <(list_iphones)
 
-SELECTED=()
-for line in ${DEVICES[@]+"${DEVICES[@]}"}; do
-  IFS=$'\t' read -r udid name _ _ transport <<<"$line"
-  if [[ "$SELECTOR" == "all" ]]; then
-    # Paired phones that are not plugged in or on the network have no transport.
-    [[ -n "$transport" ]] && SELECTED+=("$line")
-  elif [[ "$SELECTOR" == "$udid" || "$SELECTOR" == "$name" ]]; then
-    SELECTED+=("$line")
-  fi
+  SELECTED=()
+  for line in ${DEVICES[@]+"${DEVICES[@]}"}; do
+    IFS=$'\t' read -r udid name _ _ transport <<<"$line"
+    if [[ "$SELECTOR" == "all" ]]; then
+      # Paired phones that are not plugged in or on the network have no transport.
+      [[ -n "$transport" ]] && SELECTED+=("$line")
+    elif [[ "$SELECTOR" == "$udid" || "$SELECTOR" == "$name" ]]; then
+      SELECTED+=("$line")
+    fi
+  done
+}
+
+select_devices
+# A freshly plugged-in phone can be missing from the first listing while its tunnel comes up.
+for _ in 1 2 3; do
+  [[ ${#SELECTED[@]} -gt 0 ]] && break
+  sleep 3
+  select_devices
 done
 
 if [[ ${#SELECTED[@]} -eq 0 ]]; then
