@@ -16,12 +16,14 @@ enum FontFamily {
 /// Type roles. Each one is a custom font sized at Apple's default ("Large") point size for its text
 /// style and scaled with `relativeTo:`, so Dynamic Type still scales every role.
 enum Typography {
-  static let display = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle)
+  /// Every Lora role (display, title, hero and the navigation titles) is medium, 500.
+  static let display = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle).weight(.medium)
   static let title = Font.custom(FontFamily.lora, size: 22, relativeTo: .title2).weight(.medium)
   /// The month's collected total on Cobros. A single figure with no column to line up with, so it
   /// keeps Lora's proportional numerals.
-  static let hero = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle)
-  static let headline = Font.custom(FontFamily.alloSemiBold, size: 17, relativeTo: .headline)
+  static let hero = Font.custom(FontFamily.lora, size: 34, relativeTo: .largeTitle).weight(.medium)
+  /// Allo medium, so no sans text is heavier than the Lora headings.
+  static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)
   static let subheadline = Font.custom(FontFamily.alloRegular, size: 15, relativeTo: .subheadline)
   static let footnote = Font.custom(FontFamily.alloRegular, size: 13, relativeTo: .footnote)
@@ -30,7 +32,7 @@ enum Typography {
   /// Every button label, on every style: Allo Medium at the body size. No button is semibold.
   static let button = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .body)
   /// Amounts always use monospaced digits (Allo's `tnum` tabular figures).
-  static let amount = Font.custom(FontFamily.alloSemiBold, size: 17, relativeTo: .headline).monospacedDigit()
+  static let amount = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline).monospacedDigit()
 }
 
 /// Fonts for UIKit-drawn system chrome. SwiftUI has no font modifier for `navigationTitle` in the
@@ -42,7 +44,7 @@ enum SystemChromeStyle {
     let ink = UIColor(named: "Ink") ?? .label
     let bar = UINavigationBar.appearance()
     bar.largeTitleTextAttributes = [.font: lora(34, weight: .medium, style: .largeTitle), .foregroundColor: ink]
-    bar.titleTextAttributes = [.font: lora(17, weight: .semibold, style: .headline), .foregroundColor: ink]
+    bar.titleTextAttributes = [.font: lora(17, weight: .medium, style: .headline), .foregroundColor: ink]
 
     // Bar buttons drawn by UIKit (text toolbar items, the back button) get Allo Medium here as well,
     // in case SwiftUI's font on the toolbar item does not reach the bridged bar button.

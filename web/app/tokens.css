@@ -54,13 +54,17 @@
   --font-body: var(--font-allo, system-ui), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: var(--font-lora, Georgia), Georgia, "Times New Roman", serif;
   --type-display-size: clamp(2.25rem, 8.5vw, 3.25rem);
-  --type-display-weight: 400;
+  /* Every Lora heading (display, title, hero number, wordmark) is medium, 500. */
+  --type-heading-weight: 500;
+  --type-display-weight: var(--type-heading-weight);
   --type-title-size: clamp(1.625rem, 5vw, 2.125rem);
-  --type-title-weight: 400;
+  --type-title-weight: var(--type-heading-weight);
   --type-hero-number-size: clamp(2rem, 7vw, 2.75rem);
+  --type-hero-number-weight: var(--type-heading-weight);
   --type-points-size: 1.375rem;
   --type-headline-size: 1.0625rem;
-  --type-headline-weight: 600;
+  /* Allo medium: no sans text is heavier than the Lora headings. */
+  --type-headline-weight: 500;
   --type-body-size: 1.0625rem;
   --type-body-weight: 400;
   --type-subheadline-size: 0.9375rem;

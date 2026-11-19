@@ -103,24 +103,26 @@ Web only. On iOS the system draws every corner (list sections, buttons, sheets);
 
 Two open-source typefaces on both platforms (see "Fonts and licenses" below):
 
-- **Lora** (serif) for display: the hero line, screen titles (the iOS navigation titles, large and inline), section titles on the web, the Cobros total and empty-state titles. Set at regular or medium weight, large and calm, the way Claude sets its serif headings over a plain sans.
+- **Lora** (serif) for display: the hero line, screen titles (the iOS navigation titles, large and inline), section titles on the web, the Cobros total and empty-state titles. Every Lora heading is medium (500), large and calm, the way Claude sets its serif headings over a plain sans.
 - **Allo** (sans) for everything else: body, labels, buttons, rows, badges, amounts. Roundness is fixed at 50 ("Friendly", the designer's default): at text sizes the rounding is barely visible, it softens the Inter-based shapes enough to sit well next to Lora, the static iOS faces are cut at that value so iOS and web match, and the web file with roundness fixed at 50 is half the size of the full variable file.
 
 On iOS every role is `Font.custom(_:size:relativeTo:)` at Apple's default point size for its text style, so Dynamic Type scales every role. The web uses fixed rem sizes.
 
 | Role | Face | iOS (relative to) | Web | Use |
 | --- | --- | --- | --- | --- |
-| `display` | Lora 400 | 34, `.largeTitle` | clamp(2.25rem, 8.5vw, 3.25rem) | Hero line |
-| navigation title | Lora 500 / 600 | 34 `.largeTitle` / 17 `.headline` | (none) | iOS large and inline titles, through `UINavigationBar.appearance()` |
-| `title` | Lora 400 (500 on iOS) | 22, `.title2` | clamp(1.625rem, 5vw, 2.125rem) | Section titles on the web, empty-state title, the welcome wordmark |
-| `hero` | Lora 400 | 34, `.largeTitle` | clamp(2rem, 7vw, 2.75rem) | The month's collected total on Cobros (proportional figures: one number, no column) |
-| `headline` | Allo 600 | 17, `.headline` | 1.0625rem, 600 | Card titles, names |
+| `display` | Lora 500 | 34, `.largeTitle` | clamp(2.25rem, 8.5vw, 3.25rem) | Hero line |
+| navigation title | Lora 500 | 34 `.largeTitle` / 17 `.headline` | (none) | iOS large and inline titles, through `UINavigationBar.appearance()` |
+| `title` | Lora 500 | 22, `.title2` | clamp(1.625rem, 5vw, 2.125rem) | Section titles on the web, empty-state title, the welcome wordmark |
+| `hero` | Lora 500 | 34, `.largeTitle` | clamp(2rem, 7vw, 2.75rem) | The month's collected total on Cobros (proportional figures: one number, no column) |
+| `headline` | Allo 500 | 17, `.headline` | 1.0625rem, 500 | Card titles, names |
 | `body` | Allo 400 | 17, `.body` | 1.0625rem, 400 | Running text; the iOS default font for every system control |
 | `subheadline` | Allo 400 | 15, `.subheadline` | 0.9375rem, 400 | Secondary lines (unit, due date) |
 | `footnote` | Allo 400 | 13, `.footnote` | 0.8125rem, 400 | Help text, disclaimers |
 | `eyebrow` | Allo 500 | 13, `.footnote` | 0.8125rem, 500, uppercase, 0.08em tracking on the web | The month over the Cobros total, labels over sections |
 | `badge` | Allo 500 | 15, `.subheadline` | 0.875rem, 500 | Status badges |
-| `amount` | Allo 600, tabular | 17, `.headline` | headline + `tabular-nums` | Amounts in rows |
+| `amount` | Allo 500, tabular | 17, `.headline` | headline + `tabular-nums` | Amounts in rows |
+
+**Heading weights.** One weight for every Lora heading: 500, on both platforms (web `--type-heading-weight`, which `--type-display-weight`, `--type-title-weight` and `--type-hero-number-weight` and the wordmark use). No Allo text is heavier than 500, so sans card titles never outweigh the serif headings. Weights are never set outside the roles: `design-tokens.test.ts` fails on any raw `font-weight` outside `tokens.css`, and `check-design-tokens.sh` fails on `.fontWeight`, `.bold()` or `.weight(...)` outside `Typography.swift`, and on any Lora role there that is not medium.
 
 **All buttons use Allo medium (weight 500), on every platform:** primary, secondary, destructive, toolbar, text and link-style buttons. No button uses semibold or bold.
 

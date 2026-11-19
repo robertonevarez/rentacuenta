@@ -19,7 +19,8 @@
 #    are flagged everywhere except DesignSystem/Colors.swift.
 # 4. Type comes from Typography roles (Allo and Lora, scaled with Dynamic Type). Custom font
 #    names, system text styles passed to .font(...) and .fontDesign(...) are flagged everywhere
-#    except DesignSystem/Typography.swift.
+#    except DesignSystem/Typography.swift. So are weight overrides (.fontWeight, .bold(),
+#    .weight(...)): the role sets the weight. Inside Typography.swift every Lora role is medium.
 # 5. Button labels are Allo Medium. Screens use primaryActionStyle() / secondaryActionStyle() from
 #    DesignSystem/Buttons.swift instead of setting .glassProminent or .glass directly, so the label
 #    face can't be forgotten.
@@ -44,7 +45,10 @@ RAW_TYPE_RULES = [
     ("custom font", re.compile(r"\b(?:Font\.custom|\.custom|UIFont)\(\s*(?:name:\s*)?\"")),
     ("system text style", re.compile(r"\.font\(\s*(?:Font)?\.(?:largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2|system)\b")),
     ("font design", re.compile(r"\.fontDesign\(")),
+    ("font weight override", re.compile(r"\.(?:fontWeight\(|bold\(\)|weight\()")),
 ]
+LORA_LINE = re.compile(r"\bFontFamily\.lora\b|\blora\(\s*\d")
+LORA_MEDIUM = re.compile(r"\.weight\(\.medium\)|weight:\s*\.medium\b")
 NUMBER = r"-?\d+(?:\.\d+)?"
 # A literal that is not part of an identifier or member access (so `space4` and `.p2` don't count).
 LITERAL = re.compile(r"(?<![\w.])" + NUMBER + r"(?![\w.])")
@@ -104,6 +108,13 @@ for root_arg in sys.argv[1:]:
                                     f"{path}:{lineno}: error: {label}; use Palette or StatusColor, which "
                                     "come from the asset catalog with dark variants (docs/design-system.md)"
                                 )
+                    if in_design_system and name in TYPE_FILES and LORA_LINE.search(code) \
+                            and not code.lstrip().startswith(("static let lora", "private static func", ".family")) \
+                            and not LORA_MEDIUM.search(code):
+                        violations.append(
+                            f"{path}:{lineno}: error: Lora role not set to medium (500); every heading "
+                            "is Lora 500 (docs/design-system.md, Type)"
+                        )
                     if not (in_design_system and name in TYPE_FILES):
                         for label, rule in RAW_TYPE_RULES:
                             if rule.search(line.split("//", 1)[0]):

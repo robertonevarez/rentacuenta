@@ -100,6 +100,14 @@ describe("design tokens", () => {
     expect(otherWeights).toEqual([]);
   });
 
+  it("sets every Lora heading to 500 and every sans headline to Allo 500", () => {
+    expect(tokens).toMatch(/--type-heading-weight:\s*500\s*;/);
+    for (const role of ["display", "title", "hero-number"]) {
+      expect(tokens).toMatch(new RegExp(`--type-${role}-weight:\\s*var\\(--type-heading-weight\\)\\s*;`));
+    }
+    expect(tokens).toMatch(/--type-headline-weight:\s*500\s*;/);
+  });
+
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.endsWith(".module.css") && rel(f) !== "tokens.css");
 
   it("finds the stylesheets to check", () => {
@@ -108,6 +116,12 @@ describe("design tokens", () => {
 
   it.each(cssFiles.map((f) => [rel(f), f]))("%s uses only tokens for spacing, radius, type size and max width", (_, file) => {
     expect(rawCssLengths(readFileSync(file, "utf8"))).toEqual([]);
+  });
+
+  it.each(cssFiles.map((f) => [rel(f), f]))("%s takes font weights from tokens.css", (_, file) => {
+    const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const raw = [...css.matchAll(/font-weight\s*:\s*([^;}]+)/g)].map(([, v]) => v.trim()).filter((v) => !/^var\(--[\w-]+\)$/.test(v));
+    expect(raw).toEqual([]);
   });
 
   it.each(cssFiles.map((f) => [rel(f), f]))("%s takes colors from tokens.css", (_, file) => {
