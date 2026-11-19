@@ -69,7 +69,7 @@ struct RentasView: View {
     } else if vm.isEmpty {
       ContentUnavailableView {
         Label("Aún no tienes rentas", systemImage: "house")
-          .font(Typography.title)
+          .serifFont(Typography.title)
       } description: {
         Text("Agrega la unidad, a tu inquilino y la renta en un solo paso.")
       } actions: {

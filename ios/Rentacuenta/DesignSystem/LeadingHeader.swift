@@ -9,7 +9,7 @@ struct LeadingHeader: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.stackRegular) {
       Text(title)
-        .font(Typography.title)
+        .serifFont(Typography.title)
         .foregroundStyle(Palette.ink)
         .accessibilityAddTraits(.isHeader)
       if let message {

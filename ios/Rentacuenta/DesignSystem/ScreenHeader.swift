@@ -10,7 +10,7 @@ struct ScreenHeader: View {
   var body: some View {
     VStack(spacing: Spacing.stackRegular) {
       Text(title)
-        .font(titleFont)
+        .serifFont(titleFont)
         .foregroundStyle(Palette.ink)
         .accessibilityAddTraits(.isHeader)
       if let message {

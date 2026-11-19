@@ -225,7 +225,7 @@ struct NewRentalView: View {
   private var needsAccount: some View {
     ContentUnavailableView {
       Label("Primero, tu CLABE", systemImage: "building.columns")
-        .font(Typography.title)
+        .serifFont(Typography.title)
     } description: {
       Text("La renta llega directo a tu cuenta. Agrégala y sigue con la renta.")
     } actions: {

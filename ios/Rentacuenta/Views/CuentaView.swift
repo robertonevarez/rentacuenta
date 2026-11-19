@@ -106,7 +106,7 @@ struct MiRentaView: View {
     NavigationStack {
       ContentUnavailableView {
         Label("Mi renta", systemImage: "house")
-          .font(Typography.title)
+          .serifFont(Typography.title)
       } description: {
         Text("Pronto verás aquí tu renta, tus pagos y tu puntaje.")
       }
@@ -123,7 +123,7 @@ struct HistorialView: View {
     NavigationStack {
       ContentUnavailableView {
         Label("Historial", systemImage: "clock")
-          .font(Typography.title)
+          .serifFont(Typography.title)
       } description: {
         Text("Aquí verás cada pago y su recibo.")
       }

@@ -42,11 +42,11 @@ struct WelcomeView: View {
   private var headline: some View {
     VStack(spacing: Spacing.sectionGap) {
       Text("rentacuenta")
-        .font(Typography.title)
+        .serifFont(Typography.title)
         .accessibilityAddTraits(.isHeader)
       VStack(spacing: Spacing.stackRegular) {
         Text("Tu renta ya es tu historial crediticio.")
-          .font(Typography.display)
+          .serifFont(Typography.display)
         Text("Cobra con CoDi, directo a tu cuenta. El banco confirma cada pago.")
           .font(Typography.body)
           .foregroundStyle(Palette.inkSecondary)

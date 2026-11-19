@@ -21,7 +21,7 @@ struct CollectedSummary: View {
         .foregroundStyle(Palette.inkSecondary)
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
         Text(paid)
-          .font(Typography.hero)
+          .serifFont(Typography.hero)
           .foregroundStyle(Palette.ink)
           .contentTransition(.numericText(value: Double(paidCentavos)))
           .minimumScaleFactor(0.6)

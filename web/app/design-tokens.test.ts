@@ -108,6 +108,35 @@ describe("design tokens", () => {
     expect(tokens).toMatch(/--type-headline-weight:\s*500\s*;/);
   });
 
+  it("keeps every serif (Lora) element at or below medium (500)", () => {
+    const vars = new Map([...tokens.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+    const resolve = (value: string): string => {
+      const ref = /^var\((--[\w-]+)\)$/.exec(value.trim());
+      return ref ? resolve(vars.get(ref[1]) ?? "") : value.trim();
+    };
+    const rules = [...readFileSync(join(appDir, "globals.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/@media[^{]*\{/g, "")
+      .matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({
+        raw: selector.trim(),
+        selectors: selector.includes("(") ? [] : selector.split(",").map((s) => s.trim()),
+        body,
+      }));
+    const serif = new Set(rules.filter((r) => /font-family:\s*var\(--font-display\)/.test(r.body)).flatMap((r) => r.selectors));
+    expect([...serif].sort()).toEqual([".footer-wordmark", ".ledger-total", ".points", ".wordmark", "h1", "h2"]);
+    for (const selector of serif) {
+      const weights = rules
+        .filter((r) => r.selectors.includes(selector))
+        .flatMap((r) => [...r.body.matchAll(/font-weight:\s*([^;]+)/g)].map(([, v]) => Number(resolve(v))));
+      expect(weights.length, selector).toBeGreaterThan(0);
+      expect(weights.every((w) => w <= 500), selector).toBe(true);
+    }
+    const guard = rules.find((r) => r.raw.endsWith(":is(strong, b)"));
+    for (const selector of serif) expect(guard?.raw, selector).toContain(selector);
+    expect(guard?.body).toMatch(/font-weight:\s*var\(--type-heading-weight\)/);
+  });
+
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.endsWith(".module.css") && rel(f) !== "tokens.css");
 
   it("finds the stylesheets to check", () => {

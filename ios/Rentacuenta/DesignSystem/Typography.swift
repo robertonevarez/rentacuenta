@@ -35,6 +35,16 @@ enum Typography {
   static let amount = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline).monospacedDigit()
 }
 
+extension View {
+  /// Applies a Lora role (display, title, hero) and pins the weight at medium. The extra
+  /// `fontWeight` sits closest to the text, so a system container that bolds its title (for example
+  /// `ContentUnavailableView`) can't push the serif to 700: Core Text maps a bold request on the
+  /// variable Lora file straight to its 700 instance.
+  func serifFont(_ font: Font) -> some View {
+    self.font(font).fontWeight(.medium)
+  }
+}
+
 /// Fonts for UIKit-drawn system chrome. SwiftUI has no font modifier for `navigationTitle` in the
 /// iOS 27.2 SDK, so the appearance proxies set the title fonts while the bars keep their system
 /// Liquid Glass. `UIFontMetrics` scales them with the Dynamic Type size at launch.

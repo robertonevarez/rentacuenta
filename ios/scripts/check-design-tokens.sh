@@ -20,7 +20,9 @@
 # 4. Type comes from Typography roles (Allo and Lora, scaled with Dynamic Type). Custom font
 #    names, system text styles passed to .font(...) and .fontDesign(...) are flagged everywhere
 #    except DesignSystem/Typography.swift. So are weight overrides (.fontWeight, .bold(),
-#    .weight(...)): the role sets the weight. Inside Typography.swift every Lora role is medium.
+#    .weight(...)): the role sets the weight. Inside Typography.swift every Lora role is medium, and
+#    screens apply Lora roles with .serifFont(...), which pins medium even inside a container that
+#    bolds its title.
 # 5. Button labels are Allo Medium. Screens use primaryActionStyle() / secondaryActionStyle() from
 #    DesignSystem/Buttons.swift instead of setting .glassProminent or .glass directly, so the label
 #    face can't be forgotten.
@@ -51,6 +53,8 @@ RAW_TYPE_RULES = [
     ("system text style", re.compile(r"\.font\(\s*(?:Font)?\.(?:largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2|system)\b")),
     ("font design", re.compile(r"\.fontDesign\(")),
     ("font weight override", re.compile(r"\.(?:fontWeight\(|bold\(\)|weight\()")),
+    ("Lora role set with .font(); use .serifFont() so a container can't bold it",
+     re.compile(r"\.font\(\s*Typography\.(?:display|title|hero)\b")),
 ]
 LORA_LINE = re.compile(r"\bFontFamily\.lora\b|\blora\(\s*\d")
 LORA_MEDIUM = re.compile(r"\.weight\(\.medium\)|weight:\s*\.medium\b")

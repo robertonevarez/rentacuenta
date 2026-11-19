@@ -122,11 +122,11 @@ private struct DriftingRow: View {
 private enum BackdropItem {
   case name(String), amount(Int), score(String), word(String)
 
-  var text: some View {
+  @ViewBuilder var text: some View {
     switch self {
-    case .name(let name): Text(name).font(Typography.display)
+    case .name(let name): Text(name).serifFont(Typography.display)
     case .amount(let centavos): Text(Money.format(centavos: centavos)).font(Typography.amount)
-    case .score(let score): Text(score).font(Typography.hero)
+    case .score(let score): Text(score).serifFont(Typography.hero)
     case .word(let word): Text(word).font(Typography.eyebrow)
     }
   }
