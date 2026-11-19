@@ -23,6 +23,7 @@ struct FormSheet<Content: View>: View {
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button(role: .cancel) { dismiss() }
+              .buttonFont()
               .accessibilityLabel("Cancelar")
               .accessibilityIdentifier("form.cancel")
           }
@@ -35,6 +36,7 @@ struct FormSheet<Content: View>: View {
               } label: {
                 Text(saveTitle).foregroundStyle(Palette.onInk)
               }
+              .buttonFont()
               .disabled(!canSave)
               .accessibilityIdentifier(saveIdentifier)
             }
@@ -69,7 +71,7 @@ struct AddUnitView: View {
       } footer: {
         VStack(alignment: .leading) {
           ErrorText(message: vm.errorMessage)
-          Text("La dirección solo la ves tú. Nunca aparece en el reporte para prestamistas.")
+          Text("Solo tú ves la dirección.")
         }
       }
     }
@@ -103,7 +105,7 @@ struct AddTenantView: View {
         VStack(alignment: .leading) {
           ErrorText(message: vm.phoneHint, identifier: "tenant.phoneHint")
           ErrorText(message: vm.errorMessage)
-          Text("A este número le llegan las solicitudes de pago de CoDi.")
+          Text("Aquí le llegan los cobros de CoDi.")
         }
       }
     }
@@ -128,13 +130,11 @@ struct AddClabeView: View {
           .keyboardType(.numberPad)
           .monospacedDigit()
           .accessibilityIdentifier("clabe.number")
-      } header: {
-        Text("Tu cuenta")
       } footer: {
         VStack(alignment: .leading) {
           ErrorText(message: vm.clabeHint, identifier: "clabe.hint")
           if vm.isTestClabe { Text("Esta es la CLABE de prueba de Pey. Solo acepta cobros de $0.01.") }
-          Text("Las rentas llegan directo a esta cuenta. rentacuenta nunca toca tu dinero.")
+          Text("La renta llega directo a esta cuenta. Nunca tocamos tu dinero.")
         }
       }
       Section {
@@ -149,12 +149,10 @@ struct AddClabeView: View {
         TextField("Alias", text: $vm.alias, prompt: Text("Alias, por ejemplo Cuenta de rentas"))
           .autocorrectionDisabled()
           .accessibilityIdentifier("clabe.alias")
-      } header: {
-        Text("Titular")
       } footer: {
         VStack(alignment: .leading) {
           ErrorText(message: vm.errorMessage)
-          Text("CoDi valida tu cuenta. Puede tardar hasta 5 días hábiles; verás el estado en Cobros.")
+          Text("CoDi valida tu cuenta en hasta 5 días hábiles.")
         }
       }
     }
@@ -180,7 +178,7 @@ struct AddLeaseView: View {
             .accessibilityIdentifier("lease.missing")
         }
       }
-      Section("Quién y dónde") {
+      Section {
         Picker("Unidad", selection: $vm.unitId) {
           Text("Elige").tag(String?.none)
           ForEach(vm.availableUnits) { Text($0.label).tag(String?.some($0.id)) }
@@ -199,8 +197,6 @@ struct AddLeaseView: View {
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("lease.rent")
         }
-      } header: {
-        Text("Renta")
       } footer: {
         VStack(alignment: .leading) {
           if let rent = vm.rentCentavos {
@@ -217,9 +213,7 @@ struct AddLeaseView: View {
         DatePicker("Empieza", selection: $vm.startDate, displayedComponents: .date)
           .accessibilityIdentifier("lease.start")
       } footer: {
-        Text(
-          "Si el mes tiene menos días, el cobro vence el último día del mes. Hay 3 días de gracia antes de marcarlo como atrasado."
-        )
+        Text("3 días de gracia. Si el mes es más corto, vence el último día.")
       }
       Section {
         Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
@@ -229,8 +223,6 @@ struct AddLeaseView: View {
           }
         }
         .accessibilityIdentifier("lease.account")
-      } header: {
-        Text("Cuenta para cobrar")
       } footer: {
         ErrorText(message: vm.errorMessage)
       }

@@ -19,12 +19,35 @@ import Testing
     }
     #expect(steps.map(\.kind) == [.clabe, .unit, .tenant, .lease])
     #expect(steps.allSatisfy { !$0.done })
+    #expect(vm.nextStep?.kind == .clabe)
 
     _ = try? await api.createUnit(token: session.token, label: "Depto 3", address: nil)
     #expect(await eventually {
       if case .setup(let s) = vm.content { return s[1].done }
       return false
     })
+  }
+
+  @Test func nextStepSkipsAPendingClabe() {
+    let vm = CobrosViewModel(session: makeSession(FakeAPI()))
+    vm.page = ChargesPage(today: "2026-11-17", period: "2026-11", rows: [])
+    vm.units = []
+    vm.tenants = []
+    vm.leases = []
+    func account(_ status: BankAccountStatus) -> BankAccount {
+      BankAccount(
+        id: "b", alias: "Cuenta de rentas", holderName: "Roberto", entity: .person, clabe: "012180015826225713",
+        status: status)
+    }
+    vm.accounts = [account(.error)]
+    #expect(vm.nextStep?.kind == .clabe)
+    vm.accounts = [account(.pending)]
+    #expect(vm.nextStep?.kind == .unit)
+    vm.leases = [
+      LeaseItem(id: "l1", unitId: "u", unitLabel: "Casa", tenantId: "t", tenantName: "Ana", bankAccountId: "b",
+                rentCentavos: 100, dueDay: 1, startDate: "2026-12-01")
+    ]
+    #expect(vm.nextStep == nil)
   }
 
   @Test func listWithChargeAndBadge() async {

@@ -11,29 +11,25 @@ struct CuentaView: View {
       List {
         if let user = model.me?.user {
           Section {
-            VStack(alignment: .leading, spacing: Spacing.stackTight) {
-              Text(user.name).font(Typography.headline)
-              Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
-            }
-            .accessibilityElement(children: .combine)
+            ScreenHeader(title: user.name, message: Phone.display(user.phone), titleFont: Typography.title)
+              .accessibilityElement(children: .combine)
           }
-          .warmRows()
+          .listRowBackground(Color.clear)
         }
         Section {
-          Picker("Modo", selection: modeBinding) {
+          Picker("Usar como", selection: modeBinding) {
             Text("Casero").tag(AppMode.landlord)
             Text("Inquilino").tag(AppMode.tenant)
           }
           .pickerStyle(.segmented)
           .accessibilityIdentifier("cuenta.mode")
         } header: {
-          Text("¿Cómo quieres usar la app?")
-        } footer: {
-          Text("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
+          Text("Usar como")
         }
         .warmRows()
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
+            .buttonFont()
             .accessibilityIdentifier("cuenta.logout")
         }
         .warmRows()
@@ -50,7 +46,9 @@ struct CuentaView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close) { dismiss() }.accessibilityIdentifier("cuenta.done")
+          Button(role: .close) { dismiss() }
+            .buttonFont()
+            .accessibilityIdentifier("cuenta.done")
         }
       }
       .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -91,7 +89,7 @@ struct MiRentaView: View {
         Label("Mi renta", systemImage: "house")
           .font(Typography.title)
       } description: {
-        Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+        Text("Pronto verás aquí tu renta, tus pagos y tu puntaje.")
       }
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("mirenta.placeholder")

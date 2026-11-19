@@ -42,6 +42,7 @@ final class RentacuentaUITests: XCTestCase {
 
     XCTAssertTrue(app.navigationBars["Cobros"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "cobros.empty").firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["setup.next"].exists)
     XCTAssertTrue(app.buttons["setup.clabe"].exists)
     XCTAssertTrue(app.buttons["setup.lease"].exists)
   }

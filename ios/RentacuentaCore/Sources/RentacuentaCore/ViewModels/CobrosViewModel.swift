@@ -45,6 +45,15 @@ public final class CobrosViewModel {
     return .list
   }
 
+  /// The step the empty state offers as its one primary action. A CLABE that is registered but
+  /// still waiting for CoDi to validate it counts as handled, so the button moves on to the unit;
+  /// a rejected one does not.
+  public var nextStep: SetupStep? {
+    guard case .setup(let steps) = content else { return nil }
+    let clabeInProgress = (accounts ?? []).contains { $0.status != .registerFailed && $0.status != .error }
+    return steps.first { !$0.done && !($0.kind == .clabe && clabeInProgress) }
+  }
+
   public var rows: [ChargeRow] { page?.rows ?? [] }
 
   /// Active leases with no charge this month, for example ones that start next month.

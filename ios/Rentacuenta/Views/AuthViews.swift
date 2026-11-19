@@ -6,23 +6,27 @@ struct WelcomeView: View {
 
   var body: some View {
     NavigationStack {
-      VStack(alignment: .leading, spacing: Spacing.sectionGap) {
-        Text("rentacuenta")
-          .font(Typography.title)
-          .accessibilityAddTraits(.isHeader)
+      VStack(spacing: Spacing.sectionGap) {
         Spacer()
-        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-          Text("Tu renta ya es tu historial crediticio.")
-            .font(Typography.display)
-          Text("Cobra la renta con CoDi directo a tu cuenta. Cada pago queda confirmado por el banco.")
-            .font(Typography.body)
-            .foregroundStyle(Palette.inkSecondary)
+        VStack(spacing: Spacing.sectionGap) {
+          Text("rentacuenta")
+            .font(Typography.title)
+            .accessibilityAddTraits(.isHeader)
+          VStack(spacing: Spacing.stackRegular) {
+            Text("Tu renta ya es tu historial crediticio.")
+              .font(Typography.display)
+            Text("Cobra con CoDi, directo a tu cuenta. El banco confirma cada pago.")
+              .font(Typography.body)
+              .foregroundStyle(Palette.inkSecondary)
+          }
         }
+        .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         if let notice = model.notice {
           Label(notice, systemImage: "info.circle")
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
+            .multilineTextAlignment(.center)
             .accessibilityIdentifier("welcome.notice")
         }
         Spacer()
@@ -32,13 +36,13 @@ struct WelcomeView: View {
           } label: {
             Text("Entrar").foregroundStyle(Palette.onInk)
           }
-          .buttonStyle(.glassProminent)
+          .primaryActionStyle()
           .accessibilityIdentifier("welcome.login")
 
           NavigationLink("Crear cuenta") {
             SignUpView(api: model.api)
           }
-          .buttonStyle(.glass)
+          .secondaryActionStyle()
           .accessibilityIdentifier("welcome.signup")
 
           if model.isDemo {
@@ -48,15 +52,14 @@ struct WelcomeView: View {
               .multilineTextAlignment(.center)
           }
         }
-        .controlSize(.large)
-        .buttonSizing(.flexible)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity)
       .scenePadding()
       .warmBackground()
     }
   }
 }
+
 /// The form's main action in a bar under the scrolling content. The bar sits on the system's
 /// scroll edge effect and rises with the keyboard.
 private struct SubmitBar: ViewModifier {
@@ -75,9 +78,7 @@ private struct SubmitBar: ViewModifier {
         }
         .foregroundStyle(Palette.onInk)
       }
-      .buttonStyle(.glassProminent)
-      .controlSize(.large)
-      .buttonSizing(.flexible)
+      .primaryActionStyle()
       .disabled(!isEnabled || isLoading)
       .accessibilityIdentifier(identifier)
       .scenePadding()
@@ -90,6 +91,14 @@ extension View {
     _ title: String, isLoading: Bool, isEnabled: Bool, identifier: String, action: @escaping () -> Void
   ) -> some View {
     modifier(SubmitBar(title: title, isLoading: isLoading, isEnabled: isEnabled, identifier: identifier, action: action))
+  }
+
+  /// A pushed form whose centered `ScreenHeader` names the screen: the bar keeps only the back
+  /// button, and the title stays in the navigation stack for VoiceOver and the back menu.
+  fileprivate func headerTitled(_ title: String) -> some View {
+    navigationTitle(title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar(removing: .title)
   }
 }
 
@@ -109,6 +118,10 @@ struct LoginView: View {
     @Bindable var vm = vm
     Form {
       Section {
+        ScreenHeader(title: "Entrar", message: "Con tu teléfono y tu PIN.")
+      }
+      .listRowBackground(Color.clear)
+      Section {
         TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
           .keyboardType(.numberPad)
           .textContentType(.telephoneNumber)
@@ -118,21 +131,23 @@ struct LoginView: View {
           .keyboardType(.numberPad)
           .focused($focus, equals: .pin)
           .accessibilityIdentifier("login.pin")
-      } header: {
-        Text("Tu teléfono y tu PIN")
       } footer: {
         ErrorText(message: vm.errorMessage, identifier: "login.error")
       }
       .warmRows()
       Section {
-        Button("¿Olvidaste tu PIN?") { showForgotPin = true }
+        Button {
+          showForgotPin = true
+        } label: {
+          Text("¿Olvidaste tu PIN?").frame(maxWidth: .infinity)
+        }
+        .buttonFont()
       }
-      .warmRows()
+      .listRowBackground(Color.clear)
     }
     .warmGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
-    .navigationTitle("Entrar")
-    .navigationBarTitleDisplayMode(.large)
+    .headerTitled("Entrar")
     .submitBar("Entrar", isLoading: vm.isSubmitting, isEnabled: vm.canSubmit, identifier: "login.submit") {
       submit()
     }
@@ -165,7 +180,11 @@ struct SignUpView: View {
   var body: some View {
     @Bindable var vm = vm
     Form {
-      Section("Tus datos") {
+      Section {
+        ScreenHeader(title: "Crear cuenta", message: "Entras con tu teléfono y un PIN. Sin SMS.")
+      }
+      .listRowBackground(Color.clear)
+      Section {
         TextField("Nombre", text: $vm.name, prompt: Text("Tu nombre completo"))
           .textContentType(.name)
           .textInputAutocapitalization(.words)
@@ -184,23 +203,19 @@ struct SignUpView: View {
         SecureField("Confirma tu PIN", text: $vm.pinConfirmation, prompt: Text("Confirma tu PIN"))
           .keyboardType(.numberPad)
           .accessibilityIdentifier("signup.pinConfirmation")
-      } header: {
-        Text("Tu PIN")
       } footer: {
         VStack(alignment: .leading) {
           if vm.pinMismatch {
             ErrorText(message: "Los PIN no coinciden.", identifier: "signup.pinMismatch")
           }
           ErrorText(message: vm.errorMessage, identifier: "signup.error")
-          Text("Entrarás con tu teléfono y este PIN. No te enviamos SMS.")
         }
       }
       .warmRows()
     }
     .warmGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
-    .navigationTitle("Crear cuenta")
-    .navigationBarTitleDisplayMode(.large)
+    .headerTitled("Crear cuenta")
     .submitBar("Crear cuenta", isLoading: vm.isSubmitting, isEnabled: vm.canSubmit, identifier: "signup.submit") {
       Task {
         if let auth = await vm.submit() { model.didAuthenticate(auth) }

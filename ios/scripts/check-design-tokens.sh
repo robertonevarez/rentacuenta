@@ -20,6 +20,9 @@
 # 4. Type comes from Typography roles (Allo and Lora, scaled with Dynamic Type). Custom font
 #    names, system text styles passed to .font(...) and .fontDesign(...) are flagged everywhere
 #    except DesignSystem/Typography.swift.
+# 5. Button labels are Allo Medium. Screens use primaryActionStyle() / secondaryActionStyle() from
+#    DesignSystem/Buttons.swift instead of setting .glassProminent or .glass directly, so the label
+#    face can't be forgotten.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -62,6 +65,7 @@ SYSTEM_OVERRIDE_RULES = [
     ("list section spacing", re.compile(r"\.listSectionSpacing\(")),
     ("hand-drawn cell background", re.compile(r"secondarySystemGroupedBackground")),
 ]
+BUTTON_STYLE_RULE = re.compile(r"\.buttonStyle\(\s*\.(?:glassProminent|glass)\b")
 
 FIXED_COLORS = r"(?:white|black|red|green|blue|orange|yellow|pink|purple|indigo|teal|cyan|mint|brown|gray)"
 RAW_COLOR_RULES = [
@@ -109,6 +113,12 @@ for root_arg in sys.argv[1:]:
                                 )
                     if in_design_system:
                         continue
+                    if BUTTON_STYLE_RULE.search(code):
+                        violations.append(
+                            f"{path}:{lineno}: error: glass button style set in a screen; use "
+                            "primaryActionStyle() or secondaryActionStyle() so the label is Allo Medium "
+                            "(docs/design-system.md, Type)"
+                        )
                     for label, rule in SYSTEM_OVERRIDE_RULES:
                         if rule.search(code):
                             violations.append(

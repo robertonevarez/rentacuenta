@@ -24,7 +24,10 @@ struct CobrosView: View {
         .warmBackground()
         .toolbar {
           ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
-          ToolbarItem(placement: .topBarTrailing) { addMenu }
+          // While setting up, the steps on screen are the way to add things; the menu would repeat them.
+          if vm.content == .list {
+            ToolbarItem(placement: .topBarTrailing) { addMenu }
+          }
         }
         .sheet(item: $sheet) { sheet in
           switch sheet {
@@ -70,13 +73,25 @@ struct CobrosView: View {
           Label("Aún no tienes cobros", systemImage: "banknote")
             .font(Typography.title)
         } description: {
-          Text("Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta.")
+          Text("Cuatro pasos y tus inquilinos te pagan con CoDi, directo a tu cuenta.")
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cobros.empty")
       }
       .listRowBackground(Color.clear)
-      Section("Primeros pasos") {
+      if let next = vm.nextStep {
+        Section {
+          Button {
+            sheet = sheetFor(next.kind)
+          } label: {
+            Text(next.title).foregroundStyle(Palette.onInk)
+          }
+          .primaryActionStyle()
+          .accessibilityIdentifier("setup.next")
+        }
+        .listRowBackground(Color.clear)
+      }
+      Section {
         ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
           setupStepRow(step, number: index + 1)
         }
@@ -116,7 +131,7 @@ struct CobrosView: View {
       }
       .listRowBackground(Color.clear)
       if !vm.rows.isEmpty {
-        Section("Rentas del mes") {
+        Section {
           ForEach(vm.rows) { row in ChargeRowView(row: row) }
         }
         .warmRows()
@@ -149,6 +164,7 @@ struct CobrosView: View {
         .accessibilityIdentifier("account.status")
       if !account.status.isUsable {
         Button("Registrar otra CLABE") { sheet = .clabe }
+          .buttonFont()
       }
     } header: {
       Text("Cuenta para cobrar")

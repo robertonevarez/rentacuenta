@@ -27,6 +27,8 @@ enum Typography {
   static let footnote = Font.custom(FontFamily.alloRegular, size: 13, relativeTo: .footnote)
   static let eyebrow = Font.custom(FontFamily.alloMedium, size: 13, relativeTo: .footnote)
   static let badge = Font.custom(FontFamily.alloMedium, size: 15, relativeTo: .subheadline)
+  /// Every button label, on every style: Allo Medium at the body size. No button is semibold.
+  static let button = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .body)
   /// Amounts always use monospaced digits (Allo's `tnum` tabular figures).
   static let amount = Font.custom(FontFamily.alloSemiBold, size: 17, relativeTo: .headline).monospacedDigit()
 }
@@ -42,9 +44,17 @@ enum SystemChromeStyle {
     bar.largeTitleTextAttributes = [.font: lora(34, weight: .medium, style: .largeTitle), .foregroundColor: ink]
     bar.titleTextAttributes = [.font: lora(17, weight: .semibold, style: .headline), .foregroundColor: ink]
 
+    // Bar buttons drawn by UIKit (text toolbar items, the back button) get Allo Medium here as well,
+    // in case SwiftUI's font on the toolbar item does not reach the bridged bar button.
+    let barButtonFont = allo(FontFamily.alloMedium, 17, style: .body)
+    for state in [UIControl.State.normal, .highlighted, .disabled] {
+      UIBarButtonItem.appearance().setTitleTextAttributes([.font: barButtonFont], for: state)
+    }
+
     let segmented = UISegmentedControl.appearance()
-    segmented.setTitleTextAttributes([.font: allo(FontFamily.alloMedium, 13, style: .footnote)], for: .normal)
-    segmented.setTitleTextAttributes([.font: allo(FontFamily.alloSemiBold, 13, style: .footnote)], for: .selected)
+    let segmentFont = allo(FontFamily.alloMedium, 13, style: .footnote)
+    segmented.setTitleTextAttributes([.font: segmentFont], for: .normal)
+    segmented.setTitleTextAttributes([.font: segmentFont], for: .selected)
   }
 
   private static func lora(_ size: CGFloat, weight: UIFont.Weight, style: UIFont.TextStyle) -> UIFont {
