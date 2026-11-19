@@ -8,15 +8,7 @@ struct WelcomeView: View {
     NavigationStack {
       VStack(spacing: Spacing.sectionGap) {
         Spacer()
-        // Small screens and large text sizes drop the hero rather than crowd the headline.
-        ViewThatFits(in: .vertical) {
-          VStack(spacing: Spacing.sectionGap) {
-            WelcomeHero()
-            Spacer().frame(height: Spacing.space6)
-            headline
-          }
-          headline
-        }
+        headline
         if let notice = model.notice {
 
           Label(notice, systemImage: "info.circle")
@@ -50,6 +42,7 @@ struct WelcomeView: View {
       }
       .frame(maxWidth: .infinity)
       .scenePadding()
+      .background(alignment: .top) { WelcomeBackdrop().ignoresSafeArea() }
       .paletteBackground()
     }
   }
