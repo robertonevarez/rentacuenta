@@ -31,8 +31,9 @@
 #    QuestionFlow of QuestionStep screens (DesignSystem/QuestionStep.swift), one input per step:
 #    inside a view that uses QuestionStep, every input must sit in a QuestionStep and no step may
 #    hold two.
-# 7. Empty states title ContentUnavailableView with EmptyStateLabel, never a string or a Label:
-#    the container styles those titles in bold system type, over any font set on them.
+# 7. Every empty state is EmptyState (DesignSystem/EmptyState.swift): a left-aligned serif title,
+#    one line and ChoiceButton rows on the canvas. ContentUnavailableView is flagged in screens; it
+#    centers the layout and draws its title in bold system type over any font set on it.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -113,22 +114,16 @@ def input_violations(path, text):
                 found.append((line(offset), "second input in one QuestionStep"))
     return [f"{path}:{n}: error: {msg} (docs/design-system.md, One input per screen)" for n, msg in found]
 
-EMPTY_STATE_RULES = [
-    ("ContentUnavailableView with a string title draws it in bold system type",
-     re.compile(r"ContentUnavailableView\(\s*\"")),
-    ("Label as a ContentUnavailableView title: the container bolds a Label's title over any font on it",
-     re.compile(r"ContentUnavailableView\s*\{\s*Label\(")),
-]
+EMPTY_STATE_RULE = re.compile(r"(?<![\w.])ContentUnavailableView\b")
 
 def empty_state_violations(path, text):
-    """Empty states titled with a string or a Label; strings are kept, so only comments go."""
-    code = re.sub(r"//[^\n]*", "", text)
-    found = []
-    for label, rule in EMPTY_STATE_RULES:
-        for m in rule.finditer(code):
-            line = code.count("\n", 0, m.start()) + 1
-            found.append(f"{path}:{line}: error: {label}; use EmptyStateLabel (docs/design-system.md, Type)")
-    return found
+    """Empty states built any other way than EmptyState."""
+    code = strip_code(text)
+    return [
+        f"{path}:{code.count(chr(10), 0, m.start()) + 1}: error: ContentUnavailableView in a screen; empty states "
+        "use EmptyState (left-aligned title, one line, ChoiceButton rows) (docs/design-system.md, Empty states)"
+        for m in EMPTY_STATE_RULE.finditer(code)
+    ]
 
 BUTTON_STYLE_RULE = re.compile(r"\.buttonStyle\(\s*\.(?:glassProminent|glass)\b")
 

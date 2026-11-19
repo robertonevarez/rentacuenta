@@ -64,38 +64,22 @@ struct InicioView: View {
   }
 
   private var choices: some View {
-    List {
-      Section {
-        LeadingHeader(
-          title: "¿Cobras o pagas una renta?",
-          message: "Con la misma cuenta puedes hacer las dos cosas.")
-          .accessibilityElement(children: .combine)
-          .accessibilityIdentifier("inicio.choices")
-          .canvasBlock()
+    EmptyState(
+      title: "¿Cobras o pagas una renta?", message: "Con la misma cuenta puedes hacer las dos cosas.",
+      identifier: "inicio.choices"
+    ) {
+      ChoiceButton(
+        symbol: "banknote", title: "Cobro una renta", detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.",
+        identifier: "inicio.collect"
+      ) { sheet = .rental }
+      ChoiceButton(
+        symbol: "house", title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
+        identifier: "inicio.pay"
+      ) { sheet = .paying }
+      if let message = vm.errorMessage ?? cobros.errorMessage {
+        ErrorText(message: message).canvasBlock()
       }
-      Section {
-        Button {
-          sheet = .rental
-        } label: {
-          ChoiceRow(
-            symbol: "banknote", title: "Cobro una renta",
-            detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.")
-        }
-        .accessibilityIdentifier("inicio.collect")
-        .canvasRows()
-        Button {
-          sheet = .paying
-        } label: {
-          ChoiceRow(
-            symbol: "house", title: "Pago una renta",
-            detail: "Paga con CoDi y arma tu historial de buen inquilino.")
-        }
-        .accessibilityIdentifier("inicio.pay")
-        .canvasRows()
-      }
-      errorSection
     }
-    .canvasList()
   }
 
   private var home: some View {

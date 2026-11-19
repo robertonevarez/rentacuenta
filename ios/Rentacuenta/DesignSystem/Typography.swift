@@ -40,7 +40,7 @@ extension View {
   /// `fontWeight` sits closest to the text, so a container that bolds through the environment can't
   /// push the serif to 700: Core Text maps a bold request on the variable Lora file straight to its
   /// 700 instance. Apply it to a `Text`, not a `Label`: a label style styles the title inside the
-  /// Label, closer than this (see `EmptyStateLabel`).
+  /// Label, closer than this (why empty states use `EmptyState`, not `ContentUnavailableView`).
   func serifFont(_ font: Font) -> some View {
     self.font(font).fontWeight(.medium)
   }

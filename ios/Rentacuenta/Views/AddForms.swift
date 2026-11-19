@@ -223,21 +223,17 @@ struct NewRentalView: View {
   }
 
   private var needsAccount: some View {
-    ContentUnavailableView {
-      EmptyStateLabel(title: "Primero, tu CLABE", systemImage: "building.columns")
-    } description: {
-      Text("La renta llega directo a tu cuenta. Agrégala y sigue con la renta.").font(Typography.body)
-    } actions: {
-      Button {
-        addsClabe = true
-      } label: {
-        Text("Agregar CLABE").foregroundStyle(Palette.onInk)
-      }
-      .primaryActionStyle()
-      .accessibilityIdentifier("rental.addClabe")
+    EmptyState(
+      title: "Primero, tu CLABE",
+      message: "La renta llega directo a tu cuenta. Agrégala y sigue con la renta.",
+      identifier: "rental.needsAccount"
+    ) {
+      ChoiceButton(
+        symbol: "building.columns", title: "Agregar CLABE", detail: "CoDi la valida en hasta 5 días hábiles.",
+        identifier: "rental.addClabe"
+      ) { addsClabe = true }
     }
-    .accessibilityIdentifier("rental.needsAccount")
-    .paletteBackground()
+    .background(Palette.canvas)
     .toolbar { closeButton }
     .sheet(isPresented: $addsClabe) {
       AddClabeView(session: session, holderName: model.me?.user.name ?? "")

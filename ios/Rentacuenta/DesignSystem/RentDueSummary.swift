@@ -47,27 +47,3 @@ struct RentDueSummary: View {
     .accessibilityIdentifier("inicio.rent")
   }
 }
-
-/// A way to start, on the choices screen: a symbol on a quiet circle, the choice, and one line.
-struct ChoiceRow: View {
-  let symbol: String
-  let title: String
-  let detail: String
-
-  var body: some View {
-    HStack(spacing: Spacing.inlineGap) {
-      Avatar(content: .symbol(symbol))
-      VStack(alignment: .leading, spacing: Spacing.stackTight) {
-        Text(title).font(Typography.headline).foregroundStyle(Palette.ink)
-        Text(detail).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      Image(systemName: "chevron.right")
-        .font(Typography.footnote)
-        .foregroundStyle(Palette.inkTertiary)
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(title). \(detail)")
-    .accessibilityAddTraits(.isButton)
-  }
-}

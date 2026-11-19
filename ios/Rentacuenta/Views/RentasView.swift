@@ -9,12 +9,13 @@ struct RentasView: View {
 
   enum Sheet: Identifiable {
     case rental(unitId: String?)
-    case unit, tenant
+    case unit, tenant, paying
     var id: String {
       switch self {
       case .rental(let unitId): return "rental-\(unitId ?? "")"
       case .unit: return "unit"
       case .tenant: return "tenant"
+      case .paying: return "paying"
       }
     }
   }
@@ -40,6 +41,7 @@ struct RentasView: View {
           case .rental(let unitId): NewRentalView(session: session, unitId: unitId)
           case .unit: AddUnitView(session: session)
           case .tenant: AddTenantView(session: session)
+          case .paying: PayingHelpView(phone: model.me?.user.phone ?? "")
           }
         }
     }
@@ -67,20 +69,23 @@ struct RentasView: View {
         .foregroundStyle(Palette.inkSecondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if vm.isEmpty {
-      ContentUnavailableView {
-        EmptyStateLabel(title: "Aún no tienes rentas", systemImage: "house")
-      } description: {
-        Text("Agrega la unidad, a tu inquilino y la renta en un solo paso.").font(Typography.body)
-      } actions: {
-        Button {
-          sheet = .rental(unitId: nil)
-        } label: {
-          Text("Nueva renta").foregroundStyle(Palette.onInk)
+      EmptyState(
+        title: "Aún no tienes rentas",
+        message: "Aquí verás las rentas que cobras y las que pagas.",
+        identifier: "rentas.empty"
+      ) {
+        ChoiceButton(
+          symbol: "banknote", title: "Cobro una renta",
+          detail: "Agrega la unidad, a tu inquilino y la renta en un solo paso.", identifier: "rentas.empty.add"
+        ) { sheet = .rental(unitId: nil) }
+        ChoiceButton(
+          symbol: "house", title: "Pago una renta", detail: "Tu casero te agrega con tu celular.",
+          identifier: "rentas.empty.pay"
+        ) { sheet = .paying }
+        if let message = vm.errorMessage {
+          ErrorText(message: message).canvasBlock()
         }
-        .primaryActionStyle()
-        .accessibilityIdentifier("rentas.empty.add")
       }
-      .accessibilityIdentifier("rentas.empty")
     } else {
       list
     }
@@ -145,6 +150,7 @@ struct RentasView: View {
 
 struct RentalDetailView: View {
   @State private var vm: RentalDetailViewModel
+  @Environment(\.dismiss) private var dismiss
 
   init(session: SessionContext, route: RentalRoute) {
     _vm = State(
@@ -177,8 +183,14 @@ struct RentalDetailView: View {
         .navigationTitle(rental.unitLabel)
         .navigationSubtitle(rental.landlordName)
       } else if vm.isGone {
-        ContentUnavailableView {
-          EmptyStateLabel(title: "Esta renta ya no está activa", systemImage: "house")
+        EmptyState(
+          title: "Esta renta ya no está activa", message: "Terminó mientras la veías.",
+          identifier: "rental.gone"
+        ) {
+          ChoiceButton(
+            symbol: "building.2", title: "Ver mis rentas", detail: "Regresa a la lista de rentas.",
+            identifier: "rental.gone.back"
+          ) { dismiss() }
         }
       } else {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
