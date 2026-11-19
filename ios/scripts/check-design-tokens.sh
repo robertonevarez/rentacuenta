@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Fails when SwiftUI view code uses raw numbers for spacing, padding, corner radii or sizes
-# instead of the tokens in ios/Rentacuenta/DesignSystem (see docs/design-system.md).
+# Checks the iOS design rules from docs/design-system.md ("Platform rules").
 #
 #   ios/scripts/check-design-tokens.sh            check ios/Rentacuenta
 #   ios/scripts/check-design-tokens.sh <dir>...   check other directories
 #
-# DesignSystem/ is exempt: it is where the numbers live. A literal 0 is allowed.
+# 1. Custom views (everything we draw ourselves: DesignSystem/ components and custom rows or
+#    layouts in Views/) use tokens: no raw numbers for padding, stack spacing, corner radii,
+#    frame sizes or font sizes. DesignSystem/Spacing.swift is exempt: it defines the numbers.
+#    A literal 0 is allowed.
+# 2. Screens in Views/ are built from system containers (List, Form, NavigationStack, sheets,
+#    toolbars), which own margins, insets, corner radii and section spacing. Overriding them
+#    there is flagged: explicit padding, corner radii or rounded shapes, list row insets,
+#    content margins, section spacing, and hand-drawn cell backgrounds. Bare `.padding()` and
+#    `.scenePadding()` use system values and are allowed. Draw custom shapes in a DesignSystem/
+#    component instead.
+#
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
 
@@ -19,16 +28,26 @@ import os
 import re
 import sys
 
+TOKEN_FILES = {"Spacing.swift"}
 NUMBER = r"-?\d+(?:\.\d+)?"
 # A literal that is not part of an identifier or member access (so `space4` and `.p2` don't count).
 LITERAL = re.compile(r"(?<![\w.])" + NUMBER + r"(?![\w.])")
-RULES = [
+RAW_VALUE_RULES = [
     ("padding", re.compile(r"\.padding\(([^()]*)\)")),
     ("spacing", re.compile(r"\bspacing:\s*(" + NUMBER + r")")),
     ("corner radius", re.compile(r"cornerRadius(?::|\()\s*(" + NUMBER + r")")),
     ("frame size", re.compile(r"\b(?:min|max|ideal)?(?:[Hh]eight|[Ww]idth):\s*(" + NUMBER + r")")),
     ("spacer length", re.compile(r"\bminLength:\s*(" + NUMBER + r")")),
     ("font size", re.compile(r"\.system\(size:\s*(" + NUMBER + r")")),
+]
+SYSTEM_OVERRIDE_RULES = [
+    ("explicit padding", re.compile(r"\.padding\(\s*[^)\s]")),
+    ("corner radius", re.compile(r"cornerRadius")),
+    ("rounded shape", re.compile(r"\b(?:RoundedRectangle|UnevenRoundedRectangle)\(")),
+    ("list row insets", re.compile(r"\.listRowInsets\(")),
+    ("content margins", re.compile(r"\.contentMargins\(")),
+    ("list section spacing", re.compile(r"\.listSectionSpacing\(")),
+    ("hand-drawn cell background", re.compile(r"secondarySystemGroupedBackground")),
 ]
 
 def nonzero_literals(text):
@@ -37,28 +56,37 @@ def nonzero_literals(text):
 violations = []
 for root_arg in sys.argv[1:]:
     for root, dirs, files in os.walk(root_arg):
-        dirs[:] = [d for d in dirs if d != "DesignSystem"]
+        in_design_system = "DesignSystem" in root.split(os.sep)
         for name in sorted(files):
-            if not name.endswith(".swift"):
+            if not name.endswith(".swift") or (in_design_system and name in TOKEN_FILES):
                 continue
             path = os.path.join(root, name)
             with open(path, encoding="utf-8") as f:
                 for lineno, line in enumerate(f, 1):
                     code = line.split("//", 1)[0]
                     code = re.sub(r'"(?:\\.|[^"\\])*"', '""', code)
-                    for label, rule in RULES:
+                    for label, rule in RAW_VALUE_RULES:
                         for match in rule.finditer(code):
                             found = nonzero_literals(match.group(1))
                             if found:
                                 violations.append(
                                     f"{path}:{lineno}: error: raw {label} value {', '.join(found)}; "
-                                    "use a token from DesignSystem/ (docs/design-system.md)"
+                                    "use a Spacing token (docs/design-system.md)"
                                 )
+                    if in_design_system:
+                        continue
+                    for label, rule in SYSTEM_OVERRIDE_RULES:
+                        if rule.search(code):
+                            violations.append(
+                                f"{path}:{lineno}: error: {label} in a screen; system containers own "
+                                "margins, insets and radii. Move custom drawing into a DesignSystem/ "
+                                "component (docs/design-system.md, Platform rules)"
+                            )
 
 for v in violations:
     print(v)
 if violations:
-    print(f"{len(violations)} design token violation(s).", file=sys.stderr)
+    print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design tokens OK: no raw spacing, radius or size values outside DesignSystem/.")
+print("Design rules OK: custom views use tokens and screens leave layout to system containers.")
 PY

@@ -21,20 +21,21 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
 
-Building the UI test target also runs `scripts/check-design-tokens.sh`, so `xcodebuild test` fails on a design token violation.
+Building the UI test target also runs `scripts/check-design-tokens.sh`, so `xcodebuild test` fails on a design rule violation.
 
 The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease>`. The seeded landlord signs in with phone `5512345678` and PIN `123456`.
 
 ## Design system
 
-`Rentacuenta/DesignSystem/` implements [docs/design-system.md](../docs/design-system.md): `Spacing`, `Radius`, `Size`, `Typography`, `StatusColor` and the components (`Card`, `CardSection`, `SectionHeader`, `StatusBadge`, `.primary` / `.secondary` button styles, `PrimaryActionButton`, `RentRow`, `FormField`, `FormSection`, `EmptyState`, `InfoBox`, `ScreenContainer`). Screens use only these: no raw numbers for padding, spacing, corner radii or frame sizes. Check with:
+The app follows Apple's Human Interface Guidelines with the system's Liquid Glass look (minimum iOS 26). Screens use `NavigationStack`, `List`, `Form`, toolbar items, sheets, `ContentUnavailableView` and the system button styles (`.glassProminent`, `.glass`, button roles); the system owns margins, insets, corner radii and glass. See the "Platform rules" in [docs/design-system.md](../docs/design-system.md).
+
+`Rentacuenta/DesignSystem/` holds only what Apple doesn't provide: `Spacing` (for the inside of custom views), `Typography` (Dynamic Type roles), `StatusColor` and the custom views `StatusBadge`, `RentRow`, `BankAccountRow` and `ErrorText`. Check the rules with:
 
 ```sh
 scripts/check-design-tokens.sh
 ```
 
-It prints `file:line: error:` for each raw value outside `DesignSystem/` and exits 1. A literal `0` is allowed.
-
+It prints `file:line: error:` and exits 1 when a custom view uses raw numbers for padding, spacing, radii or sizes, or when a screen in `Views/` overrides a system container (explicit padding, corner radii, rounded shapes, row insets, content margins, section spacing). A literal `0` and bare `.padding()` / `.scenePadding()` are allowed.
 ## Install on an iPhone
 
 ```sh

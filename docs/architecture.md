@@ -632,7 +632,7 @@ ios/
     Tests/RentacuentaCoreTests/
 ```
 
-- **XcodeGen**: `project.yml` declares the app target, iOS 18 deployment target (an assumption), the local package `Packages/RentacuentaCore`, the remote package `https://github.com/convex/convex-swift` (product `ConvexMobile`), `INFOPLIST_KEY_CONVEX_URL = $(CONVEX_URL)`, and the brand color asset `#3D35B5`. The `.xcodeproj` is generated and git-ignored.
+- **XcodeGen**: `project.yml` declares the app target, iOS 26 deployment target (raised from 18 on 2026-11-19 so the Liquid Glass APIs need no availability checks; the demo phones run iOS 27), the local package `Packages/RentacuentaCore`, the remote package `https://github.com/convex/convex-swift` (product `ConvexMobile`), `INFOPLIST_KEY_CONVEX_URL = $(CONVEX_URL)`, and the brand color asset `#3D35B5`. The `.xcodeproj` is generated and git-ignored.
 - **RentacuentaCore** does not depend on ConvexMobile or UIKit, so `swift test` runs on macOS quickly. It defines:
   - a `Backend` protocol (`subscribe<T: Decodable>(_ name: String, args: [String: Any]) -> AsyncThrowingStream<T, Error>`, `mutation`, `action`);
   - DTOs, and view models (`@Observable`) for Login, Cobros, CobrarAhora, MiRenta, Pagar, Score, Share and Invite;
@@ -648,7 +648,7 @@ ios/
 - **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `com.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
 - **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
-- **UI rules from the decisions**: no tab bar, standard components, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
+- **UI rules from the decisions**: no tab bar, Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
 - **As built (milestone 1)**:
   - The package lives at `ios/RentacuentaCore` (not `ios/Packages/RentacuentaCore`). The Convex client is `https://github.com/get-convex/convex-swift` 0.8.2 or later, product `ConvexMobile`.
   - Core splits the backend into two protocols. `ConvexTransport` (mutation and subscribe by function name, with `WireValue` arguments that only allow string, Double and Bool) is implemented in the app by `ConvexMobileTransport`. `RentacuentaAPI` has one typed method per backend function. `ConvexAPI` implements it on top of the transport, and `FakeAPI` implements it in memory for previews, unit tests and UI tests.

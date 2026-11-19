@@ -8,38 +8,44 @@ struct CuentaView: View {
 
   var body: some View {
     NavigationStack {
-      ScreenContainer {
+      List {
         if let user = model.me?.user {
-          Card {
-            Text(user.name).font(Typography.headline)
-            Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(.secondary)
+          Section {
+            VStack(alignment: .leading, spacing: Spacing.stackTight) {
+              Text(user.name).font(Typography.headline)
+              Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
           }
-          .accessibilityElement(children: .combine)
         }
-        FormField("¿Cómo quieres usar la app?", framed: false) {
+        Section {
           Picker("Modo", selection: modeBinding) {
             Text("Casero").tag(AppMode.landlord)
             Text("Inquilino").tag(AppMode.tenant)
           }
           .pickerStyle(.segmented)
           .accessibilityIdentifier("cuenta.mode")
+        } header: {
+          Text("¿Cómo quieres usar la app?")
         } footer: {
-          FieldHelp("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
+          Text("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
         }
-        Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
-          .buttonStyle(.secondary)
-          .accessibilityIdentifier("cuenta.logout")
-        Card {
+        Section {
+          Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
+            .accessibilityIdentifier("cuenta.logout")
+        }
+        Section {
           LabeledContent("Versión", value: Self.version)
-            .font(Typography.body)
-          if model.isDemo { FieldHelp("Modo demo: los datos se borran al cerrar la app.") }
+        } footer: {
+          if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.") }
         }
       }
+      .listStyle(.insetGrouped)
       .navigationTitle("Cuenta")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Listo") { dismiss() }.accessibilityIdentifier("cuenta.done")
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(role: .close) { dismiss() }.accessibilityIdentifier("cuenta.done")
         }
       }
       .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -75,10 +81,12 @@ struct CuentaView: View {
 struct MiRentaView: View {
   var body: some View {
     NavigationStack {
-      ScreenContainer {
-        EmptyState(title: "Mi renta", message: "Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
-          .accessibilityIdentifier("mirenta.placeholder")
-      }
+      ContentUnavailableView(
+        "Mi renta", systemImage: "house",
+        description: Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+      )
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("mirenta.placeholder")
       .navigationTitle("Mi renta")
       .toolbar {
         ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }

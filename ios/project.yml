@@ -2,7 +2,7 @@ name: Rentacuenta
 options:
   bundleIdPrefix: com.rentacuenta
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
   developmentLanguage: es
   createIntermediateGroups: true
   generateEmptyDirectories: true
@@ -75,7 +75,7 @@ targets:
         # The token check reads every app source file, which the script sandbox would block.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     preBuildScripts:
-      # Runs with every test build, so a raw padding or radius in view code fails `xcodebuild test`.
+      # Runs with every test build, so a design rule violation fails `xcodebuild test`.
       - name: Check design tokens
         script: '"${SRCROOT}/scripts/check-design-tokens.sh"'
         basedOnDependencyAnalysis: false

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct CobrosView: View {
   @Environment(AppModel.self) private var model
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   let session: SessionContext
   @State private var vm: CobrosViewModel
   @State private var sheet: Sheet?
@@ -43,8 +42,6 @@ struct CobrosView: View {
     switch vm.content {
     case .loading:
       ProgressView("Cargando…")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
     case .setup(let steps):
       setupList(steps)
     case .list:
@@ -65,73 +62,65 @@ struct CobrosView: View {
   }
 
   private func setupList(_ steps: [CobrosViewModel.SetupStep]) -> some View {
-    ScreenContainer {
-      EmptyState(
-        title: "Aún no tienes cobros",
-        message: "Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta."
-      )
-      .accessibilityIdentifier("cobros.empty")
-      CardSection("Primeros pasos") {
-        Card(spacing: Spacing.stackRegular) {
-          ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-            if index > 0 { Divider() }
-            setupStepRow(step, number: index + 1)
-          }
+    List {
+      Section {
+        ContentUnavailableView {
+          Label("Aún no tienes cobros", systemImage: "banknote")
+        } description: {
+          Text("Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta.")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cobros.empty")
+      }
+      .listRowBackground(Color.clear)
+      Section("Primeros pasos") {
+        ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+          setupStepRow(step, number: index + 1)
         }
       }
       if let account = vm.primaryAccount { accountSection(account) }
-      ErrorText(message: vm.errorMessage)
+      errorSection
     }
+    .listStyle(.insetGrouped)
+    .refreshable { restartSubscriptions() }
   }
 
   private func setupStepRow(_ step: CobrosViewModel.SetupStep, number: Int) -> some View {
     Button {
       sheet = sheetFor(step.kind)
     } label: {
-      HStack(spacing: Spacing.inlineGap) {
-        Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
-          .font(Typography.body)
-          .imageScale(.large)
-          .foregroundStyle(step.done ? BadgeTone.success.fill : Color.brand)
-          .accessibilityHidden(true)
-        Text(step.title)
-          .font(Typography.body)
-          .foregroundStyle(.primary)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        if step.done {
-          Text("Listo").font(Typography.body).foregroundStyle(.secondary)
-        } else {
-          Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+      LabeledContent {
+        if step.done { Text("Listo") }
+      } label: {
+        Label {
+          Text(step.title).foregroundStyle(Color.primary)
+        } icon: {
+          Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
+            .foregroundStyle(step.done ? BadgeTone.success.fill : Color.brand)
         }
       }
-      .frame(minHeight: Size.minTapTarget)
-      .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
     .accessibilityLabel(step.done ? "\(step.title), listo" : step.title)
     .accessibilityIdentifier("setup.\(step.kind.rawValue)")
   }
 
   private var chargesList: some View {
-    ScreenContainer {
-      Card {
-        Text(vm.monthTitle).font(Typography.headline)
-        Text("Cobrado \(Money.format(centavos: vm.paidCentavos)) de \(Money.format(centavos: vm.totalCentavos))")
-          .font(Typography.subheadline)
-          .foregroundStyle(.secondary)
+    List {
+      Section(vm.monthTitle) {
+        LabeledContent("Cobrado") {
+          Text("\(Money.format(centavos: vm.paidCentavos)) de \(Money.format(centavos: vm.totalCentavos))")
+            .monospacedDigit()
+        }
       }
-      .accessibilityElement(children: .combine)
       if !vm.rows.isEmpty {
-        CardSection("Rentas del mes") {
-          ForEach(vm.rows) { row in
-            Card { ChargeRowView(row: row) }
-          }
+        Section("Rentas del mes") {
+          ForEach(vm.rows) { row in ChargeRowView(row: row) }
         }
       }
       if !vm.upcomingLeases.isEmpty {
-        CardSection("Próximos contratos") {
+        Section("Próximos contratos") {
           ForEach(vm.upcomingLeases) { lease in
-            Card {
+            VStack(alignment: .leading, spacing: Spacing.stackTight) {
               Text(lease.tenantName).font(Typography.headline)
               Text("\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))")
                 .font(Typography.subheadline)
@@ -142,35 +131,36 @@ struct CobrosView: View {
         }
       }
       if let account = vm.primaryAccount { accountSection(account) }
-      ErrorText(message: vm.errorMessage)
+      errorSection
     }
+    .listStyle(.insetGrouped)
+    .refreshable { restartSubscriptions() }
   }
 
   private func accountSection(_ account: BankAccount) -> some View {
-    CardSection("Cuenta para cobrar") {
-      Card(spacing: Spacing.stackRegular) {
-        let layout =
-          dynamicTypeSize.isAccessibilitySize
-          ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.stackRegular))
-          : AnyLayout(HStackLayout(spacing: Spacing.inlineGap))
-        layout {
-          VStack(alignment: .leading, spacing: Spacing.stackTight) {
-            Text(account.alias).font(Typography.headline)
-            Text("CLABE \(CLABE.masked(account.clabe))").font(Typography.subheadline).foregroundStyle(.secondary)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          StatusBadge(text: account.status.label, tone: account.status.tone)
-        }
-        .accessibilityElement(children: .combine)
+    Section {
+      BankAccountRow(account: account)
         .accessibilityIdentifier("account.status")
-        Divider()
-        FieldHelp(account.errorMessage ?? account.status.explanation)
-      }
       if !account.status.isUsable {
         Button("Registrar otra CLABE") { sheet = .clabe }
-          .buttonStyle(.secondary)
       }
+    } header: {
+      Text("Cuenta para cobrar")
+    } footer: {
+      Text(account.errorMessage ?? account.status.explanation)
     }
+  }
+
+  @ViewBuilder private var errorSection: some View {
+    if let message = vm.errorMessage {
+      Section { ErrorText(message: message) }
+    }
+  }
+
+  /// The data is live; pulling to refresh reopens the subscriptions in case one went stale.
+  private func restartSubscriptions() {
+    vm.stop()
+    vm.start()
   }
 
   private func sheetFor(_ kind: CobrosViewModel.SetupStep.Kind) -> Sheet {

@@ -42,7 +42,7 @@ struct CuentaToolbarButton: View {
     Button {
       isPresented = true
     } label: {
-      Label("Cuenta", systemImage: "person.crop.circle")
+      Label("Cuenta", systemImage: "person")
     }
     .accessibilityIdentifier("toolbar.cuenta")
     .sheet(isPresented: $isPresented) { CuentaView() }

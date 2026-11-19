@@ -23,7 +23,8 @@ enum AppEnvironment {
     let arguments = ProcessInfo.processInfo.arguments
     if arguments.contains("-useFakeBackend") {
       let seed = UserDefaults.standard.string(forKey: "fakeSeed").flatMap(FakeAPI.Seed.init(rawValue:)) ?? .landlord
-      let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(2), latency: .milliseconds(150))
+      // Long enough that a UI test still sees "Pendiente" after the sheet dismisses on a slow simulator.
+      let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(5), latency: .milliseconds(150))
       return AppModel(api: api, store: InMemorySessionStore(), isDemo: true)
     }
     guard let url = Bundle.main.object(forInfoDictionaryKey: "CONVEX_URL") as? String, url.hasPrefix("https://") else {
