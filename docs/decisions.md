@@ -93,6 +93,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 ## UX
 - Fully native iOS following Apple's Human Interface Guidelines, with the system's Liquid Glass look (decided 2026-11-19). Apple's List, Form, buttons, toolbars and sheets own margins, insets, corners and glass; our design system covers only custom views (badges, rent row content), colors and type roles. The minimum iOS version is 26.
 - The look is monochrome, inspired by the Claude apps (decided 2026-11-19, replacing añil `#3D35B5`): near-black ink on warm ivory, warm near-black in dark mode, ink primary buttons, and status as the only color. Display type is the Lora serif and everything else is Allo, both under the SIL OFL, on iOS and the web. Inspired by, not copied: no Anthropic logos, marks, fonts or accent color.
+- Centered and simple (decided 2026-11-19): screen heroes, the Cobros total, empty states and the one primary action are centered; native list rows stay leading-aligned. One primary action per screen, no repeated labels, one-line helper text. The web is one centered 38rem column. Every button is Allo medium (500). Rules and sources in docs/design-system.md ("Layout: centered", "Simplicity rules").
 - Status is shown as a word on a tinted badge (Pagado, Pendiente, Atrasado), never as color alone.
 - There is no tab bar. Landlords land on "Cobros" and tenants on "Mi renta". Someone who is both switches from the "Cuenta" menu.
 - The app says "casero" and uses "tú", except on the lender report.

@@ -1,17 +1,41 @@
 # rentacuenta design system
 
-Version 3, 2026-11-19: monochrome, with Lora and Allo. This is the single source for spacing, sizes, corner radii, type and color, on iOS and on the web. Read the platform rules first: on iOS most of the layout belongs to the system.
+Version 4, 2026-11-19: monochrome, with Lora and Allo, a centered layout and fewer elements per screen (version 3 added the palette and type). This is the single source for spacing, sizes, corner radii, type and color, on iOS and on the web. Read the platform rules first: on iOS most of the layout belongs to the system.
 
 ## Platform rules
 
 - **iOS: Apple's components and the Human Interface Guidelines come first.** Screens are built from `NavigationStack` (large titles), `List` (inset grouped), `Form` (every add or edit sheet, login and sign-up), system section headers and footers, `LabeledContent`, `Picker`, `DatePicker`, `TextField`, `SecureField`, `ContentUnavailableView`, sheets with detents, toolbar items and system button styles (`.glassProminent` for the main action, `.glass` for secondary ones, `role: .destructive`, `role: .confirm`, `role: .cancel`, `role: .close`). Minimum iOS is 26.
 - **Liquid Glass is provided by the system.** Navigation bars, toolbar items, sheets and controls get it automatically. Don't put glass on content (rows, cards, badges); HIG keeps it for the control and navigation layer. Use `glassEffect` only for a custom floating control the system has no component for (there is none today).
 - **The system owns iOS margins, insets and shapes.** Screen margins, list and form row insets, section spacing, corner radii, button shapes and heights, and sheet corners come from the system. iOS screens set no padding, corner radius, row inset or section spacing on system containers; `ios/scripts/check-design-tokens.sh` flags it.
-- **Our tokens apply to the web and to custom iOS views only.** Custom iOS views are the ones Apple doesn't provide: `StatusBadge`, the content of a rent row (`RentRow`), the bank account row and the welcome hero. Inside them, spacing comes from the scale below, never raw numbers.
+- **Our tokens apply to the web and to custom iOS views only.** Custom iOS views are the ones Apple doesn't provide: `StatusBadge`, the content of a rent row (`RentRow`), the bank account row, `MonthSummary`, `ScreenHeader` and the welcome hero. Inside them, spacing comes from the scale below, never raw numbers.
 - **Shared on both platforms:** the monochrome palette (ink on ivory, with dark variants), the status colors and the rule that status is always a word, the two typefaces (Lora for display, Allo for everything else) and their roles (scaled with Dynamic Type on iOS), and tabular digits for amounts.
 - **Monochrome on iOS too.** The `AccentColor` asset is the ink color and the root view sets `.tint(Palette.ink)` (sheets set it again), so prominent glass buttons, toggles, links and progress bars are ink, not blue. Lists and forms keep the system's inset grouped layout and glass bars; only their colors change: `.scrollContentBackground(.hidden)` with the ivory background, and `.listRowBackground` with the row color (`warmGroupedBackground()` and `warmRows()` in `DesignSystem/Surfaces.swift`).
 
 Sources: Apple HIG [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) ("Don't use Liquid Glass in the content layer"; "Standard components from system frameworks pick up the appearance and behavior of this material automatically"), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets), [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables), [Layout](https://developer.apple.com/design/human-interface-guidelines/layout), [Color](https://developer.apple.com/design/human-interface-guidelines/color), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography).
+
+## Layout: centered
+
+Screens and pages are built around one centered column, so the eye lands in one place.
+
+- **Centered:** screen heroes (the welcome screen, the login and sign-up headers, the name in Cuenta), the Cobros month summary with its large Lora total, empty states (Cobros setup, Mi renta), the single primary action under them, and short helper text of one or two lines.
+- **Not centered:** content of native `List` and `Form` rows (names, amounts, badges, fields), lists and steps inside web cards, and running text longer than about three lines. HIG list rows are leading-aligned; centering them makes scanning a column of names and amounts harder.
+- **iOS:** centered blocks are custom views (`ScreenHeader`, `MonthSummary`, the welcome hero) or `ContentUnavailableView`, placed in a list or form section with a clear row background so they sit on the ivory screen background. A screen with a centered `ScreenHeader` (login, sign-up) keeps `navigationTitle` for VoiceOver and the back menu but removes the visible bar title with `.toolbar(removing: .title)`, so the name isn't shown twice.
+- **Web:** every section sits in `.column` (`--column-max-width`, 38rem) centered in `.wrap`; headers, intros, the callout and actions are `.centered`; cards and score rows inside keep left-aligned text. The hero is one centered column with the sample Cobros card under it (`--sample-max-width`, 26rem), not a two-column grid. The header is the centered wordmark alone. Sections are separated by `--section-padding` (32 px on phones, 64 px from 720 px).
+
+## Simplicity rules
+
+Derived from the research below; each is a rule for rentacuenta, not a copy of another product.
+
+1. **One primary action per screen.** A screen has at most one prominent (ink, `.glassProminent`) button; anything else is a secondary glass button, a text link, a toolbar item or a row. On the web the second action in the hero is a text link, not a second filled button. Revolut's home on Mobbin is "Balance. Three buttons." with everything else one tap away.
+2. **Lead with the one number.** A summary screen opens with the figure the user came for, large and centered, and a one-line explanation under it ("cobrado de $37,500.00"); detail lives in the rows below. Mobbin's dashboard study: the best dashboards "give you the verdict first, the evidence second", and "the hard part of design is knowing what to leave out".
+3. **Empty states say why and offer the next step.** Plain-language title, one sentence, and one call to action for the next step (on Cobros, the next setup step as the primary button; the numbered checklist stays below as progress). Mobbin's empty-state guide: "explain clearly why the state is empty and what users can do" and "suggest a call to action".
+4. **Short onboarding.** Welcome is one screen with two choices; login and sign-up are one form each with a centered header and one short line. Mobbin's onboarding study finds finance flows average 40 screens because they must confirm something; ours confirms only a phone and a PIN, so it stays short.
+5. **Remove labels that repeat.** No section header when the fields, a hero or the screen title already say it (for example "Rentas del mes" under the month summary, "Quién y dónde" over the unit and tenant pickers). Help text is one short sentence, only where it prevents a mistake or answers a worry (money never touched, CoDi validation time, grace days).
+6. **Status stays a word.** Calm status means the word on a tinted badge, never color alone and never an alarm. Rows keep name, unit and due date on the left, amount and badge on the right, in native list density.
+7. **Quiet toolbars.** At most one item on each side. The add menu only appears once setup is done; during setup the steps on screen are the way to add things.
+8. **Balance, alignment, contrast.** Awwwards' description of minimal design ("the three fundamentals of minimal design are balance, alignment and contrast") is the test for a new element: if it doesn't add one of those or answer a first-time user's question, it goes.
+
+Research sources (read 2026-11-19): Awwwards [Minimal](https://www.awwwards.com/websites/minimal/), [Fintech](https://www.awwwards.com/websites/fintech/), [Mobile & Apps](https://www.awwwards.com/websites/mobile-apps/), [Sites of the Day](https://www.awwwards.com/websites/sites_of_the_day/) and the [VELTO fintech app concept](https://www.awwwards.com/sites/velto-fintech-app-concept) ("clear transfer totals"); Mobbin [empty state glossary](https://mobbin.com/glossary/empty-state), [What good dashboard design looks like](https://mobbin.com/blog/what-good-dashboard-design-looks-like), [1,460 app onboarding flows](https://mobbin.com/blog/the-long-onboarding-a-study-of-1-460-flows), and the public pattern indexes for [empty state](https://mobbin.com/explore/mobile/screens/empty-state), [login](https://mobbin.com/explore/mobile/screens/login) and [onboarding](https://mobbin.com/explore/mobile/flows/onboarding) (screen images there need a Mobbin account, which we don't use, so only titles and tags were readable).
 
 ## Why
 An audit of milestone 1 found 8 different spacing values on iOS (2, 4, 6, 8, 10, 12, 20, 24) and 15 on the web (0.15 to 3 rem). The card corner radius was 12 on iOS and 14 on the web. Similar elements had different gaps, for example the title-to-subtitle gap was 2, 4 or 6 depending on the screen. A first iOS pass that applied every token literally replaced `List` and `Form` with custom cards; version 2 returns those to the system.
@@ -27,7 +51,8 @@ On the web every gap, padding and margin is one of these values; on iOS they app
 | `space.4` (md) | 16 | 1rem | Card padding; screen side margin; between form fields; between cards |
 | `space.6` (lg) | 24 | 1.5rem | Between sections; around a hero block |
 | `space.8` (xl) | 32 | 2rem | Top of an empty state; web section padding on phones |
-| `space.12` (xxl) | 48 | 3rem | Web section padding on wide screens |
+| `space.12` (xxl) | 48 | 3rem | Space above the web sample card; large web gaps |
+| `space.16` | 64 | 4rem | Web only: section padding at 720 px and wider |
 
 There is no 2, 6, 10 or 20. A value that seems to need one rounds to the nearest token.
 
@@ -59,6 +84,8 @@ Web only, except `minTapTarget`, which the system controls already meet on iOS.
 | `inputHeight` | 44 | Minimum height of text fields. |
 | `iconSize.sm` / `md` / `lg` | 20 / 24 / 64 | Inline icons, toolbar icons, the welcome screen symbol. |
 | `contentMaxWidth` | 960 px (web), 600 pt (iPad, if ever) | Page content width. Long text is also capped at 40rem. |
+| `columnMaxWidth` | 38rem (web) | The centered column every web section sits in. |
+| `sampleMaxWidth` | 26rem (web) | The sample Cobros card and the width of centered buttons. |
 
 ## 4. Corner radius
 
@@ -95,7 +122,10 @@ On iOS every role is `Font.custom(_:size:relativeTo:)` at Apple's default point 
 | `badge` | Allo 500 | 15, `.subheadline` | 0.875rem, 500 | Status badges |
 | `amount` | Allo 600, tabular | 17, `.headline` | headline + `tabular-nums` | Amounts in rows |
 
-**All buttons use Allo medium (weight 500), on every platform:** primary, secondary, destructive, toolbar, text and link-style buttons. On iOS that is `.fontWeight(.medium)` on button labels (set once in the shared button styling and on toolbar items); on the web it is `font-weight: 500` through a `--button-weight` token. No button uses semibold or bold.
+**All buttons use Allo medium (weight 500), on every platform:** primary, secondary, destructive, toolbar, text and link-style buttons. No button uses semibold or bold.
+
+- **iOS:** `Typography.button` is Allo-Medium at 17 relative to `.body`. `DesignSystem/Buttons.swift` has `primaryActionStyle()` (`.glassProminent`, large, flexible width), `secondaryActionStyle()` (`.glass`) and `buttonFont()` for buttons that keep their system style (toolbar items, destructive rows, text buttons in lists). SwiftUI has no environment value that reaches button labels only, and a root `PrimitiveButtonStyle` would be overridden by the glass styles and change how list rows draw buttons, so each button opts in; `check-design-tokens.sh` fails on `.buttonStyle(.glassProminent)` or `.glass` in `Views/`, so screens must go through the shared styles. `SystemChromeStyle` also sets Allo Medium on `UIBarButtonItem.appearance()` for bar buttons UIKit draws, and on both segmented-control states. Alert and confirmation-dialog buttons are drawn by the system and keep the system font. List rows that navigate (the setup steps) are rows, not buttons, and keep `body`.
+- **Web:** `--button-weight: 500` in `tokens.css`, used by `.button` and `.text-link`. `design-tokens.test.ts` requires the token and fails if any button rule sets another weight.
 
 Amounts use Allo's tabular figures (`tnum`; `.monospacedDigit()` on iOS, `font-variant-numeric: tabular-nums` on the web). Line height on the web is 1.5 for body and 1.15 for titles; display type has -0.015em tracking. On iOS the root view sets `Typography.body` as the default font, so system rows, form fields and buttons use Allo too; the segmented control gets Allo through `UISegmentedControl.appearance()`. SwiftUI has no font modifier for navigation titles in the iOS 27.2 SDK (`navigationTitle` takes only text; checked in `SwiftUI.swiftinterface`), so `SystemChromeStyle` sets `largeTitleTextAttributes` and `titleTextAttributes` on the appearance proxy, which keeps the system glass bar. Those two fonts follow the Dynamic Type size at launch.
 
@@ -149,7 +179,9 @@ Each component owns its internal spacing, so screens only place components.
 | Section | `section-padding` top and bottom with a hairline `border` on top. One section ("¿Por qué ahora?") is an inverted band: `on-ink` text on `ink`. |
 | `SectionHeader` | `subheadline`, secondary color, `sectionHeaderGap` below, aligned with card content. |
 | `StatusBadge` | `badge` type, `space.2` horizontal and `space.1` vertical padding, `radius.full`, status fill with status text. |
-| `PrimaryButton` / `SecondaryButton` | `buttonHeight`, `radius.full`, Allo medium (500) at the `headline` size. Primary: ink fill, `on-ink` text. Secondary: 1 px ink border, transparent. |
+| `PrimaryButton` / `SecondaryButton` | `buttonHeight`, `radius.full`, `--button-weight` (500) at the `headline` size, centered, full width up to `sampleMaxWidth`. Primary: ink fill, `on-ink` text. Secondary: 1 px ink border, transparent. One primary per view. |
+| `TextLink` (`.text-link`) | The quiet second action: underlined link text at `--button-weight`, `minTapTarget` high, centered under the primary button. |
+| Column (`.column`, `.centered`) | `columnMaxWidth` centered; `.centered` centers headers, intros, callouts and actions. Cards and lists inside stay left-aligned. |
 | `RentRow` | Text block (name `headline`, unit and due date `subheadline`, `stackTight`) and trailing block (amount `headline` monospaced, badge), `inlineGap` between. |
 | `FormField` | Label (`subheadline`, primary color), `stackRegular`, input (`inputHeight`), optional help or error (`footnote`) after `stackTight`. Fields separated by `fieldGap`. |
 | `EmptyState` | Centered, `space.8` from the top, title (`title`), `stackRegular`, body (`body`, secondary), `sectionGap`, button. |
@@ -162,14 +194,15 @@ Each component owns its internal spacing, so screens only place components.
 | Screen with a title | `NavigationStack` + `.navigationTitle` (large title; inline in sheets) | System |
 | Card, grouped rows, section header | `List` with `.insetGrouped`, `Section` header and footer | System |
 | Form field, label, help text | `Form` with `TextField` / `SecureField` / `Picker` / `DatePicker`; help in the section footer | System |
-| Primary and secondary button | Toolbar item with `role: .confirm` in sheets; `.buttonStyle(.glassProminent)` / `.glass` with `.controlSize(.large)` and `.buttonSizing(.flexible)` outside lists; `safeAreaBar(edge: .bottom)` for a form's main action | System |
+| Primary and secondary button | Toolbar item with `role: .confirm` in sheets (with `buttonFont()`); `primaryActionStyle()` / `secondaryActionStyle()` outside lists (system `.glassProminent` / `.glass`, large, flexible, Allo Medium); `safeAreaBar(edge: .bottom)` for a form's main action | System |
 | Destructive action | `Button(role: .destructive)` in its own list section, confirmed with `confirmationDialog` | System |
 | Close / cancel a sheet | `Button(role: .close)` / `Button(role: .cancel)` in the toolbar | System |
 | Empty state | `ContentUnavailableView` with its title label in `Typography.title` | System |
 | Notice or disclaimer | Section footer text, or a `Label` row | System |
 | Key-value row | `LabeledContent` | System |
 | `StatusBadge` | `badge` type, `space.2` horizontal and `space.1` vertical padding, capsule, status fill with status text. Never glass. | Custom |
-| `MonthSummary` | The top of Cobros, on the screen background (clear row background): month (`eyebrow`, secondary), collected total (`hero`), "cobrado de $Y" (`body`, secondary), a system `ProgressView` in ink; `stackRegular` and `stackTight` gaps. | Custom |
+| `MonthSummary` | The top of Cobros, centered on the screen background (clear row background): month (`eyebrow`, secondary), collected total (`hero`), "cobrado de $Y" (`body`, secondary), a system `ProgressView` in ink; `stackRegular` and `stackTight` gaps. | Custom |
+| `ScreenHeader` | Centered title (`display`, or `title` in the Cuenta sheet) and one optional short line (`body`, secondary), `stackRegular` gap, header trait. Used at the top of login, sign-up and Cuenta in a clear-background section. | Custom |
 | `RentRow` | Row content inside a `List` row: text block (name `headline`, unit and due date `subheadline`, `stackTight`) and trailing block (amount monospaced `headline`, badge), `inlineGap` between. At accessibility text sizes it stacks with `stackRegular`. | Custom |
 | `BankAccountRow` | Alias and masked CLABE (`stackTight`) with the status badge, `inlineGap`; stacks at accessibility sizes. | Custom |
 | `ErrorText` | `danger` `footnote` label with an exclamation symbol, in a section footer. | Custom |
@@ -178,4 +211,4 @@ Each component owns its internal spacing, so screens only place components.
 
 - **iOS:** `ios/Rentacuenta/DesignSystem/` holds `Spacing.swift` (the scale and the semantic names used inside custom views), `Typography.swift` (roles and the navigation title fonts), `Colors.swift` (`Palette`, `StatusColor`), `Surfaces.swift` (warm list and screen backgrounds) and the custom components above. The fonts live in `ios/Rentacuenta/Fonts/` and are registered with `UIAppFonts` in `project.yml`. There are no radius or size tokens on iOS: the system owns them. `RentRow` gaps scale with Dynamic Type through `@ScaledMetric`.
 - **Web:** `web/app/tokens.css` holds the same tokens as CSS custom properties (`--space-1` … `--space-12`, `--screen-margin`, `--card-padding`, `--radius-md`, …). `globals.css` uses only these.
-- **Enforcement:** `ios/scripts/check-design-tokens.sh` runs before every UI test build. It fails on raw numbers in `padding`, `spacing:`, `cornerRadius`, frame sizes or font sizes anywhere in the app outside `Spacing.swift`, and on screens in `Views/` that override system containers (explicit padding, corner radii, rounded shapes, list row insets, content margins, section spacing, hand-drawn cell backgrounds). It also fails on raw colors (hex, RGB, or fixed system colors such as `.white`) outside `Colors.swift`, and on custom font names, system text styles in `.font(...)` or `.fontDesign(...)` outside `Typography.swift`. On the web a test fails if CSS outside `tokens.css` contains raw px or rem values for padding, margin, gap, border-radius, font size or max width, or any hex, `rgb()` or `hsl()` color.
+- **Enforcement:** `ios/scripts/check-design-tokens.sh` runs before every UI test build. It fails on raw numbers in `padding`, `spacing:`, `cornerRadius`, frame sizes or font sizes anywhere in the app outside `Spacing.swift`, and on screens in `Views/` that override system containers (explicit padding, corner radii, rounded shapes, list row insets, content margins, section spacing, hand-drawn cell backgrounds). It also fails on glass button styles set directly in `Views/` (use the shared styles in `Buttons.swift`), on raw colors (hex, RGB, or fixed system colors such as `.white`) outside `Colors.swift`, and on custom font names, system text styles in `.font(...)` or `.fontDesign(...)` outside `Typography.swift`. On the web a test fails if CSS outside `tokens.css` contains raw px or rem values for padding, margin, gap, border-radius, font size or max width, or any hex, `rgb()` or `hsl()` color.
