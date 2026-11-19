@@ -13,18 +13,20 @@ export default function ReporteEjemplo() {
     <>
       <SiteHeader />
       <main className="simple-page">
-        <div className="wrap">
+        <div className="wrap column centered">
           <p>
             <span className="soon">Próximamente</span>
           </p>
           <h1>Reporte de ejemplo</h1>
           <p className="lead">
-            Aquí verás el reporte que recibe un prestamista cuando el inquilino comparte su historial: meses pagados con
-            CoDi, fechas de pago y el puntaje de renta con su explicación.
+            El reporte que recibe un prestamista cuando el inquilino comparte su historial: meses pagados con CoDi,
+            fechas y el puntaje de renta explicado.
           </p>
-          <Link className="button secondary" href="/">
-            Volver al inicio
-          </Link>
+          <div className="actions">
+            <Link className="button secondary" href="/">
+              Volver al inicio
+            </Link>
+          </div>
         </div>
       </main>
       <SiteFooter />

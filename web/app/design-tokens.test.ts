@@ -40,7 +40,7 @@ describe("design tokens", () => {
 
   it("defines every token from docs/design-system.md", () => {
     const required = [
-      ...["1", "2", "3", "4", "6", "8", "12"].map((n) => `--space-${n}`),
+      ...["1", "2", "3", "4", "6", "8", "12", "16"].map((n) => `--space-${n}`),
       "--screen-margin",
       "--section-gap",
       "--section-header-gap",
@@ -56,6 +56,8 @@ describe("design tokens", () => {
       "--input-height",
       "--content-max-width",
       "--text-max-width",
+      "--column-max-width",
+      "--button-weight",
       "--radius-sm",
       "--radius-md",
       "--radius-lg",
@@ -81,6 +83,21 @@ describe("design tokens", () => {
     expect(rawCssLengths("@media (max-width: 720px) { .a { padding: 0; } }")).toEqual([]);
     expect(rawInlineStyles("<div style={{ padding: 12, borderRadius: \"8px\" }} />")).toHaveLength(2);
     expect(rawInlineStyles("<div style={{ padding: \"var(--space-2)\" }} />")).toEqual([]);
+  });
+
+  it("sets every button in Allo medium (500) through --button-weight", () => {
+    expect(tokens).toMatch(/--button-weight:\s*500\s*;/);
+    const css = readFileSync(join(appDir, "globals.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/@media[^{]*\{/g, "");
+    const buttonRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({ selector: selector.trim(), body }))
+      .filter(({ selector }) => /\.button\b|\.text-link\b|(?:^|[\s,>])button\b/.test(selector));
+    expect(buttonRules.some(({ selector, body }) => selector === ".button" && /font-weight:\s*var\(--button-weight\)/.test(body))).toBe(true);
+    const otherWeights = buttonRules
+      .flatMap(({ selector, body }) => [...body.matchAll(/font-weight:\s*([^;]+)/g)].map(([, v]) => `${selector}: ${v.trim()}`))
+      .filter((entry) => !entry.endsWith("var(--button-weight)"));
+    expect(otherWeights).toEqual([]);
   });
 
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.endsWith(".module.css") && rel(f) !== "tokens.css");

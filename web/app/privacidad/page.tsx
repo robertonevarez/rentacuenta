@@ -12,7 +12,7 @@ export default function Privacidad() {
     <>
       <SiteHeader />
       <main className="simple-page">
-        <div className="wrap">
+        <div className="wrap column centered">
           <p>
             <span className="soon">Próximamente</span>
           </p>
@@ -21,9 +21,11 @@ export default function Privacidad() {
             Estamos preparando el aviso de privacidad conforme a la LFPDPPP. Lo publicaremos aquí antes de abrir la app
             a más personas.
           </p>
-          <Link className="button secondary" href="/">
-            Volver al inicio
-          </Link>
+          <div className="actions">
+            <Link className="button secondary" href="/">
+              Volver al inicio
+            </Link>
+          </div>
         </div>
       </main>
       <SiteFooter />

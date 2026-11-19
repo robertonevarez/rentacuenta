@@ -78,6 +78,24 @@ a:focus-visible,
   padding: 0 var(--screen-margin);
 }
 
+/* Centered layout: sections sit in one narrow column; headers, intros and actions are centered,
+   lists and cards inside keep left-aligned text. */
+.column {
+  max-width: var(--column-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.centered {
+  text-align: center;
+}
+
+.centered .lead,
+.centered .section-intro {
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .eyebrow {
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-eyebrow-weight);
@@ -102,8 +120,7 @@ a:focus-visible,
 .topbar-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--inline-gap);
+  justify-content: center;
   min-height: 56px;
 }
 
@@ -120,31 +137,32 @@ a:focus-visible,
   text-decoration: none;
 }
 
-.topbar-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--min-tap-target);
-  font-size: var(--type-subheadline-size);
-  font-weight: var(--type-headline-weight);
-}
-
 /* Hero */
 
 .hero {
   padding: var(--section-padding) 0;
 }
 
-.hero-grid {
-  display: grid;
-  gap: var(--space-8);
-  align-items: center;
-}
-
 .actions {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--button-stack-gap);
   margin-top: var(--section-gap);
+}
+
+.actions .button {
+  width: 100%;
+  max-width: var(--sample-max-width);
+}
+
+/* A quiet secondary action: a text link with a full tap target, never a second filled button. */
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--min-tap-target);
+  font-weight: var(--button-weight);
 }
 
 .button {
@@ -155,7 +173,7 @@ a:focus-visible,
   padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-full);
   font-size: var(--type-headline-size);
-  font-weight: var(--type-headline-weight);
+  font-weight: var(--button-weight);
   text-decoration: none;
   text-align: center;
   border: 1px solid var(--ink);
@@ -182,6 +200,8 @@ a:focus-visible,
 
 /* A sample of the iOS Cobros screen. */
 .ledger {
+  max-width: var(--sample-max-width);
+  margin: var(--space-12) auto 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -195,6 +215,12 @@ a:focus-visible,
   line-height: var(--line-height-title);
   letter-spacing: var(--letter-spacing-display);
   margin: 0 0 var(--space-1);
+}
+
+.ledger > .eyebrow,
+.ledger-total,
+.ledger-sub {
+  text-align: center;
 }
 
 .ledger-sub {
@@ -280,6 +306,7 @@ a:focus-visible,
   display: grid;
   gap: var(--card-gap);
   margin: var(--section-gap) 0;
+  text-align: left;
 }
 
 .card {
@@ -340,6 +367,7 @@ a:focus-visible,
   background: var(--fill);
   border-radius: var(--radius-md);
   padding: var(--space-6);
+  margin: 0;
 }
 
 .score-parts {
@@ -351,12 +379,13 @@ a:focus-visible,
 }
 
 .score-parts li {
+  text-align: left;
   display: flex;
   gap: var(--space-4);
   align-items: flex-start;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: var(--space-6);
+  padding: var(--card-padding);
 }
 
 .score-parts p {
@@ -390,7 +419,6 @@ a:focus-visible,
 .soon {
   display: inline-block;
   padding: var(--space-1) var(--space-2);
-  margin-right: var(--space-2);
   border-radius: var(--radius-full);
   border: 1px solid var(--ink);
   font-size: var(--type-eyebrow-size);
@@ -436,7 +464,9 @@ a:focus-visible,
 .footer-inner {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
+  text-align: center;
 }
 
 .footer-wordmark {
@@ -455,32 +485,6 @@ a:focus-visible,
   min-height: 60vh;
 }
 
-@media (min-width: 720px) {
-  .actions {
-    flex-direction: row;
-  }
-
-  .cards {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .score-parts {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .footer-inner {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-  }
-}
-
-@media (min-width: 960px) {
-  .hero-grid {
-    grid-template-columns: 1.15fr 1fr;
-    gap: var(--space-12);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   html {

@@ -1,19 +1,12 @@
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 
-export function SiteHeader({ isHome = false }: { isHome?: boolean }) {
+export function SiteHeader() {
   return (
     <header className="topbar">
       <div className="wrap topbar-inner">
-        {isHome ? (
-          <span className="wordmark">{SITE_NAME}</span>
-        ) : (
-          <Link className="wordmark" href="/">
-            {SITE_NAME}
-          </Link>
-        )}
-        <Link className="topbar-link" href="/r/ejemplo">
-          Reporte de ejemplo
+        <Link className="wordmark" href="/">
+          {SITE_NAME}
         </Link>
       </div>
     </header>
