@@ -85,8 +85,10 @@ import Testing
   @Test func addUnit() async {
     let api = FakeAPI()
     let vm = AddUnitViewModel(session: makeSession(api))
+    #expect(!vm.isLabelValid)
     #expect(!vm.canSave)
     vm.label = "  Depto 3 "
+    #expect(vm.isLabelValid)
     #expect(vm.canSave)
     #expect(await vm.save() != nil)
   }
@@ -94,7 +96,9 @@ import Testing
   @Test func addTenantValidatesPhoneAndDuplicates() async {
     let api = FakeAPI()
     let vm = AddTenantViewModel(session: makeSession(api))
+    #expect(!vm.isNameValid)
     vm.name = "Ana López"
+    #expect(vm.isNameValid)
     vm.phone = "55987"
     #expect(vm.phoneHint == "El teléfono lleva 10 dígitos. Llevas 5.")
     #expect(!vm.canSave)
@@ -116,6 +120,14 @@ import Testing
     #expect(vm.clabeHint == nil)
     #expect(vm.isTestClabe)
     #expect(vm.canSave)
+    vm.holderName = " "
+    #expect(!vm.isHolderValid)
+    #expect(!vm.canSave)
+    vm.holderName = "Roberto"
+    vm.alias = ""
+    #expect(!vm.isAliasValid)
+    #expect(!vm.canSave)
+    vm.alias = "Rentas"
     #expect(await vm.save() != nil)
   }
 
@@ -125,6 +137,7 @@ import Testing
     let today = MXDate.date(from: "2026-11-17")!
     let vm = AddLeaseViewModel(session: session, today: today)
     #expect(vm.dueDay == 17)
+    #expect(!vm.isLoaded)
     #expect(vm.missingPrerequisite == "Primero agrega tu CLABE para recibir la renta.")
 
     vm.accounts = [BankAccount(id: "b0", alias: "Mala", holderName: "R", entity: .person, clabe: "x", status: .registerFailed)]
@@ -137,6 +150,7 @@ import Testing
     #expect(vm.unitId == "u2")
     vm.tenants = [TenantItem(id: "t1", name: "Ana", phone: "5598765432")]
     #expect(vm.tenantId == "t1")
+    #expect(vm.isLoaded)
     #expect(vm.missingPrerequisite == nil)
 
     vm.rentText = "doce mil"

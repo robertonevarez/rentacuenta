@@ -67,13 +67,17 @@ public final class SignUpViewModel {
 
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+  public var isNameValid: Bool { !trimmedName.isEmpty }
+
+  public var isPinConfirmed: Bool { PIN.isValid(pin) && pin == pinConfirmation }
+
   /// Hint under the PIN fields, only once both have 6 digits.
   public var pinMismatch: Bool {
     PIN.isValid(pin) && pinConfirmation.count == PIN.length && pin != pinConfirmation
   }
 
   public var canSubmit: Bool {
-    !trimmedName.isEmpty && Phone.isValid(phone) && PIN.isValid(pin) && pin == pinConfirmation && !isSubmitting
+    isNameValid && Phone.isValid(phone) && isPinConfirmed && !isSubmitting
   }
 
   public func submit() async -> AuthSuccess? {

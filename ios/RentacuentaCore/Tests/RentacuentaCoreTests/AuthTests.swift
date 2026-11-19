@@ -74,10 +74,14 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     vm.pin = "111111"
     vm.pinConfirmation = "111112"
     #expect(vm.pinMismatch)
+    #expect(!vm.isPinConfirmed)
     #expect(!vm.canSubmit)
     vm.pinConfirmation = "111111"
+    #expect(vm.isPinConfirmed)
+    #expect(!vm.isNameValid)
     #expect(!vm.canSubmit)
     vm.name = "Ana"
+    #expect(vm.isNameValid)
     #expect(vm.canSubmit)
   }
 

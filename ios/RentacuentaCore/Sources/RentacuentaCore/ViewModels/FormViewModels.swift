@@ -26,10 +26,12 @@ public final class AddUnitViewModel {
 
   public init(session: SessionContext) { self.session = session }
 
-  public var canSave: Bool {
+  public var isLabelValid: Bool {
     let l = label.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.count <= 80 && !isSaving
+    return !l.isEmpty && l.count <= 80
   }
+
+  public var canSave: Bool { isLabelValid && !isSaving }
 
   public func save() async -> String? {
     guard canSave else { return nil }
@@ -67,9 +69,9 @@ public final class AddTenantViewModel {
     return "El teléfono lleva 10 dígitos. Llevas \(phone.count)."
   }
 
-  public var canSave: Bool {
-    !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Phone.isValid(phone) && !isSaving
-  }
+  public var isNameValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+  public var canSave: Bool { isNameValid && Phone.isValid(phone) && !isSaving }
 
   public func save() async -> String? {
     guard canSave else { return nil }
@@ -113,10 +115,10 @@ public final class AddClabeViewModel {
 
   public var isTestClabe: Bool { clabe == CLABE.peyTestClabe }
 
-  public var canSave: Bool {
-    !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      && !holderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && CLABE.isValid(clabe) && !isSaving
-  }
+  public var isHolderValid: Bool { !holderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  public var isAliasValid: Bool { !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+  public var canSave: Bool { isAliasValid && isHolderValid && CLABE.isValid(clabe) && !isSaving }
 
   public func save() async -> String? {
     guard canSave else { return nil }
@@ -139,9 +141,15 @@ public final class AddClabeViewModel {
 @MainActor
 @Observable
 public final class AddLeaseViewModel {
-  public var units: [UnitItem] = [] { didSet { autoselect() } }
-  public var tenants: [TenantItem] = [] { didSet { autoselect() } }
-  public var accounts: [BankAccount] = [] { didSet { autoselect() } }
+  public var units: [UnitItem] = [] { didSet { loaded.insert(.units); autoselect() } }
+  public var tenants: [TenantItem] = [] { didSet { loaded.insert(.tenants); autoselect() } }
+  public var accounts: [BankAccount] = [] { didSet { loaded.insert(.accounts); autoselect() } }
+
+  private enum Source { case units, tenants, accounts }
+  private var loaded: Set<Source> = []
+  /// True once units, tenants and accounts have each arrived, so an empty list means "none yet"
+  /// rather than "still loading".
+  public var isLoaded: Bool { loaded.count == 3 }
 
   public var unitId: String?
   public var tenantId: String?

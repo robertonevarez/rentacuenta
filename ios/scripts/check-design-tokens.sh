@@ -24,6 +24,11 @@
 # 5. Button labels are Allo Medium. Screens use primaryActionStyle() / secondaryActionStyle() from
 #    DesignSystem/Buttons.swift instead of setting .glassProminent or .glass directly, so the label
 #    face can't be forgotten.
+# 6. One input per screen. A screen in Views/ holds at most one input control (TextField,
+#    SecureField, Picker, DatePicker, Toggle, ...). Flows with several questions are a
+#    QuestionFlow of QuestionStep screens (DesignSystem/QuestionStep.swift), one input per step:
+#    inside a view that uses QuestionStep, every input must sit in a QuestionStep and no step may
+#    hold two.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -69,6 +74,39 @@ SYSTEM_OVERRIDE_RULES = [
     ("list section spacing", re.compile(r"\.listSectionSpacing\(")),
     ("hand-drawn cell background", re.compile(r"secondarySystemGroupedBackground")),
 ]
+INPUT = re.compile(
+    r"(?<![\w.])(?:TextField|SecureField|Picker|DatePicker|MultiDatePicker|Toggle|Stepper|Slider|TextEditor|ColorPicker)\s*\(")
+QUESTION_STEP = re.compile(r"(?<![\w.])QuestionStep\s*\(")
+TOP_LEVEL_TYPE = re.compile(r"^(?:(?:private|fileprivate|public|internal)\s+)?(?:struct|extension|enum|class)\s", re.M)
+
+def strip_code(text):
+    text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
+
+def input_violations(path, text):
+    """Screens with more than one input, per top-level type in the file."""
+    code = strip_code(text)
+    starts = [m.start() for m in TOP_LEVEL_TYPE.finditer(code)] + [len(code)]
+    found = []
+    for begin, end in zip(starts, starts[1:]):
+        chunk = code[begin:end]
+        steps = [m.start() for m in QUESTION_STEP.finditer(chunk)]
+        inputs = [m.start() for m in INPUT.finditer(chunk)]
+        line = lambda offset: code.count("\n", 0, begin + offset) + 1
+        if not steps:
+            for offset in inputs[1:]:
+                found.append((line(offset), "second input on one screen; split it into QuestionStep screens"))
+            continue
+        bounds = steps + [len(chunk)]
+        for offset in inputs:
+            if offset < steps[0]:
+                found.append((line(offset), "input outside a QuestionStep"))
+        for s, e in zip(bounds, bounds[1:]):
+            for offset in [o for o in inputs if s <= o < e][1:]:
+                found.append((line(offset), "second input in one QuestionStep"))
+    return [f"{path}:{n}: error: {msg} (docs/design-system.md, One input per screen)" for n, msg in found]
+
 BUTTON_STYLE_RULE = re.compile(r"\.buttonStyle\(\s*\.(?:glassProminent|glass)\b")
 
 FIXED_COLORS = r"(?:white|black|red|green|blue|orange|yellow|pink|purple|indigo|teal|cyan|mint|brown|gray)"
@@ -89,6 +127,9 @@ for root_arg in sys.argv[1:]:
             if not name.endswith(".swift") or (in_design_system and name in TOKEN_FILES):
                 continue
             path = os.path.join(root, name)
+            if not in_design_system:
+                with open(path, encoding="utf-8") as f:
+                    violations.extend(input_violations(path, f.read()))
             with open(path, encoding="utf-8") as f:
                 for lineno, line in enumerate(f, 1):
                     code = line.split("//", 1)[0]
@@ -143,5 +184,5 @@ for v in violations:
 if violations:
     print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography.")
+print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen.")
 PY
