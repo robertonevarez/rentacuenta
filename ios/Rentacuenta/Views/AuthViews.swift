@@ -102,10 +102,6 @@ struct PhoneSignInView: View {
         } footer: {
           VStack(alignment: .leading, spacing: Spacing.stackRegular) {
             ErrorText(message: vm.errorMessage, identifier: "signin.error")
-            if let demoCode = vm.demoCode {
-              Text("Es una demo, así que no llega SMS. Usa el código \(demoCode).")
-                .accessibilityIdentifier("signin.demoCode")
-            }
             TimelineView(.periodic(from: .now, by: 1)) { context in
               Button(resendTitle(at: context.date)) {
                 Task { _ = await vm.requestCode() }

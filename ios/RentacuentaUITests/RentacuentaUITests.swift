@@ -36,7 +36,7 @@ final class RentacuentaUITests: XCTestCase {
     app.buttons["welcome.start"].tap()
     type("5598765432", into: app.textFields["signin.phone"])
     app.buttons["signin.phone.next"].tap()
-    XCTAssertTrue(app.staticTexts["signin.demoCode"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.textFields["signin.code"].waitForExistence(timeout: 5))
     type("123456", into: app.textFields["signin.code"])
     type("Ana López", into: app.textFields["signin.name"])
     app.buttons["signin.submit"].tap()

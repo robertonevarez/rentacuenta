@@ -35,8 +35,6 @@ struct CuentaView: View {
         .paletteRows()
         Section {
           LabeledContent("Versión", value: Self.version)
-        } footer: {
-          if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.") }
         }
         .paletteRows()
       }
