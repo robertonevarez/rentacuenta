@@ -10,7 +10,11 @@ struct WelcomeView: View {
         Spacer()
         headline
         if let notice = model.notice {
-          Label(notice, systemImage: "info.circle")
+          Label {
+            Text(notice)
+          } icon: {
+            IconImage(.info, size: Spacing.iconXSmall, relativeTo: .footnote)
+          }
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
             .multilineTextAlignment(.center)

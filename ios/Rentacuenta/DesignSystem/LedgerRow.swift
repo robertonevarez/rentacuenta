@@ -1,11 +1,11 @@
 import RentacuentaCore
 import SwiftUI
 
-/// Initials (or a symbol) on a quiet circle, at the leading edge of ledger and setup rows.
+/// Initials (or an icon) on a quiet circle, at the leading edge of ledger and setup rows.
 struct Avatar: View {
   enum Content {
     case initials(String)
-    case symbol(String)
+    case icon(IconName)
   }
 
   let content: Content
@@ -19,8 +19,8 @@ struct Avatar: View {
       switch content {
       case .initials(let text):
         Text(text).font(Typography.eyebrow)
-      case .symbol(let name):
-        Image(systemName: name).font(Typography.eyebrow)
+      case .icon(let name):
+        IconImage(name)
       }
     }
     .foregroundStyle(filled ? Palette.onInk : Palette.ink)
@@ -69,7 +69,7 @@ struct LedgerRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         HStack(spacing: Spacing.space1) {
-          if isPaid { Image(systemName: "checkmark").font(Typography.subheadline) }
+          if isPaid { IconImage(.check, size: Spacing.iconXSmall, relativeTo: .subheadline) }
           Text(amount).font(Typography.amount)
         }
         .foregroundStyle(isPaid ? Palette.inkSecondary : Palette.ink)

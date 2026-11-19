@@ -34,6 +34,8 @@
 # 7. Every empty state is EmptyState (DesignSystem/EmptyState.swift): a left-aligned serif title,
 #    one line and ChoiceButton rows on the canvas. ContentUnavailableView is flagged in screens; it
 #    centers the layout and draws its title in bold system type over any font set on it.
+# 8. Icons are sketchyicons (DesignSystem/Icon.swift, synced by scripts/sync-icons.sh). SF Symbols
+#    (systemImage:, systemName:) are flagged everywhere, so every icon has the same hand.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -125,6 +127,8 @@ def empty_state_violations(path, text):
         for m in EMPTY_STATE_RULE.finditer(code)
     ]
 
+SF_SYMBOL_RULE = re.compile(r"\b(?:systemImage|systemName):")
+
 BUTTON_STYLE_RULE = re.compile(r"\.buttonStyle\(\s*\.(?:glassProminent|glass)\b")
 
 FIXED_COLORS = r"(?:white|black|red|green|blue|orange|yellow|pink|purple|indigo|teal|cyan|mint|brown|gray)"
@@ -183,6 +187,11 @@ for root_arg in sys.argv[1:]:
                                     f"{path}:{lineno}: error: {label}; use a Typography role "
                                     "(docs/design-system.md, Type)"
                                 )
+                    if SF_SYMBOL_RULE.search(code):
+                        violations.append(
+                            f"{path}:{lineno}: error: SF Symbol; use an IconName from DesignSystem/Icon.swift "
+                            "(add glyphs with scripts/sync-icons.sh) (docs/design-system.md, Icons)"
+                        )
                     if in_design_system:
                         continue
                     if BUTTON_STYLE_RULE.search(code):
@@ -204,5 +213,5 @@ for v in violations:
 if violations:
     print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen.")
+print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen, icons are sketchyicons.")
 PY

@@ -34,9 +34,9 @@ struct SignedInView: View {
 
   var body: some View {
     TabView {
-      Tab("Inicio", systemImage: "house") { InicioView(session: session) }
-      Tab("Rentas", systemImage: "building.2") { RentasView(session: session) }
-      Tab("Cuenta", systemImage: "person.crop.circle") { CuentaView(session: session) }
+      Tab("Inicio", image: IconName.house.rawValue) { InicioView(session: session) }
+      Tab("Rentas", image: IconName.building.rawValue) { RentasView(session: session) }
+      Tab("Cuenta", image: IconName.circleUser.rawValue) { CuentaView(session: session) }
     }
   }
 }

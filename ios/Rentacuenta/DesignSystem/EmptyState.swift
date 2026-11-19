@@ -27,7 +27,7 @@ struct EmptyState<Rows: View>: View {
 
 /// A row of an empty state: a `ChoiceRow` that is a button, with a divider under it.
 struct ChoiceButton: View {
-  let symbol: String
+  let icon: IconName
   let title: String
   let detail: String
   let identifier: String
@@ -35,29 +35,28 @@ struct ChoiceButton: View {
 
   var body: some View {
     Button(action: action) {
-      ChoiceRow(symbol: symbol, title: title, detail: detail)
+      ChoiceRow(icon: icon, title: title, detail: detail)
     }
     .accessibilityIdentifier(identifier)
     .canvasRows()
   }
 }
 
-/// A way forward: a symbol on a quiet circle, the choice, one line, and a chevron.
+/// A way forward: an icon on a quiet circle, the choice, one line, and a chevron.
 struct ChoiceRow: View {
-  let symbol: String
+  let icon: IconName
   let title: String
   let detail: String
 
   var body: some View {
     HStack(spacing: Spacing.inlineGap) {
-      Avatar(content: .symbol(symbol))
+      Avatar(content: .icon(icon))
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
         Text(title).font(Typography.headline).foregroundStyle(Palette.ink)
         Text(detail).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      Image(systemName: "chevron.right")
-        .font(Typography.footnote)
+      IconImage(.chevronRight, size: Spacing.iconXSmall, relativeTo: .footnote)
         .foregroundStyle(Palette.inkTertiary)
     }
     .accessibilityElement(children: .ignore)

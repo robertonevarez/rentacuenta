@@ -51,14 +51,14 @@ struct RentasView: View {
 
   private var addMenu: some View {
     Menu {
-      Button("Nueva renta", systemImage: "doc.text") { sheet = .rental(unitId: nil) }
+      Button { sheet = .rental(unitId: nil) } label: { Label("Nueva renta", image: IconName.fileText.rawValue) }
         .accessibilityIdentifier("rentas.add.rental")
-      Button("Agregar unidad", systemImage: "house") { sheet = .unit }
+      Button { sheet = .unit } label: { Label("Agregar unidad", image: IconName.house.rawValue) }
         .accessibilityIdentifier("rentas.add.unit")
-      Button("Agregar inquilino", systemImage: "person.badge.plus") { sheet = .tenant }
+      Button { sheet = .tenant } label: { Label("Agregar inquilino", image: IconName.userPlus.rawValue) }
         .accessibilityIdentifier("rentas.add.tenant")
     } label: {
-      Label("Agregar", systemImage: "plus")
+      Label("Agregar", image: IconName.plus.rawValue)
     }
     .accessibilityIdentifier("rentas.add")
   }
@@ -75,11 +75,11 @@ struct RentasView: View {
         identifier: "rentas.empty"
       ) {
         ChoiceButton(
-          symbol: "banknote", title: "Cobro una renta",
+          icon: .banknote, title: "Cobro una renta",
           detail: "Agrega la unidad, a tu inquilino y la renta en un solo paso.", identifier: "rentas.empty.add"
         ) { sheet = .rental(unitId: nil) }
         ChoiceButton(
-          symbol: "house", title: "Pago una renta", detail: "Tu casero te agrega con tu celular.",
+          icon: .house, title: "Pago una renta", detail: "Tu casero te agrega con tu celular.",
           identifier: "rentas.empty.pay"
         ) { sheet = .paying }
         if let message = vm.errorMessage {
@@ -188,7 +188,7 @@ struct RentalDetailView: View {
           identifier: "rental.gone"
         ) {
           ChoiceButton(
-            symbol: "building.2", title: "Ver mis rentas", detail: "Regresa a la lista de rentas.",
+            icon: .building, title: "Ver mis rentas", detail: "Regresa a la lista de rentas.",
             identifier: "rental.gone.back"
           ) { dismiss() }
         }

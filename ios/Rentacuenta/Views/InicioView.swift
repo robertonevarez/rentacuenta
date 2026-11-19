@@ -30,7 +30,7 @@ struct InicioView: View {
           // While setting up, the steps on screen are the way to add things.
           if vm.content == .home && vm.collects && cobros.content == .list {
             ToolbarItem(placement: .topBarTrailing) {
-              Button("Nueva renta", systemImage: "plus") { sheet = .rental }
+              Button { sheet = .rental } label: { Label("Nueva renta", image: IconName.plus.rawValue) }
                 .accessibilityIdentifier("toolbar.add")
             }
           }
@@ -69,11 +69,11 @@ struct InicioView: View {
       identifier: "inicio.choices"
     ) {
       ChoiceButton(
-        symbol: "banknote", title: "Cobro una renta", detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.",
+        icon: .banknote, title: "Cobro una renta", detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.",
         identifier: "inicio.collect"
       ) { sheet = .rental }
       ChoiceButton(
-        symbol: "house", title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
+        icon: .house, title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
         identifier: "inicio.pay"
       ) { sheet = .paying }
       if let message = vm.errorMessage ?? cobros.errorMessage {

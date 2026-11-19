@@ -22,6 +22,10 @@ enum Spacing {
   static let sectionGap = space6
 
   // Sizes of the ledger's own marks. Scaled with Dynamic Type through @ScaledMetric where used.
+  /// An icon beside a line of text (a checkmark, a chevron, the error mark).
+  static let iconXSmall: CGFloat = 16
+  /// An icon inside an avatar circle.
+  static let iconSmall: CGFloat = 20
   /// The initials circle at the start of ledger and setup rows.
   static let avatarSize: CGFloat = 40
   /// The late dot before a row's detail line.

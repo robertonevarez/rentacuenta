@@ -229,7 +229,7 @@ struct NewRentalView: View {
       identifier: "rental.needsAccount"
     ) {
       ChoiceButton(
-        symbol: "building.columns", title: "Agregar CLABE", detail: "CoDi la valida en hasta 5 días hábiles.",
+        icon: .landmark, title: "Agregar CLABE", detail: "CoDi la valida en hasta 5 días hábiles.",
         identifier: "rental.addClabe"
       ) { addsClabe = true }
     }

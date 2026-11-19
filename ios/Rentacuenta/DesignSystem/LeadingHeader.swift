@@ -32,7 +32,7 @@ struct SetupStepRow: View {
 
   var body: some View {
     HStack(spacing: Spacing.inlineGap) {
-      Avatar(content: done ? .symbol("checkmark") : .initials("\(number)"), filled: done)
+      Avatar(content: done ? .icon(.check) : .initials("\(number)"), filled: done)
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
         Text(title).font(Typography.headline).foregroundStyle(done ? Palette.inkSecondary : Palette.ink)
         if let detail {

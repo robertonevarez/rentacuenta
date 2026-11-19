@@ -31,7 +31,7 @@ struct RentDueSummary: View {
             Circle().fill(StatusColor.lateText).frame(width: dot, height: dot)
           }
           if isPaid {
-            Image(systemName: "checkmark").font(Typography.body)
+            IconImage(.check, size: Spacing.iconXSmall, relativeTo: .body)
           }
           Text(status).font(Typography.body)
         }
