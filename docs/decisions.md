@@ -27,7 +27,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - the landing page for judges, with a sample report at `/r/ejemplo` showing Ana López at 83.0 Excelente.
 - **Android** in Kotlin is an optional fifth milestone, only with explicit approval.
 - **Repo:** private GitHub repo `rentacuenta`, with the folders `/convex`, `/web` and `/ios`.
-- **Domain:** Roberto owns rentacuenta.com. The iOS bundle ID is `com.rentacuenta.app`, with iOS 18 as the minimum.
+- **Domain:** Roberto owns rentacuenta.com. The iOS bundle ID is `com.rentacuenta.app`, with iOS 26 as the minimum (raised from 18 for Liquid Glass).
 - **Confirmed 2026-11-17:** a charge shows "Atrasado" only after the 3-day grace; the score covers all of a tenant's leases across landlords; the lender report shows the tenant's full name and no address.
 - **Tooling:**
   - Node 24 LTS for the project.
@@ -91,7 +91,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - The privacy notice follows LFPDPPP and needs a lawyer before any real use.
 
 ## UX
-- Native iOS look with Apple's standard components. The brand color is añil (indigo) `#3D35B5`.
+- Fully native iOS following Apple's Human Interface Guidelines, with the system's Liquid Glass look (decided 2026-11-19). Apple's List, Form, buttons, toolbars and sheets own margins, insets, corners and glass; our design system covers only custom views (badges, rent row content), colors and type roles. The minimum iOS version is 26. The brand color is añil (indigo) `#3D35B5`.
 - Status is shown as a word on a filled badge (Pagado, Pendiente, Atrasado), never as color alone.
 - There is no tab bar. Landlords land on "Cobros" and tenants on "Mi renta". Someone who is both switches from the "Cuenta" menu.
 - The app says "casero" and uses "tú", except on the lender report.
