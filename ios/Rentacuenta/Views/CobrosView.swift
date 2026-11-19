@@ -21,6 +21,7 @@ struct CobrosView: View {
     NavigationStack {
       content
         .navigationTitle("Cobros")
+        .warmBackground()
         .toolbar {
           ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
           ToolbarItem(placement: .topBarTrailing) { addMenu }
@@ -42,6 +43,7 @@ struct CobrosView: View {
     switch vm.content {
     case .loading:
       ProgressView("Cargando…")
+        .foregroundStyle(Palette.inkSecondary)
     case .setup(let steps):
       setupList(steps)
     case .list:
@@ -66,6 +68,7 @@ struct CobrosView: View {
       Section {
         ContentUnavailableView {
           Label("Aún no tienes cobros", systemImage: "banknote")
+            .font(Typography.title)
         } description: {
           Text("Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta.")
         }
@@ -78,10 +81,12 @@ struct CobrosView: View {
           setupStepRow(step, number: index + 1)
         }
       }
+      .warmRows()
       if let account = vm.primaryAccount { accountSection(account) }
       errorSection
     }
     .listStyle(.insetGrouped)
+    .warmGroupedBackground()
     .refreshable { restartSubscriptions() }
   }
 
@@ -93,10 +98,10 @@ struct CobrosView: View {
         if step.done { Text("Listo") }
       } label: {
         Label {
-          Text(step.title).foregroundStyle(Color.primary)
+          Text(step.title).foregroundStyle(Palette.ink)
         } icon: {
           Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
-            .foregroundStyle(step.done ? BadgeTone.success.fill : Color.brand)
+            .foregroundStyle(step.done ? BadgeTone.success.foreground : Palette.ink)
         }
       }
     }
@@ -106,16 +111,15 @@ struct CobrosView: View {
 
   private var chargesList: some View {
     List {
-      Section(vm.monthTitle) {
-        LabeledContent("Cobrado") {
-          Text("\(Money.format(centavos: vm.paidCentavos)) de \(Money.format(centavos: vm.totalCentavos))")
-            .monospacedDigit()
-        }
+      Section {
+        MonthSummary(month: vm.monthTitle, paidCentavos: vm.paidCentavos, totalCentavos: vm.totalCentavos)
       }
+      .listRowBackground(Color.clear)
       if !vm.rows.isEmpty {
         Section("Rentas del mes") {
           ForEach(vm.rows) { row in ChargeRowView(row: row) }
         }
+        .warmRows()
       }
       if !vm.upcomingLeases.isEmpty {
         Section("Próximos contratos") {
@@ -124,16 +128,18 @@ struct CobrosView: View {
               Text(lease.tenantName).font(Typography.headline)
               Text("\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))")
                 .font(Typography.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.inkSecondary)
             }
             .accessibilityElement(children: .combine)
           }
         }
+        .warmRows()
       }
       if let account = vm.primaryAccount { accountSection(account) }
       errorSection
     }
     .listStyle(.insetGrouped)
+    .warmGroupedBackground()
     .refreshable { restartSubscriptions() }
   }
 
@@ -149,11 +155,12 @@ struct CobrosView: View {
     } footer: {
       Text(account.errorMessage ?? account.status.explanation)
     }
+    .warmRows()
   }
 
   @ViewBuilder private var errorSection: some View {
     if let message = vm.errorMessage {
-      Section { ErrorText(message: message) }
+      Section { ErrorText(message: message) }.warmRows()
     }
   }
 

@@ -6,30 +6,31 @@ struct WelcomeView: View {
 
   var body: some View {
     NavigationStack {
-      VStack(spacing: Spacing.sectionGap) {
+      VStack(alignment: .leading, spacing: Spacing.sectionGap) {
+        Text("rentacuenta")
+          .font(Typography.title)
+          .accessibilityAddTraits(.isHeader)
         Spacer()
-        Image(systemName: "house.fill")
-          .font(.largeTitle)
-          .imageScale(.large)
-          .foregroundStyle(.tint)
-          .accessibilityHidden(true)
-        VStack(spacing: Spacing.stackRegular) {
-          Text("rentacuenta")
-            .font(Typography.display)
+        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
           Text("Tu renta ya es tu historial crediticio.")
+            .font(Typography.display)
+          Text("Cobra la renta con CoDi directo a tu cuenta. Cada pago queda confirmado por el banco.")
             .font(Typography.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.inkSecondary)
         }
+        .fixedSize(horizontal: false, vertical: true)
         if let notice = model.notice {
           Label(notice, systemImage: "info.circle")
             .font(Typography.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.inkSecondary)
             .accessibilityIdentifier("welcome.notice")
         }
         Spacer()
         VStack(spacing: Spacing.buttonStackGap) {
-          NavigationLink("Entrar") {
+          NavigationLink {
             LoginView(api: model.api)
+          } label: {
+            Text("Entrar").foregroundStyle(Palette.onInk)
           }
           .buttonStyle(.glassProminent)
           .accessibilityIdentifier("welcome.login")
@@ -43,19 +44,19 @@ struct WelcomeView: View {
           if model.isDemo {
             Text("Modo demo: los datos se borran al cerrar la app.")
               .font(Typography.footnote)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Palette.inkSecondary)
+              .multilineTextAlignment(.center)
           }
         }
         .controlSize(.large)
         .buttonSizing(.flexible)
       }
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, alignment: .leading)
       .scenePadding()
+      .warmBackground()
     }
   }
 }
-
 /// The form's main action in a bar under the scrolling content. The bar sits on the system's
 /// scroll edge effect and rises with the keyboard.
 private struct SubmitBar: ViewModifier {
@@ -70,8 +71,9 @@ private struct SubmitBar: ViewModifier {
       Button(action: action) {
         ZStack {
           Text(title).opacity(isLoading ? 0 : 1)
-          if isLoading { ProgressView() }
+          if isLoading { ProgressView().tint(Palette.onInk) }
         }
+        .foregroundStyle(Palette.onInk)
       }
       .buttonStyle(.glassProminent)
       .controlSize(.large)
@@ -121,10 +123,13 @@ struct LoginView: View {
       } footer: {
         ErrorText(message: vm.errorMessage, identifier: "login.error")
       }
+      .warmRows()
       Section {
         Button("¿Olvidaste tu PIN?") { showForgotPin = true }
       }
+      .warmRows()
     }
+    .warmGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle("Entrar")
     .navigationBarTitleDisplayMode(.large)
@@ -171,6 +176,7 @@ struct SignUpView: View {
           .textContentType(.telephoneNumber)
           .accessibilityIdentifier("signup.phone")
       }
+      .warmRows()
       Section {
         SecureField("PIN", text: $vm.pin, prompt: Text("Crea un PIN de 6 dígitos"))
           .keyboardType(.numberPad)
@@ -189,7 +195,9 @@ struct SignUpView: View {
           Text("Entrarás con tu teléfono y este PIN. No te enviamos SMS.")
         }
       }
+      .warmRows()
     }
+    .warmGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle("Crear cuenta")
     .navigationBarTitleDisplayMode(.large)

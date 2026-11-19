@@ -13,10 +13,11 @@ struct CuentaView: View {
           Section {
             VStack(alignment: .leading, spacing: Spacing.stackTight) {
               Text(user.name).font(Typography.headline)
-              Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(.secondary)
+              Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
             }
             .accessibilityElement(children: .combine)
           }
+          .warmRows()
         }
         Section {
           Picker("Modo", selection: modeBinding) {
@@ -30,17 +31,21 @@ struct CuentaView: View {
         } footer: {
           Text("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
         }
+        .warmRows()
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
             .accessibilityIdentifier("cuenta.logout")
         }
+        .warmRows()
         Section {
           LabeledContent("Versión", value: Self.version)
         } footer: {
           if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.") }
         }
+        .warmRows()
       }
       .listStyle(.insetGrouped)
+      .warmGroupedBackground()
       .navigationTitle("Cuenta")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -57,6 +62,7 @@ struct CuentaView: View {
         Button("Cancelar", role: .cancel) {}
       }
     }
+    .tint(Palette.ink)
     .presentationDetents([.medium, .large])
   }
 
@@ -81,13 +87,16 @@ struct CuentaView: View {
 struct MiRentaView: View {
   var body: some View {
     NavigationStack {
-      ContentUnavailableView(
-        "Mi renta", systemImage: "house",
-        description: Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
-      )
+      ContentUnavailableView {
+        Label("Mi renta", systemImage: "house")
+          .font(Typography.title)
+      } description: {
+        Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+      }
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("mirenta.placeholder")
       .navigationTitle("Mi renta")
+      .warmBackground()
       .toolbar {
         ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
       }

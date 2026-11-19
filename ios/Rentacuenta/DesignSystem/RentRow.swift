@@ -24,8 +24,8 @@ struct RentRow: View {
     layout {
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
         Text(name).font(Typography.headline)
-        Text(unit).font(Typography.subheadline).foregroundStyle(.secondary)
-        Text(detail).font(Typography.subheadline).foregroundStyle(.secondary)
+        Text(unit).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
+        Text(detail).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       VStack(alignment: stacked ? .leading : .trailing, spacing: Spacing.stackTight) {

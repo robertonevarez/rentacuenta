@@ -16,7 +16,7 @@ struct BankAccountRow: View {
     layout {
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
         Text(account.alias).font(Typography.headline)
-        Text("CLABE \(CLABE.masked(account.clabe))").font(Typography.subheadline).foregroundStyle(.secondary)
+        Text("CLABE \(CLABE.masked(account.clabe))").font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       StatusBadge(text: account.status.label, tone: account.status.tone)

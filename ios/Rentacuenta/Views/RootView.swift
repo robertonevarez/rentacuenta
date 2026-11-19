@@ -8,7 +8,7 @@ struct RootView: View {
     Group {
       switch model.phase {
       case .launching:
-        ProgressView()
+        ProgressView().warmBackground()
       case .signedOut:
         WelcomeView()
       case .signedIn:
@@ -18,6 +18,11 @@ struct RootView: View {
         }
       }
     }
+    .foregroundStyle(Palette.ink)
+    .font(Typography.body)
+    // The AccentColor asset alone left glass-prominent buttons system blue on iOS 26, so the
+    // ink tint is set explicitly; sheets set it again because they are separate presentations.
+    .tint(Palette.ink)
     .task { model.start() }
   }
 }

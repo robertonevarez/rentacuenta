@@ -41,6 +41,12 @@ targets:
         CONVEX_URL: $(CONVEX_URL)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        # Resources are copied flat into the bundle, so these are file names, not Fonts/ paths.
+        UIAppFonts:
+          - Allo-Regular.otf
+          - Allo-Medium.otf
+          - Allo-SemiBold.otf
+          - Lora-Variable.ttf
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

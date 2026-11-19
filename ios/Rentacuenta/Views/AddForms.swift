@@ -15,7 +15,8 @@ struct FormSheet<Content: View>: View {
 
   var body: some View {
     NavigationStack {
-      Form { content() }
+      Form { content().warmRows() }
+        .warmGroupedBackground()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -29,8 +30,10 @@ struct FormSheet<Content: View>: View {
             if isSaving {
               ProgressView()
             } else {
-              Button(saveTitle, role: .confirm) {
+              Button(role: .confirm) {
                 Task { if await onSave() { dismiss() } }
+              } label: {
+                Text(saveTitle).foregroundStyle(Palette.onInk)
               }
               .disabled(!canSave)
               .accessibilityIdentifier(saveIdentifier)
@@ -38,6 +41,7 @@ struct FormSheet<Content: View>: View {
           }
         }
     }
+    .tint(Palette.ink)
     .interactiveDismissDisabled(isSaving)
   }
 }
@@ -190,7 +194,7 @@ struct AddLeaseView: View {
       }
       Section {
         HStack {
-          Text("$").foregroundStyle(.secondary).accessibilityHidden(true)
+          Text("$").foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
           TextField("Renta mensual", text: $vm.rentText, prompt: Text("Renta mensual en pesos"))
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("lease.rent")

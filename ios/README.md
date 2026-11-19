@@ -29,13 +29,13 @@ The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|land
 
 The app follows Apple's Human Interface Guidelines with the system's Liquid Glass look (minimum iOS 26). Screens use `NavigationStack`, `List`, `Form`, toolbar items, sheets, `ContentUnavailableView` and the system button styles (`.glassProminent`, `.glass`, button roles); the system owns margins, insets, corner radii and glass. See the "Platform rules" in [docs/design-system.md](../docs/design-system.md).
 
-`Rentacuenta/DesignSystem/` holds only what Apple doesn't provide: `Spacing` (for the inside of custom views), `Typography` (Dynamic Type roles), `StatusColor` and the custom views `StatusBadge`, `RentRow`, `BankAccountRow` and `ErrorText`. Check the rules with:
+`Rentacuenta/DesignSystem/` holds only what Apple doesn't provide: `Spacing` (for the inside of custom views), `Typography` (Lora and Allo roles scaled with Dynamic Type, plus the navigation title fonts), `Palette` and `StatusColor` (asset catalog colors with dark variants), the warm list backgrounds in `Surfaces.swift`, and the custom views `StatusBadge`, `RentRow`, `BankAccountRow`, `MonthSummary` and `ErrorText`. The fonts and their OFL licenses are in `Rentacuenta/Fonts/`. Check the rules with:
 
 ```sh
 scripts/check-design-tokens.sh
 ```
 
-It prints `file:line: error:` and exits 1 when a custom view uses raw numbers for padding, spacing, radii or sizes, or when a screen in `Views/` overrides a system container (explicit padding, corner radii, rounded shapes, row insets, content margins, section spacing). A literal `0` and bare `.padding()` / `.scenePadding()` are allowed.
+It prints `file:line: error:` and exits 1 when a custom view uses raw numbers for padding, spacing, radii or sizes, or when a screen in `Views/` overrides a system container (explicit padding, corner radii, rounded shapes, row insets, content margins, section spacing), and when code uses a raw color or a font outside `Colors.swift` and `Typography.swift`. A literal `0` and bare `.padding()` / `.scenePadding()` are allowed.
 ## Install on an iPhone
 
 ```sh

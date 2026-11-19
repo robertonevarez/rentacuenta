@@ -14,6 +14,12 @@
 #    content margins, section spacing, and hand-drawn cell backgrounds. Bare `.padding()` and
 #    `.scenePadding()` use system values and are allowed. Draw custom shapes in a DesignSystem/
 #    component instead.
+# 3. Colors come from the asset catalog (Palette, StatusColor, the AccentColor tint), which has a
+#    dark variant for each. Raw colors (hex, RGB, or fixed system colors such as .white or .red)
+#    are flagged everywhere except DesignSystem/Colors.swift.
+# 4. Type comes from Typography roles (Allo and Lora, scaled with Dynamic Type). Custom font
+#    names, system text styles passed to .font(...) and .fontDesign(...) are flagged everywhere
+#    except DesignSystem/Typography.swift.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -29,6 +35,13 @@ import re
 import sys
 
 TOKEN_FILES = {"Spacing.swift"}
+COLOR_FILES = {"Colors.swift"}
+TYPE_FILES = {"Typography.swift"}
+RAW_TYPE_RULES = [
+    ("custom font", re.compile(r"\b(?:Font\.custom|\.custom|UIFont)\(\s*(?:name:\s*)?\"")),
+    ("system text style", re.compile(r"\.font\(\s*(?:Font)?\.(?:largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2|system)\b")),
+    ("font design", re.compile(r"\.fontDesign\(")),
+]
 NUMBER = r"-?\d+(?:\.\d+)?"
 # A literal that is not part of an identifier or member access (so `space4` and `.p2` don't count).
 LITERAL = re.compile(r"(?<![\w.])" + NUMBER + r"(?![\w.])")
@@ -48,6 +61,13 @@ SYSTEM_OVERRIDE_RULES = [
     ("content margins", re.compile(r"\.contentMargins\(")),
     ("list section spacing", re.compile(r"\.listSectionSpacing\(")),
     ("hand-drawn cell background", re.compile(r"secondarySystemGroupedBackground")),
+]
+
+FIXED_COLORS = r"(?:white|black|red|green|blue|orange|yellow|pink|purple|indigo|teal|cyan|mint|brown|gray)"
+RAW_COLOR_RULES = [
+    ("raw color", re.compile(r"\b(?:Color|UIColor)\(\s*(?:hex:|red:|white:|hue:|\.sRGB)")),
+    ("fixed system color", re.compile(
+        r"\.(?:foregroundStyle|foregroundColor|background|tint|fill|listRowBackground)\(\s*(?:Color)?\." + FIXED_COLORS + r"\b")),
 ]
 
 def nonzero_literals(text):
@@ -73,6 +93,20 @@ for root_arg in sys.argv[1:]:
                                     f"{path}:{lineno}: error: raw {label} value {', '.join(found)}; "
                                     "use a Spacing token (docs/design-system.md)"
                                 )
+                    if not (in_design_system and name in COLOR_FILES):
+                        for label, rule in RAW_COLOR_RULES:
+                            if rule.search(code):
+                                violations.append(
+                                    f"{path}:{lineno}: error: {label}; use Palette or StatusColor, which "
+                                    "come from the asset catalog with dark variants (docs/design-system.md)"
+                                )
+                    if not (in_design_system and name in TYPE_FILES):
+                        for label, rule in RAW_TYPE_RULES:
+                            if rule.search(line.split("//", 1)[0]):
+                                violations.append(
+                                    f"{path}:{lineno}: error: {label}; use a Typography role "
+                                    "(docs/design-system.md, Type)"
+                                )
                     if in_design_system:
                         continue
                     for label, rule in SYSTEM_OVERRIDE_RULES:
@@ -88,5 +122,5 @@ for v in violations:
 if violations:
     print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design rules OK: custom views use tokens and screens leave layout to system containers.")
+print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography.")
 PY

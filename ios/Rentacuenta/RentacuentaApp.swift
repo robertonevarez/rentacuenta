@@ -6,6 +6,10 @@ import UIKit
 struct RentacuentaApp: App {
   @State private var model = AppEnvironment.makeModel()
 
+  init() {
+    SystemChromeStyle.apply()
+  }
+
   var body: some Scene {
     WindowGroup {
       RootView()
