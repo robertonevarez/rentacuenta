@@ -68,10 +68,9 @@ struct RentasView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if vm.isEmpty {
       ContentUnavailableView {
-        Label("Aún no tienes rentas", systemImage: "house")
-          .serifFont(Typography.title)
+        EmptyStateLabel(title: "Aún no tienes rentas", systemImage: "house")
       } description: {
-        Text("Agrega la unidad, a tu inquilino y la renta en un solo paso.")
+        Text("Agrega la unidad, a tu inquilino y la renta en un solo paso.").font(Typography.body)
       } actions: {
         Button {
           sheet = .rental(unitId: nil)
@@ -178,8 +177,9 @@ struct RentalDetailView: View {
         .navigationTitle(rental.unitLabel)
         .navigationSubtitle(rental.landlordName)
       } else if vm.isGone {
-        ContentUnavailableView("Esta renta ya no está activa", systemImage: "house")
-          .font(Typography.body)
+        ContentUnavailableView {
+          EmptyStateLabel(title: "Esta renta ya no está activa", systemImage: "house")
+        }
       } else {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       }

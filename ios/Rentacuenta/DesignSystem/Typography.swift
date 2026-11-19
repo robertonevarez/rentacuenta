@@ -37,9 +37,10 @@ enum Typography {
 
 extension View {
   /// Applies a Lora role (display, title, hero) and pins the weight at medium. The extra
-  /// `fontWeight` sits closest to the text, so a system container that bolds its title (for example
-  /// `ContentUnavailableView`) can't push the serif to 700: Core Text maps a bold request on the
-  /// variable Lora file straight to its 700 instance.
+  /// `fontWeight` sits closest to the text, so a container that bolds through the environment can't
+  /// push the serif to 700: Core Text maps a bold request on the variable Lora file straight to its
+  /// 700 instance. Apply it to a `Text`, not a `Label`: a label style styles the title inside the
+  /// Label, closer than this (see `EmptyStateLabel`).
   func serifFont(_ font: Font) -> some View {
     self.font(font).fontWeight(.medium)
   }

@@ -224,10 +224,9 @@ struct NewRentalView: View {
 
   private var needsAccount: some View {
     ContentUnavailableView {
-      Label("Primero, tu CLABE", systemImage: "building.columns")
-        .serifFont(Typography.title)
+      EmptyStateLabel(title: "Primero, tu CLABE", systemImage: "building.columns")
     } description: {
-      Text("La renta llega directo a tu cuenta. Agrégala y sigue con la renta.")
+      Text("La renta llega directo a tu cuenta. Agrégala y sigue con la renta.").font(Typography.body)
     } actions: {
       Button {
         addsClabe = true
