@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+.next
+**/.next
+ios
+coverage
+*.log
+.env
+.env.*
+!.env.example
