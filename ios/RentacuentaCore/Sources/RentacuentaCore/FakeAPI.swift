@@ -10,6 +10,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     case landlord
     /// Roberto with an active CLABE, one unit, one tenant and a lease with this month's charge.
     case landlordWithLease
+    /// Roberto pays María Fernández's rent and collects none.
+    case tenant
+    /// `landlordWithLease` plus the rent Roberto pays María.
+    case both
   }
 
   public static let demoPhone = "5512345678"
@@ -20,7 +24,6 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var id: String
     var phone: String
     var name: String
-    var lastMode: AppMode?
   }
 
   struct Lease {
@@ -147,7 +150,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private func today() -> String { MXDate.string(from: now()) }
 
   private static func publicUser(_ u: User) -> UserSummary {
-    UserSummary(id: u.id, phone: u.phone, name: u.name, lastMode: u.lastMode)
+    UserSummary(id: u.id, phone: u.phone, name: u.name)
   }
 
   // MARK: - Auth
@@ -217,13 +220,6 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
-  public func setMode(token: String, mode: AppMode) async throws {
-    try await mutate { state in
-      let user = try Self.requireUser(token, state)
-      if let i = state.users.firstIndex(where: { $0.id == user.id }) { state.users[i].lastMode = mode }
-    }
-  }
-
   // MARK: - Landlord
 
   public func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error> {
@@ -253,17 +249,38 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       guard state.leases.contains(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
         throw APIError.app(code: "NO_ENCONTRADO")
       }
-      return state.charges
-        .filter { $0.leaseId == leaseId }
-        .sorted { $0.period > $1.period }
-        .prefix(12)
-        .map { charge in
-          LeaseCharge(
-            id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
-            status: Self.effectiveStatus(charge, today: today), paidVia: charge.status == .paid ? "codi" : nil,
-            paidDate: charge.paidDate)
-        }
+      return Self.history(of: leaseId, in: state, today: today)
     }
+  }
+
+  public func tenantRentals(token: String) -> AsyncThrowingStream<[TenantRental], Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      let mine = Set(state.tenants.filter { $0.item.phone == user.phone }.map(\.item.id))
+      return state.leases.filter { mine.contains($0.tenantId) }
+        .map { lease in
+          TenantRental(
+            leaseId: lease.id, unitLabel: state.units.first { $0.item.id == lease.unitId }?.item.label ?? "",
+            landlordName: state.users.first { $0.id == lease.landlordId }?.name ?? "",
+            rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate,
+            charges: Self.history(of: lease.id, in: state, today: today))
+        }
+        .sorted { $0.unitLabel.localizedStandardCompare($1.unitLabel) == .orderedAscending }
+    }
+  }
+
+  /// A lease's last 12 charges, newest first.
+  private static func history(of leaseId: String, in state: State, today: String) -> [LeaseCharge] {
+    state.charges
+      .filter { $0.leaseId == leaseId }
+      .sorted { $0.period > $1.period }
+      .prefix(12)
+      .map { charge in
+        LeaseCharge(
+          id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
+          status: effectiveStatus(charge, today: today), paidVia: charge.status == .paid ? "codi" : nil,
+          paidDate: charge.paidDate)
+      }
   }
 
   /// Unpaid charges past their grace days read as late, as the backend's midnight job marks them.
@@ -439,38 +456,59 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private func applySeed(_ seed: Seed) {
     guard seed != .empty else { return }
     let today = today()
+    let dueDay = MXDate.day(of: now())
     locked { state in
       let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez")
       state.users.append(roberto)
-      guard seed == .landlordWithLease else { return }
-      let account = BankAccount(
-        id: state.newId("bank_accounts"), alias: "Cuenta de rentas", holderName: "Roberto Nevárez", entity: .person,
-        clabe: CLABE.peyTestClabe, status: .active, isPeyTestAccount: true)
-      state.accounts.append((roberto.id, account))
-      let leaseId = "leases_seed"
-      let unit = UnitItem(id: state.newId("units"), label: "Depto 3", address: "Av. Juárez 120", activeLeaseId: leaseId)
-      state.units.append((roberto.id, unit))
-      let tenant = TenantItem(id: state.newId("tenants"), name: "Ana López", phone: "5598765432", activeLeaseIds: [leaseId])
-      state.tenants.append((roberto.id, tenant))
-      let dueDay = MXDate.day(of: now())
-      state.leases.append(
-        Lease(
-          id: leaseId, landlordId: roberto.id, unitId: unit.id, tenantId: tenant.id, bankAccountId: account.id,
-          rentCentavos: 1_250_000, dueDay: dueDay, startDate: MXDate.adding(days: -365, to: today)))
-      let period = MXDate.period(of: today)
-      // Five months paid on the due date, so the rental detail has history to show.
-      for back in (1...5).reversed() {
-        let past = MXDate.addingMonths(-back, to: period)
-        let due = MXDate.dueDate(period: past, dueDay: dueDay)
-        state.charges.append(
-          Charge(
-            id: state.newId("charges"), leaseId: leaseId, landlordId: roberto.id, period: past, dueDate: due,
-            amountCentavos: 1_250_000, status: .paid, paidDate: due))
+      if seed == .landlordWithLease || seed == .both {
+        Self.seedRental(
+          in: &state, landlord: roberto, accountAlias: "Cuenta de rentas", leaseId: "leases_seed", unitLabel: "Depto 3",
+          address: "Av. Juárez 120", tenantName: "Ana López", tenantPhone: "5598765432", rentCentavos: 1_250_000,
+          dueDay: dueDay, today: today)
       }
+      if seed == .tenant || seed == .both {
+        let maria = User(id: state.newId("users"), phone: "5587654321", name: "María Fernández")
+        state.users.append(maria)
+        Self.seedRental(
+          in: &state, landlord: maria, accountAlias: "Rentas", leaseId: "leases_paying", unitLabel: "Casa Coyoacán",
+          address: nil, tenantName: roberto.name, tenantPhone: roberto.phone, rentCentavos: 980_000,
+          dueDay: min(dueDay + 3, 28), today: today)
+      }
+    }
+  }
+
+  /// An active CLABE, a unit, a tenant and a year-old lease: five months paid on the due date, so
+  /// the rental detail has history, and this month's charge still scheduled.
+  private static func seedRental(
+    in state: inout State, landlord: User, accountAlias: String, leaseId: String, unitLabel: String, address: String?,
+    tenantName: String, tenantPhone: String, rentCentavos: Int, dueDay: Int, today: String
+  ) {
+    let account = BankAccount(
+      id: state.newId("bank_accounts"), alias: accountAlias, holderName: landlord.name, entity: .person,
+      clabe: CLABE.peyTestClabe, status: .active, isPeyTestAccount: true)
+    state.accounts.append((landlord.id, account))
+    let unit = UnitItem(id: state.newId("units"), label: unitLabel, address: address, activeLeaseId: leaseId)
+    state.units.append((landlord.id, unit))
+    let tenant = TenantItem(
+      id: state.newId("tenants"), name: tenantName, phone: tenantPhone,
+      hasAccount: state.users.contains { $0.phone == tenantPhone }, activeLeaseIds: [leaseId])
+    state.tenants.append((landlord.id, tenant))
+    state.leases.append(
+      Lease(
+        id: leaseId, landlordId: landlord.id, unitId: unit.id, tenantId: tenant.id, bankAccountId: account.id,
+        rentCentavos: rentCentavos, dueDay: dueDay, startDate: MXDate.adding(days: -365, to: today)))
+    let period = MXDate.period(of: today)
+    for back in (1...5).reversed() {
+      let past = MXDate.addingMonths(-back, to: period)
+      let due = MXDate.dueDate(period: past, dueDay: dueDay)
       state.charges.append(
         Charge(
-          id: state.newId("charges"), leaseId: leaseId, landlordId: roberto.id, period: period,
-          dueDate: MXDate.dueDate(period: period, dueDay: dueDay), amountCentavos: 1_250_000, status: .scheduled))
+          id: state.newId("charges"), leaseId: leaseId, landlordId: landlord.id, period: past, dueDate: due,
+          amountCentavos: rentCentavos, status: .paid, paidDate: due))
     }
+    state.charges.append(
+      Charge(
+        id: state.newId("charges"), leaseId: leaseId, landlordId: landlord.id, period: period,
+        dueDate: MXDate.dueDate(period: period, dueDay: dueDay), amountCentavos: rentCentavos, status: .scheduled))
   }
 }

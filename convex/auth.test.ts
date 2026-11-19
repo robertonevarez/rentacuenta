@@ -223,10 +223,4 @@ describe("sessions", () => {
     expect((await t.query(api.auth.me, { sessionToken: again })).user._id).toBe(user.userId);
   });
 
-  test("mode switching", async () => {
-    const t = setup();
-    const user = await signUp(t);
-    await t.mutation(api.auth.setMode, { sessionToken: user.token, mode: "tenant" });
-    expect((await t.query(api.auth.me, { sessionToken: user.token })).user.lastMode).toBe("tenant");
-  });
 });

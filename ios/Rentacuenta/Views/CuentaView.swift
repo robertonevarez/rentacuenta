@@ -1,7 +1,7 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The Cuenta tab: who is signed in, the CLABE (landlord mode), the mode switch and logout.
+/// The Cuenta tab: who is signed in, the CLABE (only for someone who collects rent) and logout.
 struct CuentaView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -23,18 +23,7 @@ struct CuentaView: View {
               .canvasRows()
           }
         }
-        if model.mode == .landlord { bankSection }
-        Section {
-          Picker("Usar como", selection: modeBinding) {
-            Text("Casero").tag(AppMode.landlord)
-            Text("Inquilino").tag(AppMode.tenant)
-          }
-          .pickerStyle(.segmented)
-          .accessibilityIdentifier("cuenta.mode")
-          .canvasBlock()
-        } header: {
-          SectionLabel("Usar como")
-        }
+        if model.me?.isLandlord == true { bankSection }
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
             .buttonFont()
@@ -84,53 +73,10 @@ struct CuentaView: View {
     }
   }
 
-  private var modeBinding: Binding<AppMode> {
-    Binding(
-      get: { model.mode },
-      set: { newMode in
-        guard newMode != model.mode else { return }
-        Task { await model.switchMode(to: newMode) }
-      })
-  }
-
   private static var version: String {
     let info = Bundle.main.infoDictionary
     let short = info?["CFBundleShortVersionString"] as? String ?? "?"
     let build = info?["CFBundleVersion"] as? String ?? "?"
     return "\(short) (\(build))"
-  }
-}
-
-struct MiRentaView: View {
-  var body: some View {
-    NavigationStack {
-      ContentUnavailableView {
-        Label("Mi renta", systemImage: "house")
-          .serifFont(Typography.title)
-      } description: {
-        Text("Pronto verás aquí tu renta, tus pagos y tu puntaje.")
-      }
-      .accessibilityElement(children: .combine)
-      .accessibilityIdentifier("mirenta.placeholder")
-      .navigationTitle("Mi renta")
-      .background(Palette.canvas)
-    }
-  }
-}
-
-struct HistorialView: View {
-  var body: some View {
-    NavigationStack {
-      ContentUnavailableView {
-        Label("Historial", systemImage: "clock")
-          .serifFont(Typography.title)
-      } description: {
-        Text("Aquí verás cada pago y su recibo.")
-      }
-      .accessibilityElement(children: .combine)
-      .accessibilityIdentifier("historial.placeholder")
-      .navigationTitle("Historial")
-      .background(Palette.canvas)
-    }
   }
 }

@@ -27,31 +27,22 @@ struct RootView: View {
   }
 }
 
-/// The native tab bar. Each mode has three tabs; switching mode in Cuenta swaps the set and opens
-/// the new mode's first tab.
+/// The native tab bar, the same three tabs for everyone: whether you collect rent, pay it or both
+/// only changes what each tab shows.
 struct SignedInView: View {
-  @Environment(AppModel.self) private var model
   let session: SessionContext
 
   var body: some View {
-    switch model.mode {
-    case .landlord:
-      TabView {
-        Tab("Cobros", systemImage: "banknote") { CobrosView(session: session) }
-        Tab("Rentas", systemImage: "house") { RentasView(session: session) }
-        Tab("Cuenta", systemImage: "person.crop.circle") { CuentaView(session: session) }
-      }
-    case .tenant:
-      TabView {
-        Tab("Mi renta", systemImage: "house") { MiRentaView() }
-        Tab("Historial", systemImage: "clock") { HistorialView() }
-        Tab("Cuenta", systemImage: "person.crop.circle") { CuentaView(session: session) }
-      }
+    TabView {
+      Tab("Inicio", systemImage: "house") { InicioView(session: session) }
+      Tab("Rentas", systemImage: "building.2") { RentasView(session: session) }
+      Tab("Cuenta", systemImage: "person.crop.circle") { CuentaView(session: session) }
     }
   }
 }
 
-/// Where a ledger row leads: the rental's detail.
+/// Where a rental row leads: the rental's detail, as the landlord or as the one who pays it.
 struct RentalRoute: Hashable {
   let leaseId: String
+  var isPaying = false
 }

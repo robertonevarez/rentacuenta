@@ -33,7 +33,7 @@ struct RentasView: View {
           ToolbarItem(placement: .topBarTrailing) { addMenu }
         }
         .navigationDestination(for: RentalRoute.self) { route in
-          RentalDetailView(session: session, leaseId: route.leaseId)
+          RentalDetailView(session: session, route: route)
         }
         .sheet(item: $sheet) { sheet in
           switch sheet {
@@ -101,6 +101,24 @@ struct RentasView: View {
             .accessibilityIdentifier("rental.row")
             .canvasRows()
           }
+        } header: {
+          if vm.labelsSections { SectionLabel("Cobras") }
+        }
+      }
+      if !vm.payingRentals.isEmpty {
+        Section {
+          ForEach(vm.payingRentals) { rental in
+            NavigationLink(value: RentalRoute(leaseId: rental.leaseId, isPaying: true)) {
+              LedgerRow(
+                name: rental.landlordName, detail: RentasViewModel.detail(for: rental),
+                amount: Money.short(centavos: rental.rentCentavos))
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("rental.paying.row")
+            .canvasRows()
+          }
+        } header: {
+          if vm.labelsSections { SectionLabel("Pagas") }
         }
       }
       if !vm.freeUnits.isEmpty {
@@ -129,16 +147,36 @@ struct RentasView: View {
 struct RentalDetailView: View {
   @State private var vm: RentalDetailViewModel
 
-  init(session: SessionContext, leaseId: String) {
-    _vm = State(initialValue: RentalDetailViewModel(session: session, leaseId: leaseId))
+  init(session: SessionContext, route: RentalRoute) {
+    _vm = State(
+      initialValue: RentalDetailViewModel(session: session, leaseId: route.leaseId, isPaying: route.isPaying))
   }
 
   var body: some View {
     Group {
       if let lease = vm.lease {
-        detail(lease)
-          .navigationTitle(lease.tenantName)
-          .navigationSubtitle(lease.unitLabel)
+        detail {
+          LabeledContent("Renta", value: Money.short(centavos: lease.rentCentavos)).canvasRows()
+          LabeledContent("Día de pago", value: "Día \(lease.dueDay)").canvasRows()
+          if !lease.tenantPhone.isEmpty {
+            LabeledContent("Celular", value: Phone.display(lease.tenantPhone)).canvasRows()
+          }
+          if !lease.bankAccountAlias.isEmpty {
+            LabeledContent("Llega a", value: lease.bankAccountAlias).canvasRows()
+          }
+          LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
+        }
+        .navigationTitle(lease.tenantName)
+        .navigationSubtitle(lease.unitLabel)
+      } else if let rental = vm.paidRental {
+        detail {
+          LabeledContent("Renta", value: Money.short(centavos: rental.rentCentavos)).canvasRows()
+          LabeledContent("Día de pago", value: "Día \(rental.dueDay)").canvasRows()
+          LabeledContent("Casero", value: rental.landlordName).canvasRows()
+          LabeledContent("Desde", value: MXDate.short(rental.startDate)).canvasRows()
+        }
+        .navigationTitle(rental.unitLabel)
+        .navigationSubtitle(rental.landlordName)
       } else if vm.isGone {
         ContentUnavailableView("Esta renta ya no está activa", systemImage: "house")
           .font(Typography.body)
@@ -152,7 +190,7 @@ struct RentalDetailView: View {
     .onDisappear { vm.stop() }
   }
 
-  private func detail(_ lease: LeaseItem) -> some View {
+  private func detail(@ViewBuilder terms: () -> some View) -> some View {
     List {
       Section {
         MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
@@ -160,15 +198,7 @@ struct RentalDetailView: View {
         SectionLabel("Últimos 12 meses")
       }
       Section {
-        LabeledContent("Renta", value: Money.short(centavos: lease.rentCentavos)).canvasRows()
-        LabeledContent("Día de pago", value: "Día \(lease.dueDay)").canvasRows()
-        if !lease.tenantPhone.isEmpty {
-          LabeledContent("Celular", value: Phone.display(lease.tenantPhone)).canvasRows()
-        }
-        if !lease.bankAccountAlias.isEmpty {
-          LabeledContent("Llega a", value: lease.bankAccountAlias).canvasRows()
-        }
-        LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
+        terms()
       } header: {
         SectionLabel("Contrato")
       }

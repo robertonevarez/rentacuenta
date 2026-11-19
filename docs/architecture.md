@@ -16,7 +16,7 @@ Facts about external systems were checked on 2026-11-17 against:
 | Component | Owns | Talks to |
 | --- | --- | --- |
 | Convex (`/convex`) | All data, all business rules, auth, money-safety guards, Pey calls (actions), Pey webhook (HTTP action), crons, the score | Pey (HTTPS out), Pey webhooks (HTTPS in), iOS app (WebSocket), Next.js server (HTTPS) |
-| iOS app (`/ios`) | UI only: landlord mode and tenant mode, Keychain session, QR rendering, PDF receipts generated on the device | Convex only, through ConvexMobile. It never calls Pey. |
+| iOS app (`/ios`) | UI only: one home for landlords and tenants, Keychain session, QR rendering, PDF receipts generated on the device | Convex only, through ConvexMobile. It never calls Pey. |
 | Web (`/web`) | Server-rendered public pages: landing `/`, tenant page `/t/[token]`, lender report `/r/[token]`, sample `/r/ejemplo`, invite page `/i/[token]`, privacy notice `/privacidad` | Convex only, from the Next.js server (`fetchQuery`/`preloadQuery`). The browser needs a live Convex connection only on `/t/[token]`. |
 | Pey (`api.pey.mx`) | CoDi push (`POST /codi/pn`), CoDi QR (`POST /codi/qr`), bank account registration (`POST /bank-account`, `GET /bank-account/:id`), signed webhooks | Banxico CoDi. It holds no funds for us. Money settles directly in the landlord's CLABE. |
 
@@ -48,7 +48,7 @@ One row per person. A user is a landlord, a tenant or both, depending on the dat
 | phone | string | unique, 10 digits |
 | name | string | |
 | pinHash, pinSalt, pinIterations, failedPinCount, lockLevel, lockedUntil | optional | left over from the PIN login that SMS codes replaced (2026-11-19); new rows don't have them |
-| lastMode | optional "landlord" \| "tenant" | which home screen to open ("Cobros" or "Mi renta") |
+| lastMode | optional "landlord" \| "tenant" | unused, left from the dropped mode switch; old rows may carry it |
 | createdAt | number | |
 
 Indexes: `by_phone [phone]`.
@@ -584,15 +584,16 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Screen | Functions |
 | --- | --- |
 | Sign-in (phone, code, name if new) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
-| Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut` |
+| Inicio (home) | `auth.me` (`isLandlord` decides whether Cobros shows), `charges.listForTenant()` ("Tu renta"), and the Cobros functions below when `isLandlord` |
+| Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.logOut`; the CLABE section uses `bankAccounts.listMine` when `isLandlord` |
 | App start | `appState.today` (query) |
 
-### iOS: landlord mode
+### iOS: collecting rent
 | Screen | Functions |
 | --- | --- |
-| Cobros (home) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
-| Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units) |
-| Rental detail | `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
+| Cobros (in Inicio) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
+| Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units), `charges.listForTenant()` (rentals you pay) |
+| Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
 | "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId })` (mutation that returns attemptId), `attempts.get({ attemptId })` (query) |
 | Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
@@ -603,10 +604,10 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
 | Debug (fake mode) | `devtools.simulatePayment({ attemptId })` |
 
-### iOS: tenant mode
+### iOS: paying rent
 | Screen | Functions |
 | --- | --- |
-| Mi renta (home) | `charges.listForTenant()`: current charge and history, with "declarado" labels |
+| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. "declarado" labels come with milestone 3. |
 | "Pagar" | `payments.pagarPush({ chargeId })`, `payments.pagarQr({ chargeId })`, `attempts.get` (QR string, countdown, status) |
 | Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
 | Mi puntaje | `score.mine()`: score, tier, components, months |
@@ -659,11 +660,11 @@ ios/
 - **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `com.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
 - **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
-- **UI rules from the decisions**: a native tab bar with three tabs per mode, Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
+- **UI rules from the decisions**: a native tab bar with the same three tabs for everyone (Inicio, Rentas, Cuenta), Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
 - **As built (milestone 1)**:
   - The package lives at `ios/RentacuentaCore` (not `ios/Packages/RentacuentaCore`). The Convex client is `https://github.com/get-convex/convex-swift` 0.8.2 or later, product `ConvexMobile`.
   - Core splits the backend into two protocols. `ConvexTransport` (mutation and subscribe by function name, with `WireValue` arguments that only allow string, Double and Bool) is implemented in the app by `ConvexMobileTransport`. `RentacuentaAPI` has one typed method per backend function. `ConvexAPI` implements it on top of the transport, and `FakeAPI` implements it in memory for previews, unit tests and UI tests.
-  - `CONVEX_URL` comes from `ios/Config/Local.xcconfig` (git-ignored, copied from `Local.example.xcconfig`). Release also reads `ios/Config/Release.local.xcconfig` for the prod URL. With no URL, the app runs in demo mode on `FakeAPI`. The launch argument `-useFakeBackend` (plus `-fakeSeed empty|landlord|landlordWithLease`) forces the fake backend, which the XCUITests use.
+  - `CONVEX_URL` comes from `ios/Config/Local.xcconfig` (git-ignored, copied from `Local.example.xcconfig`). Release also reads `ios/Config/Release.local.xcconfig` for the prod URL. With no URL, the app runs in demo mode on `FakeAPI`. The launch argument `-useFakeBackend` (plus `-fakeSeed empty|landlord|landlordWithLease|tenant|both`) forces the fake backend, which the XCUITests use.
   - TestFlight: `ios/scripts/testflight.sh` (archive, export, upload; pass `--skip-upload` to stop after the export). Team ID `497964PB6L`.
 
 ---

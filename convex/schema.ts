@@ -1,7 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const mode = v.union(v.literal("landlord"), v.literal("tenant"));
 export const peyMode = v.union(v.literal("fake"), v.literal("live"));
 export const bankAccountStatus = v.union(
   v.literal("REGISTERING"),
@@ -54,7 +53,8 @@ export default defineSchema({
     failedPinCount: v.optional(v.number()),
     lockLevel: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
-    lastMode: v.optional(mode),
+    // Left over from the landlord/tenant mode switch the single home replaced.
+    lastMode: v.optional(v.union(v.literal("landlord"), v.literal("tenant"))),
     createdAt: v.number(),
     seeded: v.optional(v.boolean()),
   }).index("by_phone", ["phone"]),

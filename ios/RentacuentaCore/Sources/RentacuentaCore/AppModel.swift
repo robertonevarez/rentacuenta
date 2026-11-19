@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Owns the session and which home screen ("Cobros" or "Mi renta") is showing.
+/// Owns the session and the signed-in person's roles (`me`).
 @MainActor
 @Observable
 public final class AppModel {
@@ -12,14 +12,12 @@ public final class AppModel {
   public private(set) var phase: Phase = .launching
   public private(set) var token: String?
   public private(set) var me: MeInfo?
-  public private(set) var mode: AppMode = .landlord
   /// Shown once on the welcome screen after a forced sign-out.
   public var notice: String?
 
   public let api: any RentacuentaAPI
   public let isDemo: Bool
   private let store: any SessionStore
-  private var modeChosen = false
   @ObservationIgnored private var meTask: Task<Void, Never>?
 
   public init(api: any RentacuentaAPI, store: any SessionStore, isDemo: Bool = false) {
@@ -31,7 +29,7 @@ public final class AppModel {
   public func start() {
     guard phase == .launching else { return }
     if let saved = store.load() {
-      enter(token: saved, user: nil)
+      enter(token: saved)
     } else {
       phase = .signedOut
     }
@@ -40,18 +38,11 @@ public final class AppModel {
   public func didAuthenticate(_ auth: AuthSuccess) {
     try? store.save(auth.sessionToken)
     notice = nil
-    enter(token: auth.sessionToken, user: auth.user)
+    enter(token: auth.sessionToken)
   }
 
-  private func enter(token: String, user: UserSummary?) {
+  private func enter(token: String) {
     self.token = token
-    modeChosen = false
-    if let lastMode = user?.lastMode {
-      mode = lastMode
-      modeChosen = true
-    } else {
-      mode = .landlord
-    }
     phase = .signedIn
     watchMe(token: token)
   }
@@ -61,32 +52,12 @@ public final class AppModel {
     meTask = Task { [weak self, api] in
       do {
         for try await info in api.me(token: token) {
-          self?.apply(me: info)
+          self?.me = info
         }
       } catch {
         self?.handle(error)
       }
     }
-  }
-
-  func apply(me info: MeInfo) {
-    me = info
-    guard !modeChosen else { return }
-    modeChosen = true
-    mode = Self.initialMode(for: info)
-  }
-
-  /// lastMode wins; otherwise someone who is only a tenant opens "Mi renta" and everyone else "Cobros".
-  public static func initialMode(for info: MeInfo) -> AppMode {
-    if let last = info.user.lastMode { return last }
-    return info.isTenant && !info.isLandlord ? .tenant : .landlord
-  }
-
-  public func switchMode(to newMode: AppMode) async {
-    mode = newMode
-    modeChosen = true
-    guard let token else { return }
-    do { try await api.setMode(token: token, mode: newMode) } catch { handle(error) }
   }
 
   public func logOut() async {
@@ -109,8 +80,6 @@ public final class AppModel {
     store.clear()
     token = nil
     me = nil
-    mode = .landlord
-    modeChosen = false
     self.notice = notice
     phase = .signedOut
   }

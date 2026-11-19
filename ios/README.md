@@ -1,6 +1,6 @@
 # rentacuenta iOS
 
-SwiftUI app (landlord and tenant modes) plus the `RentacuentaCore` Swift package with the models, formatting, validation, view models and backend protocol.
+SwiftUI app (one home for landlords and tenants) plus the `RentacuentaCore` Swift package with the models, formatting, validation, view models and backend protocol.
 
 ## Setup
 
@@ -23,7 +23,7 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta \
 
 Building the UI test target also runs `scripts/check-design-tokens.sh`, so `xcodebuild test` fails on a design rule violation.
 
-The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease>`. The seeded landlord signs in with phone `5512345678` and SMS code `123456` (the fake backend, like the dev backend's static SMS mode, accepts `123456` for every phone).
+The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease|tenant|both>` (`tenant`: Roberto pays María Fernández's rent; `both`: he also collects Ana's). The seeded user signs in with phone `5512345678` and SMS code `123456` (the fake backend, like the dev backend's static SMS mode, accepts `123456` for every phone).
 
 ## Design system
 

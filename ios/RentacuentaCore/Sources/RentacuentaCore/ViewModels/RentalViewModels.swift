@@ -1,12 +1,13 @@
 import Foundation
 import Observation
 
-/// The "Rentas" tab: every active rental, and units that have no one renting them.
+/// The "Rentas" tab: the rentals you collect, the ones you pay, and units no one is renting.
 @MainActor
 @Observable
 public final class RentasViewModel {
   public internal(set) var leases: [LeaseItem]?
   public internal(set) var units: [UnitItem]?
+  public internal(set) var paying: [TenantRental]?
   public private(set) var errorMessage: String?
 
   private let session: SessionContext
@@ -14,7 +15,7 @@ public final class RentasViewModel {
 
   public init(session: SessionContext) { self.session = session }
 
-  public var isLoaded: Bool { leases != nil && units != nil }
+  public var isLoaded: Bool { leases != nil && units != nil && paying != nil }
 
   public var rentals: [LeaseItem] {
     (leases ?? []).filter { $0.status == "active" }
@@ -23,12 +24,25 @@ public final class RentasViewModel {
 
   public var freeUnits: [UnitItem] { (units ?? []).filter { !$0.archived && $0.activeLeaseId == nil } }
 
-  public var isEmpty: Bool { isLoaded && rentals.isEmpty && freeUnits.isEmpty }
+  public var payingRentals: [TenantRental] { paying ?? [] }
+
+  public var isEmpty: Bool { isLoaded && rentals.isEmpty && freeUnits.isEmpty && payingRentals.isEmpty }
+
+  /// Section labels only when both kinds are on screen.
+  public var labelsSections: Bool { !rentals.isEmpty && !payingRentals.isEmpty }
 
   /// "Depto 3 · día 5", or the start date for a rental that hasn't begun.
   public static func detail(for lease: LeaseItem, today: String = MXDate.string(from: Date())) -> String {
-    if lease.startDate > today { return "\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))" }
-    return "\(lease.unitLabel) · día \(lease.dueDay)"
+    detail(unitLabel: lease.unitLabel, dueDay: lease.dueDay, startDate: lease.startDate, today: today)
+  }
+
+  public static func detail(for rental: TenantRental, today: String = MXDate.string(from: Date())) -> String {
+    detail(unitLabel: rental.unitLabel, dueDay: rental.dueDay, startDate: rental.startDate, today: today)
+  }
+
+  private static func detail(unitLabel: String, dueDay: Int, startDate: String, today: String) -> String {
+    if startDate > today { return "\(unitLabel) · empieza el \(MXDate.short(startDate))" }
+    return "\(unitLabel) · día \(dueDay)"
   }
 
   public func start() {
@@ -37,12 +51,14 @@ public final class RentasViewModel {
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
     queries.add(api.leases(token: token), onValue: { [weak self] in self?.leases = $0 }, onError: fail)
     queries.add(api.units(token: token), onValue: { [weak self] in self?.units = $0 }, onError: fail)
+    queries.add(api.tenantRentals(token: token), onValue: { [weak self] in self?.paying = $0 }, onError: fail)
   }
 
   public func stop() { queries.cancel() }
 }
 
-/// One rental: its terms and a strip of the last twelve months.
+/// One rental, collected (`lease`) or paid (`paidRental`): its terms and a strip of the last
+/// twelve months.
 @MainActor
 @Observable
 public final class RentalDetailViewModel {
@@ -62,7 +78,10 @@ public final class RentalDetailViewModel {
   }
 
   public let leaseId: String
+  /// True for a rental the signed-in person pays.
+  public let isPaying: Bool
   public internal(set) var lease: LeaseItem?
+  public internal(set) var paidRental: TenantRental?
   public internal(set) var charges: [LeaseCharge]?
   public private(set) var leasesLoaded = false
   public private(set) var errorMessage: String?
@@ -71,14 +90,15 @@ public final class RentalDetailViewModel {
   private let today: String
   @ObservationIgnored private let queries = LiveQueries()
 
-  public init(session: SessionContext, leaseId: String, today: Date = Date()) {
+  public init(session: SessionContext, leaseId: String, isPaying: Bool = false, today: Date = Date()) {
     self.session = session
     self.leaseId = leaseId
+    self.isPaying = isPaying
     self.today = MXDate.string(from: today)
   }
 
   /// The rental ended or was removed while the screen was open.
-  public var isGone: Bool { leasesLoaded && lease == nil }
+  public var isGone: Bool { leasesLoaded && lease == nil && paidRental == nil }
 
   /// The twelve months ending with the current one, oldest first.
   public var months: [Month] {
@@ -111,6 +131,17 @@ public final class RentalDetailViewModel {
     guard !queries.isRunning else { return }
     let api = session.api, token = session.token, id = leaseId
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    if isPaying {
+      queries.add(
+        api.tenantRentals(token: token),
+        onValue: { [weak self] rentals in
+          let rental = rentals.first { $0.leaseId == id }
+          self?.paidRental = rental
+          self?.charges = rental?.charges
+          self?.leasesLoaded = true
+        }, onError: fail)
+      return
+    }
     queries.add(
       api.leases(token: token),
       onValue: { [weak self] leases in

@@ -19,7 +19,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 ## Stack
 - **Convex** is the source of truth. It holds the data and runs the daily jobs, the Pey calls, the signed webhook (Standard Webhooks) and the score.
 - There are two Convex deployments, dev and prod. Each gets its own Pey API key and webhook URL, if Pey allows two keys.
-- **iOS app** in SwiftUI with the Convex Swift client. It is one app with a landlord mode and a tenant mode. The project is generated with XcodeGen, and the logic lives in a `RentacuentaCore` Swift package. It reaches the demo iPhones by direct install from this Mac (development signing, valid up to a year). Xcode Cloud building to TestFlight is added later, once Roberto creates the App Store Connect app record (decided 2026-11-17).
+- **iOS app** in SwiftUI with the Convex Swift client. It is one app for landlords and tenants, with no modes to switch (decided 2026-11-19). The project is generated with XcodeGen, and the logic lives in a `RentacuentaCore` Swift package. It reaches the demo iPhones by direct install from this Mac (development signing, valid up to a year). Xcode Cloud building to TestFlight is added later, once Roberto creates the App Store Connect app record (decided 2026-11-17).
 - Both demo phones are iPhones.
 - **Web** in Next.js on Vercel, with plain CSS, rendered on the server:
   - the tenant page (`/t/<token>`);
@@ -95,6 +95,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 - The look is neutral monochrome, black ink on white/neutral gray (decided 2026-11-19, replacing the warm ivory palette, which had replaced añil `#3D35B5` the same day): no hue outside status (R = G = B), near-black canvas with dark gray rows in dark mode, ink primary buttons with white text (inverted in dark mode), and status as the only color. Layout and type are still inspired by the Claude apps. Display type is the Lora serif and everything else is Allo, both under the SIL OFL, on iOS and the web. Inspired by, not copied: no Anthropic logos, marks, fonts or accent color.
 - Centered and simple (decided 2026-11-19): sign-in, question flows and empty states are centered; native list rows stay leading-aligned. One primary action per screen, no repeated labels, one-line helper text. The web is one centered 38rem column. Every button is Allo medium (500). Rules and sources in docs/design-system.md ("Layout: centered", "Simplicity rules").
 - Status is always said in words, never by color alone: on Cobros by the section and detail line ("Por cobrar", "3 días tarde", "Pagado"), elsewhere as a word on a tinted badge.
+- One home, no modes (decided 2026-11-19, replacing the landlord and tenant modes of the overhaul below): the same three tabs for everyone, Inicio, Rentas and Cuenta. Inicio stacks "Tu renta" (rents you pay) above "Cobros" (rents you collect), each only when it applies; someone with neither picks "Cobro una renta" or "Pago una renta" (the landlord adds you with your celular, or you invite them). Rentas lists both kinds and opens the same detail screen. Cuenta shows the CLABE only to someone who collects. `auth.setMode` and `users.lastMode` are gone (the field stays in the schema, unused, for old rows); tenants read their rentals with `charges.listForTenant`.
 - Main app overhaul (decided 2026-11-19, before milestone 2): a calm, left-aligned ledger. A native tab bar with three tabs (landlord: Cobros, Rentas, Cuenta; tenant: Mi renta, Historial, Cuenta) replaces the old "no tab bar" rule and the Cuenta sheet; someone who is both switches mode in the Cuenta tab. The signed-in tabs are a flat canvas (one background, thin dividers, no grouped cards) in the same monochrome palette, with color only for late rows. One "Nueva renta" flow (unit, tenant, celular, rent, pay day, account) replaces the separate unit, tenant and contract forms as the main way to add; a new rental starts on the 1st of next month when this month's pay day has passed. Details in docs/design-system.md ("Main app: a calm ledger").
 - The app says "casero" and uses "tú", except on the lender report.
 - The "Cobrar ahora" sheet stays at half height, so the room can watch the row turn green behind it.
@@ -129,7 +130,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
    - PDF receipts;
    - live payment #1.
 3. **Tenant and score:**
-   - tenant mode;
+   - the tenant side of Inicio and Rentas ("Pagar", score, sharing);
    - the tenant web page;
    - the score;
    - share links and the lender report;

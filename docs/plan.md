@@ -33,7 +33,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 
 **Status (2026-11-19): done, tagged `milestone-1`.** Beyond the list: phone + SMS code sign-in (static code 123456 until an SMS provider is chosen), one input per screen, the monochrome palette with Lora 500 headings, the animated welcome backdrop, and every common Mexican phone format accepted. Still open from this milestone: the latest web changes are not deployed to rentacuenta.com yet.
 
-**Main app overhaul (2026-11-19, before milestone 2): done.** Tab bar (Cobros, Rentas, Cuenta / Mi renta, Historial, Cuenta), flat left-aligned ledger on Cobros with live-payment animation, one "Nueva renta" flow, Rentas tab and rental detail with a twelve-month strip (`charges.listForLease`), Cuenta tab with the CLABE. "Cobrar ahora" and "Compartir enlace" on the rental detail come with milestones 2 and 3.
+**Main app overhaul (2026-11-19, before milestone 2): done.** Tab bar (Inicio, Rentas, Cuenta for everyone; the landlord and tenant modes were dropped the same day for one home that stacks "Tu renta" over "Cobros", with `charges.listForTenant`), flat left-aligned ledger on Cobros with live-payment animation, one "Nueva renta" flow, Rentas tab and rental detail with a twelve-month strip (`charges.listForLease`), Cuenta tab with the CLABE. "Cobrar ahora" and "Compartir enlace" on the rental detail come with milestones 2 and 3.
 
 ### 2. Charging (Nov 23-28)
 - The daily jobs: midnight and 08:07, with charge creation, late marking, expiry and reminders.
@@ -43,7 +43,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 - **Live payment #1** (0.01 pesos), if the Pey key is active.
 
 ### 3. Tenant and score (Nov 29-Dec 4)
-- iOS tenant mode: "Mi renta", history, score, next due date, share links (create and revoke).
+- iOS tenant side (in Inicio, Rentas and Cuenta; "Tu renta" with the next due date and history is done): "Pagar", score, share links (create and revoke).
 - Web: the tenant page `/t/[token]` with live updates, and the lender report `/r/[token]` with link previews, plus `/r/ejemplo`.
 - The rent score, declared payments, "Generar nuevo enlace", and the tenant-invites-landlord flow (`/i/[token]`).
 - **Live payment #2.**

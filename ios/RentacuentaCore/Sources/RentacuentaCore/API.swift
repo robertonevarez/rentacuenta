@@ -9,12 +9,13 @@ public protocol RentacuentaAPI: Sendable {
   func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess
   func logOut(token: String) async throws
   func me(token: String) -> AsyncThrowingStream<MeInfo, Error>
-  func setMode(token: String, mode: AppMode) async throws
 
   func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
   /// The lease's last 12 charges, newest first.
   func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error>
   func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error>
+  /// Rentals the signed-in person pays.
+  func tenantRentals(token: String) -> AsyncThrowingStream<[TenantRental], Error>
   func createLease(token: String, lease: NewLease) async throws -> String
 
   func units(token: String) -> AsyncThrowingStream<[UnitItem], Error>
@@ -34,9 +35,9 @@ public enum ConvexFunction {
   public static let completeSignUp = "auth:completeSignUp"
   public static let logOut = "auth:logOut"
   public static let me = "auth:me"
-  public static let setMode = "auth:setMode"
   public static let chargesForLandlord = "charges:listForLandlord"
   public static let chargesForLease = "charges:listForLease"
+  public static let chargesForTenant = "charges:listForTenant"
   public static let leasesList = "leases:list"
   public static let leasesCreate = "leases:create"
   public static let unitsList = "units:list"
@@ -84,11 +85,6 @@ public struct ConvexAPI: RentacuentaAPI {
     transport.subscribe(ConvexFunction.me, args: ["sessionToken": .string(token)])
   }
 
-  public func setMode(token: String, mode: AppMode) async throws {
-    let _: WireNull? = try await transport.mutation(
-      ConvexFunction.setMode, args: ["sessionToken": .string(token), "mode": .string(mode.rawValue)])
-  }
-
   public func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error> {
     var args: WireArgs = ["sessionToken": .string(token)]
     if let period { args["period"] = .string(period) }
@@ -102,6 +98,10 @@ public struct ConvexAPI: RentacuentaAPI {
 
   public func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error> {
     transport.subscribe(ConvexFunction.leasesList, args: ["sessionToken": .string(token)])
+  }
+
+  public func tenantRentals(token: String) -> AsyncThrowingStream<[TenantRental], Error> {
+    transport.subscribe(ConvexFunction.chargesForTenant, args: ["sessionToken": .string(token)])
   }
 
   public func createLease(token: String, lease: NewLease) async throws -> String {

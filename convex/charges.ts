@@ -1,9 +1,23 @@
 import { v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { assertOwned, requireUser } from "./lib/auth";
 import { storedToday } from "./lib/appState";
 import { badgeFor } from "./lib/status";
 import { periodOf } from "./lib/time";
+
+function projectHistory(charge: Doc<"charges">) {
+  return {
+    _id: charge._id,
+    period: charge.period,
+    dueDate: charge.dueDate,
+    amountCentavos: charge.amountCentavos,
+    status: charge.status,
+    paidVia: charge.paidVia,
+    paidDate: charge.paidDate,
+    badge: badgeFor(charge),
+  };
+}
 
 /** Landlord home ("Cobros"). Never includes score data. */
 export const listForLandlord = query({
@@ -62,15 +76,51 @@ export const listForLease = query({
       .withIndex("by_lease_period", (q) => q.eq("leaseId", args.leaseId))
       .order("desc")
       .take(12);
-    return charges.map((charge) => ({
-      _id: charge._id,
-      period: charge.period,
-      dueDate: charge.dueDate,
-      amountCentavos: charge.amountCentavos,
-      status: charge.status,
-      paidVia: charge.paidVia,
-      paidDate: charge.paidDate,
-      badge: badgeFor(charge),
-    }));
+    return charges.map(projectHistory);
+  },
+});
+
+/**
+ * Rentals the signed-in person pays: every active lease on a tenant row linked to their account,
+ * with the last 12 charges, newest first. Never includes the landlord's phone or CLABE.
+ */
+export const listForTenant = query({
+  args: { sessionToken: v.string() },
+  handler: async (ctx, { sessionToken }) => {
+    const user = await requireUser(ctx, sessionToken);
+    const tenantRows = await ctx.db
+      .query("tenants")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .collect();
+    const rentals = [];
+    for (const tenant of tenantRows) {
+      const leases = await ctx.db
+        .query("leases")
+        .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+        .collect();
+      for (const lease of leases) {
+        if (lease.status !== "active") continue;
+        const [unit, landlord, charges] = await Promise.all([
+          ctx.db.get(lease.unitId),
+          ctx.db.get(lease.landlordId),
+          ctx.db
+            .query("charges")
+            .withIndex("by_lease_period", (q) => q.eq("leaseId", lease._id))
+            .order("desc")
+            .take(12),
+        ]);
+        rentals.push({
+          leaseId: lease._id,
+          unitLabel: unit?.label ?? "",
+          landlordName: landlord?.name ?? "",
+          rentCentavos: lease.rentCentavos,
+          dueDay: lease.dueDay,
+          startDate: lease.startDate,
+          charges: charges.map(projectHistory),
+        });
+      }
+    }
+    rentals.sort((a, b) => a.unitLabel.localeCompare(b.unitLabel, "es"));
+    return rentals;
   },
 });

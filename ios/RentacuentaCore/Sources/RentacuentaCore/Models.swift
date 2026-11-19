@@ -1,23 +1,17 @@
 import Foundation
 
-public enum AppMode: String, Codable, Sendable, CaseIterable {
-  case landlord, tenant
-}
-
 public struct UserSummary: Decodable, Sendable, Equatable, Identifiable {
   public let id: String
   public let phone: String
   public let name: String
-  public let lastMode: AppMode?
 
-  public init(id: String, phone: String, name: String, lastMode: AppMode? = nil) {
+  public init(id: String, phone: String, name: String) {
     self.id = id
     self.phone = phone
     self.name = name
-    self.lastMode = lastMode
   }
 
-  enum CodingKeys: String, CodingKey { case id = "_id", phone, name, lastMode }
+  enum CodingKeys: String, CodingKey { case id = "_id", phone, name }
 }
 
 public struct AuthSuccess: Decodable, Sendable, Equatable {
@@ -427,6 +421,47 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
 
   public var badge: Badge { Badge(status: status, paidVia: paidVia) }
 }
+
+/// A rental the signed-in person pays, from `charges.listForTenant`, with its last 12 charges
+/// newest first. It never carries the landlord's phone or CLABE.
+public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
+  public let leaseId: String
+  public let unitLabel: String
+  public let landlordName: String
+  public let rentCentavos: Int
+  public let dueDay: Int
+  public let startDate: String
+  public let charges: [LeaseCharge]
+
+  public var id: String { leaseId }
+
+  public init(
+    leaseId: String, unitLabel: String, landlordName: String, rentCentavos: Int, dueDay: Int, startDate: String,
+    charges: [LeaseCharge] = []
+  ) {
+    self.leaseId = leaseId
+    self.unitLabel = unitLabel
+    self.landlordName = landlordName
+    self.rentCentavos = rentCentavos
+    self.dueDay = dueDay
+    self.startDate = startDate
+    self.charges = charges
+  }
+
+  enum CodingKeys: String, CodingKey { case leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, charges }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    leaseId = try c.decode(String.self, forKey: .leaseId)
+    unitLabel = try c.decode(String.self, forKey: .unitLabel)
+    landlordName = try c.decode(String.self, forKey: .landlordName)
+    rentCentavos = try c.wireInt(.rentCentavos)
+    dueDay = try c.wireInt(.dueDay)
+    startDate = try c.decode(String.self, forKey: .startDate)
+    charges = try c.decode([LeaseCharge].self, forKey: .charges)
+  }
+}
+
 public struct NewLease: Sendable, Equatable {
   public var unitId: String
   public var tenantId: String

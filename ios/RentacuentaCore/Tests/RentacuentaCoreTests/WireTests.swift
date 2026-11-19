@@ -20,10 +20,10 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
   @Test func verifySuccesses() throws {
     let outcome = try decode(
       VerifyOutcome.self,
-      #"{"ok":true,"status":"signedIn","sessionToken":"abc","user":{"_id":"u1","phone":"5512345678","name":"Roberto","lastMode":"tenant"}}"#)
+      #"{"ok":true,"status":"signedIn","sessionToken":"abc","user":{"_id":"u1","phone":"5512345678","name":"Roberto"}}"#)
     #expect(
       outcome
-        == .signedIn(AuthSuccess(sessionToken: "abc", user: UserSummary(id: "u1", phone: "5512345678", name: "Roberto", lastMode: .tenant))))
+        == .signedIn(AuthSuccess(sessionToken: "abc", user: UserSummary(id: "u1", phone: "5512345678", name: "Roberto"))))
     #expect(
       try decode(VerifyOutcome.self, #"{"ok":true,"status":"needsName","signupToken":"tok"}"#) == .needsName(signupToken: "tok"))
   }
@@ -80,8 +80,17 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
       MeInfo.self,
       #"{"user":{"_id":"u1","phone":"5512345678","name":"Roberto"},"isLandlord":true,"isTenant":false,"pendingInvites":[{"_id":"i1","fromName":"Ana","unitLabel":"Depto 3","rentCentavos":1250000,"dueDay":5,"startDate":"2026-12-01","expiresAt":1}]}"#
     )
-    #expect(me.isLandlord && me.user.lastMode == nil)
+    #expect(me.isLandlord && me.user.name == "Roberto")
     #expect(me.pendingInvites.first?.rentCentavos == 1_250_000)
+  }
+
+  @Test func tenantRentals() throws {
+    let rentals = try decode(
+      [TenantRental].self,
+      #"[{"leaseId":"l1","unitLabel":"Casa Coyoacán","landlordName":"María","rentCentavos":980000.0,"dueDay":5.0,"startDate":"2026-01-01","charges":[{"_id":"c1","period":"2026-11","dueDate":"2026-11-05","amountCentavos":980000.0,"status":"paid","paidVia":"codi","paidDate":"2026-11-03","badge":"Pagado"}]}]"#
+    )
+    #expect(rentals[0].rentCentavos == 980_000 && rentals[0].dueDay == 5)
+    #expect(rentals[0].charges[0].status == .paid && rentals[0].charges[0].paidDate == "2026-11-03")
   }
 }
 
@@ -136,10 +145,11 @@ final class RecordingTransport: ConvexTransport, @unchecked Sendable {
   @Test func voidMutationsAcceptNull() async throws {
     let transport = RecordingTransport(response: "null")
     let api = ConvexAPI(transport: transport, deviceLabel: "iPhone")
-    try await api.setMode(token: "tok", mode: .tenant)
     try await api.logOut(token: "tok")
-    #expect(transport.calls.map(\.name) == ["auth:setMode", "auth:logOut"])
-    #expect(transport.calls[0].args["mode"] == .string("tenant"))
+    #expect(transport.calls.map(\.name) == ["auth:logOut"])
+    _ = api.tenantRentals(token: "tok")
+    #expect(transport.calls[1].name == "charges:listForTenant")
+    #expect(transport.calls[1].args == ["sessionToken": .string("tok")])
   }
 
   @Test func verifyCodeAddsDeviceLabel() async throws {

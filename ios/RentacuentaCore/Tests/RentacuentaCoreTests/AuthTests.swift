@@ -116,7 +116,6 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     #expect(model.phase == .signedIn)
     #expect(store.load() == auth.sessionToken)
     #expect(await eventually { model.me?.isLandlord == true })
-    #expect(model.mode == .landlord)
   }
 
   @Test func unauthorizedSignsOut() async {
@@ -138,25 +137,16 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     #expect(await eventually { model.phase == .signedOut })
   }
 
-  @Test func modeSwitchAndLogout() async {
+  @Test func logoutSignsOut() async {
     let api = FakeAPI()
     let store = InMemorySessionStore(token: api.makeSession())
     let model = AppModel(api: api, store: store)
     model.start()
-    await model.switchMode(to: .tenant)
-    #expect(model.mode == .tenant)
+    #expect(await eventually { model.me != nil })
     await model.logOut()
     #expect(model.phase == .signedOut)
     #expect(model.notice == nil)
+    #expect(model.me == nil)
     #expect(store.load() == nil)
-  }
-
-  @Test func initialMode() {
-    let user = UserSummary(id: "u", phone: "5512345678", name: "R")
-    #expect(AppModel.initialMode(for: MeInfo(user: user, isLandlord: false, isTenant: true)) == .tenant)
-    #expect(AppModel.initialMode(for: MeInfo(user: user, isLandlord: true, isTenant: true)) == .landlord)
-    #expect(AppModel.initialMode(for: MeInfo(user: user, isLandlord: false, isTenant: false)) == .landlord)
-    let tenantLast = UserSummary(id: "u", phone: "5512345678", name: "R", lastMode: .tenant)
-    #expect(AppModel.initialMode(for: MeInfo(user: tenantLast, isLandlord: true, isTenant: true)) == .tenant)
   }
 }

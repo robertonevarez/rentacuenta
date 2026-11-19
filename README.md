@@ -8,7 +8,7 @@ Rent payments over CoDi (via the Pey API) become a bank-confirmed rent history a
 
 - `convex/` backend: data, scheduled jobs, Pey calls, webhook, rent score
 - `web/` Next.js site on Vercel: landing page, tenant page, lender report
-- `ios/` SwiftUI app (landlord and tenant modes), generated with XcodeGen
+- `ios/` SwiftUI app (one home for landlords and tenants), generated with XcodeGen
 - `docs/` decisions and architecture
 
 ## Requirements

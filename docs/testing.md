@@ -12,7 +12,7 @@
 
 ## iOS
 - One simulator and one build at a time (8 GB RAM). Shut the simulator down when done.
-- Simulator automation with AXe; the fake backend is enabled with `-useFakeBackend -fakeSeed empty|landlord|landlordWithLease`.
+- Simulator automation with AXe; the fake backend is enabled with `-useFakeBackend -fakeSeed empty|landlord|landlordWithLease|tenant|both`.
 - Real phone: `ios/scripts/install-device.sh` (Debug, dev backend).
 
 ## Ports

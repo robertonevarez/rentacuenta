@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { SESSION_TTL_MS, requireUser, requireUserForWrite } from "./lib/auth";
+import { SESSION_TTL_MS, requireUser } from "./lib/auth";
 import { constantTimeEqual, newSessionToken, sha256Hex } from "./lib/crypto";
 import { smsMode, smsStaticCode } from "./lib/env";
 import { appError } from "./lib/errors";
@@ -16,12 +16,11 @@ import {
   newCode,
 } from "./lib/smsCode";
 import { isValidPhone, normalizePhone } from "./lib/validation";
-import { mode } from "./schema";
 
 const HOUR_MS = 60 * 60_000;
 
 function publicUser(user: Doc<"users">) {
-  return { _id: user._id, phone: user.phone, name: user.name, lastMode: user.lastMode };
+  return { _id: user._id, phone: user.phone, name: user.name };
 }
 
 async function createSession(ctx: MutationCtx, userId: Id<"users">, deviceLabel?: string) {
@@ -226,11 +225,3 @@ export const me = query({
   },
 });
 
-export const setMode = mutation({
-  args: { sessionToken: v.string(), mode },
-  handler: async (ctx, args) => {
-    const user = await requireUserForWrite(ctx, args.sessionToken);
-    await ctx.db.patch(user._id, { lastMode: args.mode });
-    return null;
-  },
-});

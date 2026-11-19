@@ -19,6 +19,7 @@ describe("authorization", () => {
     await expect(t.query(api.leases.list, bad)).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.query(api.bankAccounts.listMine, bad)).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.query(api.charges.listForLandlord, bad)).rejects.toThrow("NO_AUTORIZADO");
+    await expect(t.query(api.charges.listForTenant, bad)).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.query(api.appState.today, bad)).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.mutation(api.units.create, { ...bad, label: "x" })).rejects.toThrow("NO_AUTORIZADO");
   });
@@ -116,6 +117,32 @@ describe("authorization", () => {
     await expect(
       t.mutation(api.devtools.simulatePayment, { sessionToken: stranger.token, attemptId }),
     ).rejects.toThrow("NO_ENCONTRADO");
+  });
+
+  test("a tenant sees the rentals they pay, without the landlord's phone or CLABE", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { rentCentavos: 1_250_000, dueDay: 5 });
+    const tenant = await signUp(t, { phone: a.tenantPhone, name: "Ana López" });
+    const rentals = await t.query(api.charges.listForTenant, { sessionToken: tenant.token });
+    expect(rentals).toHaveLength(1);
+    expect(rentals[0]).toMatchObject({
+      leaseId: a.leaseId,
+      unitLabel: "Depto 3",
+      landlordName: "Roberto",
+      rentCentavos: 1_250_000,
+      dueDay: 5,
+    });
+    expect(rentals[0].charges.length).toBeGreaterThan(0);
+    const json = JSON.stringify(rentals);
+    expect(json).not.toContain(a.landlord.phone);
+    expect(json).not.toMatch(/clabe/i);
+
+    expect(await t.query(api.charges.listForTenant, { sessionToken: a.landlord.token })).toEqual([]);
+    const stranger = await signUp(t);
+    expect(await t.query(api.charges.listForTenant, { sessionToken: stranger.token })).toEqual([]);
+
+    await t.mutation(api.leases.end, { sessionToken: a.landlord.token, leaseId: a.leaseId });
+    expect(await t.query(api.charges.listForTenant, { sessionToken: tenant.token })).toEqual([]);
   });
 
   test("landlord rows never carry score data", async () => {
