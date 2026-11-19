@@ -4,6 +4,7 @@
 #   scripts/chrome-testing.sh          start (no-op if already running)
 #   scripts/chrome-testing.sh stop     stop it
 #
+# Agents: run this as a background job; a normal tool call stops Chrome when it returns.
 # Then drive it with: agent-browser --cdp 9333 open http://localhost:3100
 # The built-in Factory browser pane can't change the viewport, so web checks use this instead.
 set -euo pipefail
