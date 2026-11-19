@@ -218,7 +218,7 @@ struct InicioView: View {
   private func accountAlert(_ account: BankAccount) -> some View {
     Section {
       VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-        ErrorText(message: account.errorMessage ?? account.status.explanation)
+        ErrorText(message: account.status.explanation)
         Button("Registrar otra CLABE") { sheet = .clabe }
           .buttonFont()
           .accessibilityIdentifier("account.retry")
@@ -263,7 +263,7 @@ struct PayingHelpView: View {
       List {
         Section {
           LeadingHeader(
-            title: "Tu casero te agrega",
+            title: "Tu arrendador te agrega",
             message: "Pídele que agregue tu renta en rentacuenta con tu celular. En cuanto lo haga, la verás en Inicio.")
             .canvasBlock()
         }
@@ -274,7 +274,7 @@ struct PayingHelpView: View {
         }
         Section {
           ShareLink(item: invite) {
-            Text("Invitar a mi casero").foregroundStyle(Palette.onInk)
+            Text("Invitar a mi arrendador").foregroundStyle(Palette.onInk)
           }
           .primaryActionStyle()
           .accessibilityIdentifier("paying.invite")

@@ -16,7 +16,7 @@ describe("landing page", () => {
 
   it("explains the score as a demo model, not a credit score", () => {
     expect(html).toContain("modelo de demostración");
-    expect(html).toContain("No es un puntaje de buró de crédito");
+    expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
   it("marks unfinished pieces as Próximamente and names the Banxico date", () => {

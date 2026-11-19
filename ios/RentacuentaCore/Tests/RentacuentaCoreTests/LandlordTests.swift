@@ -84,7 +84,7 @@ import Testing
     #expect(detail(row(.late), "2026-11-09") == .init(text: "Depto 3 · 4 días tarde", isLate: true))
     #expect(detail(row(.late, due: "2026-11-08"), "2026-11-09") == .init(text: "Depto 3 · 1 día tarde", isLate: true))
     #expect(detail(row(.paid, paid: "2026-11-04", via: "codi"), "2026-11-09").text == "Depto 3 · pagó el 4 nov")
-    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · declarado")
+    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · pagado sin CoDi")
   }
 
   @Test func failedAccountIsTheOnlyAccountBanner() {
@@ -218,7 +218,7 @@ import Testing
     vm.tenantChoice = .new
     #expect(vm.step(after: .tenant) == .tenantName)
     vm.tenantPhone = "5511112222"
-    #expect(vm.phoneHint == "Ya tienes a Luis con ese teléfono. Regresa y elígelo de la lista.")
+    #expect(vm.phoneHint == "Ya tienes a Luis con ese celular. Regresa y elígelo de la lista.")
     #expect(!vm.canContinue(.tenantPhone))
     vm.tenantChoice = .existing(tenantId)
     #expect(vm.step(after: .tenant) == .rent)
@@ -277,13 +277,13 @@ import Testing
     vm.name = "Ana López"
     #expect(vm.isNameValid)
     vm.phone = "55987"
-    #expect(vm.phoneHint == "El teléfono lleva 10 dígitos. Llevas 5.")
+    #expect(vm.phoneHint == "El celular lleva 10 dígitos. Llevas 5.")
     #expect(!vm.canSave)
     vm.phone = "5598765432"
     #expect(vm.phoneHint == nil)
     #expect(await vm.save() != nil)
     #expect(await vm.save() == nil)
-    #expect(vm.errorMessage == "Ya tienes un inquilino con ese teléfono.")
+    #expect(vm.errorMessage == "Ya tienes un inquilino con ese celular.")
   }
 
   @Test func addClabe() async {

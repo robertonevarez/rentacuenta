@@ -67,7 +67,7 @@ public final class AddTenantViewModel {
   public var phoneHint: String? {
     guard !phone.isEmpty, !Phone.isValid(phone) else { return nil }
     if phone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
-    return "El teléfono lleva 10 dígitos. Llevas \(phone.count)."
+    return "El celular lleva 10 dígitos. Llevas \(phone.count)."
   }
 
   public var isNameValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

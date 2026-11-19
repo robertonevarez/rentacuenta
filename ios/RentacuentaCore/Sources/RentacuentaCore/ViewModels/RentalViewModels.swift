@@ -287,11 +287,11 @@ public final class NewRentalViewModel {
 
   public var phoneHint: String? {
     if let duplicate = duplicateTenant {
-      return "Ya tienes a \(duplicate.name) con ese teléfono. Regresa y elígelo de la lista."
+      return "Ya tienes a \(duplicate.name) con ese celular. Regresa y elígelo de la lista."
     }
     guard !tenantPhone.isEmpty, !Phone.isValid(tenantPhone) else { return nil }
     if tenantPhone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
-    return "El teléfono lleva 10 dígitos. Llevas \(tenantPhone.count)."
+    return "El celular lleva 10 dígitos. Llevas \(tenantPhone.count)."
   }
 
   public var rentCentavos: Int? {

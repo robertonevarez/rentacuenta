@@ -18,10 +18,10 @@ struct AddUnitView: View {
         switch step {
         case .label:
           QuestionStep(
-            title: "Nombre de la unidad", message: "Por ejemplo, Depto 3.", actionTitle: "Continuar",
+            title: "Nombre de la propiedad", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", actionTitle: "Continuar",
             canContinue: vm.isLabelValid, identifier: "unit.label.next", action: next
           ) { focus in
-            TextField("Nombre", text: $vm.label, prompt: Text("Nombre de la unidad"))
+            TextField("Nombre", text: $vm.label, prompt: Text("Nombre de la propiedad"))
               .autocorrectionDisabled()
               .focused(focus)
               .accessibilityIdentifier("unit.label")
@@ -65,7 +65,7 @@ struct AddTenantView: View {
         switch step {
         case .name:
           QuestionStep(
-            title: "Nombre del inquilino", message: "Nombre completo.", actionTitle: "Continuar",
+            title: "Nombre del inquilino", message: "Nombre y apellidos.", actionTitle: "Continuar",
             canContinue: vm.isNameValid, identifier: "tenant.name.next", action: next
           ) { focus in
             TextField("Nombre", text: $vm.name, prompt: Text("Nombre y apellidos"))
@@ -77,10 +77,10 @@ struct AddTenantView: View {
           }
         case .phone:
           QuestionStep(
-            title: "Su teléfono", message: "Aquí le llegan los cobros de CoDi.", actionTitle: "Guardar",
+            title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", actionTitle: "Guardar",
             isLoading: vm.isSaving, canContinue: vm.canSave, identifier: "tenant.save", action: save
           ) { focus in
-            TextField("Teléfono", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
+            TextField("Celular", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
               .keyboardType(.numberPad)
               .textContentType(.telephoneNumber)
               .focused(focus)
@@ -135,7 +135,7 @@ struct AddClabeView: View {
           }
         case .holder:
           QuestionStep(
-            title: "Titular de la cuenta", message: "Como aparece en el banco.", actionTitle: "Continuar",
+            title: "Titular de la cuenta", message: "Como aparece en tu estado de cuenta.", actionTitle: "Continuar",
             canContinue: vm.isHolderValid, identifier: "clabe.holder.next", action: next
           ) { focus in
             TextField("Titular", text: $vm.holderName, prompt: Text("Nombre del titular"))
@@ -269,12 +269,12 @@ struct NewRentalView: View {
     switch step {
     case .unit:
       QuestionStep(
-        title: "¿Qué unidad?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
+        title: "¿Qué propiedad?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
         identifier: identifier(step), action: action
       ) { _ in
-        Picker("Unidad", selection: $vm.unitChoice) {
+        Picker("Propiedad", selection: $vm.unitChoice) {
           ForEach(vm.availableUnits) { Text($0.label).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
-          Text("Otra unidad").tag(NewRentalViewModel.Choice?.some(.new))
+          Text("Otra propiedad").tag(NewRentalViewModel.Choice?.some(.new))
         }
         .pickerStyle(.inline)
         .labelsHidden()
@@ -282,10 +282,10 @@ struct NewRentalView: View {
       }
     case .unitLabel:
       QuestionStep(
-        title: "¿Qué unidad rentas?", message: "Por ejemplo, Depto 3.", actionTitle: actionTitle(step),
+        title: "¿Qué propiedad rentas?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", actionTitle: actionTitle(step),
         canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { focus in
-        TextField("Unidad", text: $vm.unitLabel, prompt: Text("Nombre de la unidad"))
+        TextField("Propiedad", text: $vm.unitLabel, prompt: Text("Nombre de la propiedad"))
           .autocorrectionDisabled()
           .focused(focus)
           .accessibilityIdentifier("rental.unitLabel")
@@ -350,7 +350,7 @@ struct NewRentalView: View {
       }
     case .dueDay:
       QuestionStep(
-        title: "¿Qué día paga?", message: "Con 3 días de gracia. Si el mes es más corto, vence el último día.",
+        title: "¿Qué día paga?", message: "Tiene 3 días de tolerancia. Si el mes es más corto, vence el último día.",
         actionTitle: actionTitle(step), isLoading: vm.isLast(step) && vm.isSaving,
         canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { _ in

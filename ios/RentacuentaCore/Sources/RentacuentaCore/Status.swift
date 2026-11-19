@@ -19,7 +19,7 @@ public enum Badge: Sendable, Equatable {
   public var label: String {
     switch self {
     case .paid: return "Pagado"
-    case .paidDeclared: return "Pagado · declarado"
+    case .paidDeclared: return "Pagado · sin CoDi"
     case .pending: return "Pendiente"
     case .late: return "Atrasado"
     }

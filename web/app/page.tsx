@@ -9,7 +9,7 @@ const sampleCharges = [
 ];
 
 const scoreParts = [
-  { points: 40, title: "Pagar a tiempo", text: "Meses pagados a más tardar 3 días después del día de pago." },
+  { points: 40, title: "Pagar a tiempo", text: "Meses pagados dentro de los 3 días de tolerancia." },
   { points: 30, title: "Antigüedad", text: "Meses de historial, hasta 24." },
   { points: 20, title: "Racha actual", text: "Meses seguidos pagando a tiempo, hasta 12." },
   { points: 10, title: "Días de atraso", text: "Completo con 0 días de atraso en promedio, cero con 15 o más." },
@@ -28,7 +28,7 @@ export default function Home() {
               <h1>{PITCH}.</h1>
               <p className="lead">
                 Cada pago con CoDi queda confirmado por el banco y se vuelve un historial y un puntaje de renta que el
-                inquilino comparte con quien le preste.
+                inquilino comparte con un banco o una financiera.
               </p>
               <div className="actions">
                 <Link className="button primary" href="/r/ejemplo">
@@ -40,7 +40,7 @@ export default function Home() {
               </div>
             </div>
 
-            <aside className="ledger" aria-label="Ejemplo de la pantalla Cobros del casero">
+            <aside className="ledger" aria-label="Ejemplo de la pantalla Cobros del arrendador">
               <p className="eyebrow">Noviembre 2026</p>
               <p className="ledger-total">$12,500.00</p>
               <p className="ledger-sub">cobrado de $37,500.00</p>
@@ -70,8 +70,8 @@ export default function Home() {
             <h2 id="problema">El problema</h2>
             <p className="section-intro">
               Pagas la renta a tiempo durante años y, cuando pides un crédito, no cuenta. El efectivo o una
-              transferencia suelta no dejan una prueba que un prestamista pueda verificar. Y el casero cobra por mensaje
-              y revisa su banco a mano.
+              transferencia suelta no dejan una prueba que un banco pueda verificar. Y el arrendador cobra por WhatsApp y
+              revisa a mano su estado de cuenta.
             </p>
           </div>
         </section>
@@ -87,15 +87,15 @@ export default function Home() {
               <article className="card">
                 <h3>Si eres inquilino</h3>
                 <ol className="steps">
-                  <li>Pagas con CoDi desde tu app bancaria: una solicitud a tu celular o un código QR.</li>
+                  <li>Pagas con CoDi desde la app de tu banco: una solicitud a tu celular o un código QR.</li>
                   <li>El banco confirma el pago y queda en tu historial.</li>
                   <li>Ves tu puntaje de renta de 0 a 100 y qué lo forma.</li>
-                  <li>Lo compartes sólo si quieres, con un enlace que caduca en 30 días y puedes revocar.</li>
+                  <li>Lo compartes solo si quieres, con un enlace que vence en 30 días y que puedes revocar.</li>
                 </ol>
               </article>
 
               <article className="card">
-                <h3>Si eres casero</h3>
+                <h3>Si eres arrendador</h3>
                 <ol className="steps">
                   <li>Registras tu CLABE una vez.</li>
                   <li>
@@ -111,8 +111,8 @@ export default function Home() {
             </div>
 
             <p className="callout centered">
-              <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi liquida cada pago en la cuenta del casero; sólo
-              registramos la confirmación.
+              <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita cada pago directo en la cuenta del
+              arrendador; solo registramos la confirmación.
             </p>
           </div>
         </section>
@@ -136,11 +136,11 @@ export default function Home() {
             </ul>
             <p className="centered">
               <strong>80 o más</strong> es Excelente y <strong>60 a 79</strong> es Bueno. Con menos de 60, o menos de 3
-              meses de historial, está En construcción. Sólo cuentan los pagos confirmados con CoDi; un pago en
-              efectivo registrado a mano aparece como &ldquo;declarado&rdquo; y no cuenta.
+              meses de historial, está En construcción. Solo cuentan los pagos confirmados con CoDi; un pago en
+              efectivo registrado a mano aparece como &ldquo;sin CoDi&rdquo; y no cuenta.
             </p>
             <p className="note centered">
-              Es un modelo de demostración. No es un puntaje de buró de crédito ni una calificación oficial.
+              Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
             </p>
           </div>
         </section>
@@ -181,9 +181,9 @@ export default function Home() {
 
         <section className="section" aria-labelledby="reporte">
           <div className="wrap column centered">
-            <h2 id="reporte">El reporte para prestamistas</h2>
+            <h2 id="reporte">El reporte para bancos y financieras</h2>
             <p className="section-intro">
-              Meses pagados, fechas y puntaje, sin teléfonos ni datos del casero. Así lo ve un prestamista.
+              Meses pagados, fechas y puntaje, sin teléfonos ni datos del arrendador. Así lo ve un banco o una financiera.
             </p>
             <div className="actions">
               <Link className="button primary" href="/r/ejemplo">

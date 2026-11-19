@@ -163,7 +163,7 @@ import Testing
 @Suite struct StatusTests {
   @Test func badgeWords() {
     #expect(Badge(status: .paid, paidVia: "codi").label == "Pagado")
-    #expect(Badge(status: .paid, paidVia: "declared").label == "Pagado · declarado")
+    #expect(Badge(status: .paid, paidVia: "declared").label == "Pagado · sin CoDi")
     #expect(Badge(status: .scheduled, paidVia: nil).label == "Pendiente")
     #expect(Badge(status: .sent, paidVia: nil).label == "Pendiente")
     #expect(Badge(status: .expired, paidVia: nil).label == "Pendiente")
@@ -189,7 +189,7 @@ import Testing
   }
 
   @Test func errorCodes() {
-    #expect(Messages.forError(APIError.app(code: "UNIDAD_OCUPADA")) == "Esa unidad ya tiene un contrato activo.")
+    #expect(Messages.forError(APIError.app(code: "UNIDAD_OCUPADA")) == "Esa propiedad ya tiene un contrato activo.")
     #expect(Messages.forError(APIError.server(message: "boom")) == Messages.generic)
     #expect(APIError.app(code: "NO_AUTORIZADO").isUnauthorized)
   }

@@ -66,7 +66,7 @@ struct CuentaView: View {
       SectionLabel("Cuenta para cobrar")
     } footer: {
       if let account = list.first {
-        Text(account.errorMessage ?? account.status.explanation)
+        Text(account.status.explanation)
           .font(Typography.footnote)
           .foregroundStyle(Palette.inkSecondary)
       }

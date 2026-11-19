@@ -19,7 +19,7 @@ export default function ReporteEjemplo() {
           </p>
           <h1>Reporte de ejemplo</h1>
           <p className="lead">
-            El reporte que recibe un prestamista cuando el inquilino comparte su historial: meses pagados con CoDi,
+            El reporte que recibe un banco o una financiera cuando el inquilino comparte su historial: meses pagados con CoDi,
             fechas y el puntaje de renta explicado.
           </p>
           <div className="actions">

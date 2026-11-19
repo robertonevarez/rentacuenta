@@ -102,7 +102,7 @@ public final class CobrosViewModel {
   public static func detail(for row: ChargeRow, today: String) -> RowDetail {
     if row.status == .paid {
       let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
-      return RowDetail(text: "\(row.unitLabel) · \(row.paidVia == "declared" ? "declarado" : when)", isLate: false)
+      return RowDetail(text: "\(row.unitLabel) · \(row.paidVia == "declared" ? "pagado sin CoDi" : when)", isLate: false)
     }
     let days = MXDate.days(from: row.dueDate, to: today)
     if row.status == .late || row.status == .expired {

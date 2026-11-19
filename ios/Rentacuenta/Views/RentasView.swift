@@ -53,7 +53,7 @@ struct RentasView: View {
     Menu {
       Button { sheet = .rental(unitId: nil) } label: { Label("Nueva renta", image: IconName.fileText.rawValue) }
         .accessibilityIdentifier("rentas.add.rental")
-      Button { sheet = .unit } label: { Label("Agregar unidad", image: IconName.house.rawValue) }
+      Button { sheet = .unit } label: { Label("Agregar propiedad", image: IconName.house.rawValue) }
         .accessibilityIdentifier("rentas.add.unit")
       Button { sheet = .tenant } label: { Label("Agregar inquilino", image: IconName.userPlus.rawValue) }
         .accessibilityIdentifier("rentas.add.tenant")
@@ -70,16 +70,16 @@ struct RentasView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if vm.isEmpty {
       EmptyState(
-        title: "Aún no tienes rentas",
+        title: "Todavía no tienes rentas",
         message: "Aquí verás las rentas que cobras y las que pagas.",
         identifier: "rentas.empty"
       ) {
         ChoiceButton(
           icon: .banknote, title: "Cobro una renta",
-          detail: "Agrega la unidad, a tu inquilino y la renta en un solo paso.", identifier: "rentas.empty.add"
+          detail: "Agrega la propiedad, a tu inquilino y la renta en un solo paso.", identifier: "rentas.empty.add"
         ) { sheet = .rental(unitId: nil) }
         ChoiceButton(
-          icon: .house, title: "Pago una renta", detail: "Tu casero te agrega con tu celular.",
+          icon: .house, title: "Pago una renta", detail: "Tu arrendador te agrega con tu celular.",
           identifier: "rentas.empty.pay"
         ) { sheet = .paying }
         if let message = vm.errorMessage {
@@ -133,11 +133,11 @@ struct RentasView: View {
             } label: {
               LedgerRow(name: unit.label, detail: "Sin inquilino", amount: "")
             }
-            .accessibilityHint("Agrega una renta en esta unidad")
+            .accessibilityHint("Agrega una renta en esta propiedad")
             .canvasRows()
           }
         } header: {
-          SectionLabel("Unidades libres")
+          SectionLabel("Propiedades libres")
         }
       }
       if let message = vm.errorMessage {
@@ -177,14 +177,14 @@ struct RentalDetailView: View {
         detail {
           LabeledContent("Renta", value: Money.short(centavos: rental.rentCentavos)).canvasRows()
           LabeledContent("Día de pago", value: "Día \(rental.dueDay)").canvasRows()
-          LabeledContent("Casero", value: rental.landlordName).canvasRows()
+          LabeledContent("Arrendador", value: rental.landlordName).canvasRows()
           LabeledContent("Desde", value: MXDate.short(rental.startDate)).canvasRows()
         }
         .navigationTitle(rental.unitLabel)
         .navigationSubtitle(rental.landlordName)
       } else if vm.isGone {
         EmptyState(
-          title: "Esta renta ya no está activa", message: "Terminó mientras la veías.",
+          title: "Esta renta ya no está activa", message: "Ya no aparece en tus rentas.",
           identifier: "rental.gone"
         ) {
           ChoiceButton(

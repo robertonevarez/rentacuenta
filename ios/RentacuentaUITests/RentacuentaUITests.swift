@@ -47,7 +47,7 @@ final class RentacuentaUITests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inicio.choices").firstMatch.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["inicio.collect"].exists)
     app.buttons["inicio.pay"].tap()
-    XCTAssertTrue(element(app, containing: "Tu casero te agrega").waitForExistence(timeout: 5))
+    XCTAssertTrue(element(app, containing: "Tu arrendador te agrega").waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["paying.invite"].exists)
   }
 

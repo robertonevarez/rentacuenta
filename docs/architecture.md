@@ -243,7 +243,7 @@ Additional rules:
 
 - `late` is sticky. New attempts on a late charge do not change its status. The attempt's own state shows that a request is pending.
 - `paid` is terminal for CoDi. A second payment for a paid charge is stored in `payments` with `isDuplicate: true` and the charge does not change.
-- Badge words: paid → "Pagado" (or "Pagado · declarado" when declared). scheduled, sent and expired → "Pendiente". late → "Atrasado".
+- Badge words: paid → "Pagado" (or "Pagado · sin CoDi" when declared). scheduled, sent and expired → "Pendiente". late → "Atrasado".
 
 ### Payment attempt
 
@@ -607,12 +607,12 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: paying rent
 | Screen | Functions |
 | --- | --- |
-| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. "declarado" labels come with milestone 3. |
+| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. "sin CoDi" labels come with milestone 3. |
 | "Pagar" | `payments.pagarPush({ chargeId })`, `payments.pagarQr({ chargeId })`, `attempts.get` (QR string, countdown, status) |
 | Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
 | Mi puntaje | `score.mine()`: score, tier, components, months |
-| Compartir con un prestamista | `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
-| Invitar a mi casero | `invites.create({ landlordPhone, landlordName?, unitLabel, rentCentavos, dueDay, startDate })`, `invites.listMine`, `invites.revoke` |
+| Compartir con un banco o una financiera | `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
+| Invitar a mi arrendador | `invites.create({ landlordPhone, landlordName?, unitLabel, rentCentavos, dueDay, startDate })`, `invites.listMine`, `invites.revoke` |
 
 ### Web
 | Page | Functions |
