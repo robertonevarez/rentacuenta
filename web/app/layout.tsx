@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { BRAND_COLOR, DESCRIPTION, PITCH, SITE_NAME, resolveSiteUrl } from "@/lib/site";
+import "./tokens.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

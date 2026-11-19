@@ -1,0 +1,85 @@
+/*
+ * Design tokens from docs/design-system.md. Every spacing, size, radius and
+ * type value used by the site is defined here; other CSS may only use var(...).
+ * 1rem = 16px.
+ */
+:root {
+  /* 1. Spacing scale (4-point grid) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* 2. Semantic spacing */
+  --screen-margin: var(--space-4);
+  --section-gap: var(--space-6);
+  --section-header-gap: var(--space-2);
+  --card-padding: var(--space-4);
+  --card-gap: var(--space-3);
+  --stack-tight: var(--space-1);
+  --stack-regular: var(--space-2);
+  --field-gap: var(--space-4);
+  --inline-gap: var(--space-3);
+  --button-stack-gap: var(--space-3);
+  /* Vertical padding of web page sections: space.8 on phones, space.12 on wide screens. */
+  --section-padding: var(--space-8);
+
+  /* 3. Sizes */
+  --min-tap-target: 44px;
+  --button-height: 50px;
+  --input-height: 44px;
+  --icon-size-sm: 20px;
+  --icon-size-md: 24px;
+  --icon-size-lg: 64px;
+  --content-max-width: 960px;
+  --text-max-width: 40rem;
+
+  /* 4. Corner radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  /* 5. Type */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --type-display-size: clamp(2rem, 8vw, 3.25rem);
+  --type-display-weight: 700;
+  --type-title-size: 1.5rem;
+  --type-title-weight: 700;
+  --type-headline-size: 1.0625rem;
+  --type-headline-weight: 600;
+  --type-body-size: 1.0625rem;
+  --type-body-weight: 400;
+  --type-subheadline-size: 0.9375rem;
+  --type-subheadline-weight: 400;
+  --type-footnote-size: 0.8125rem;
+  --type-footnote-weight: 400;
+  --type-badge-size: 0.875rem;
+  --type-badge-weight: 600;
+  --line-height-body: 1.5;
+  --line-height-title: 1.2;
+
+  /* 6. Color */
+  --brand: #3d35b5;
+  --brand-dark: #2c2689;
+  --brand-tint: #eeedfb;
+  --text: #16151f;
+  --muted: #4a4858;
+  --bg: #ffffff;
+  --bg-alt: #f6f6fa;
+  --border: #dddce8;
+  /* Status colors are reserved for status badges. */
+  --status-paid-bg: #1b7a3d;
+  --status-pending-bg: #8a5a00;
+  --status-late-bg: #b3261e;
+}
+
+@media (min-width: 720px) {
+  :root {
+    --screen-margin: var(--space-6);
+    --section-padding: var(--space-12);
+  }
+}

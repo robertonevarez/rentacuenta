@@ -1,0 +1,100 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const appDir = fileURLToPath(new URL(".", import.meta.url));
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+}
+
+const files = walk(appDir);
+const rel = (path: string) => relative(appDir, path);
+
+const TOKEN_PROPERTIES =
+  /(?:^|[;{\s])((?:padding|margin)(?:-[a-z-]+)?|gap|row-gap|column-gap|border(?:-[a-z]+)*-radius|font-size|max-width)\s*:\s*([^;}]+)/g;
+const RAW_LENGTH = /(?<![\w-])-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em)\b/;
+
+/** Returns "property: value" for each declaration that uses a raw length instead of a token. */
+export function rawCssLengths(css: string): string[] {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*/g, "");
+  return [...source.matchAll(TOKEN_PROPERTIES)]
+    .filter(([, , value]) => RAW_LENGTH.test(value))
+    .map(([, property, value]) => `${property}: ${value.trim()}`);
+}
+
+const INLINE_STYLE =
+  /\b(padding|margin|gap|rowGap|columnGap|borderRadius|fontSize|maxWidth)[A-Za-z]*\s*:\s*(-?\d[\d.]*|["'`][^"'`]*?\d(?:px|rem|em)\b[^"'`]*["'`])/g;
+
+/** Returns "key: value" for each inline style entry with a numeric or raw length value. */
+export function rawInlineStyles(tsx: string): string[] {
+  return [...tsx.matchAll(INLINE_STYLE)].map(([, key, value]) => `${key}: ${value}`);
+}
+
+describe("design tokens", () => {
+  const tokens = readFileSync(join(appDir, "tokens.css"), "utf8");
+
+  it("defines every token from docs/design-system.md", () => {
+    const required = [
+      ...["1", "2", "3", "4", "6", "8", "12"].map((n) => `--space-${n}`),
+      "--screen-margin",
+      "--section-gap",
+      "--section-header-gap",
+      "--card-padding",
+      "--card-gap",
+      "--stack-tight",
+      "--stack-regular",
+      "--field-gap",
+      "--inline-gap",
+      "--button-stack-gap",
+      "--min-tap-target",
+      "--button-height",
+      "--input-height",
+      "--content-max-width",
+      "--text-max-width",
+      "--radius-sm",
+      "--radius-md",
+      "--radius-lg",
+      "--radius-full",
+      ...["display", "title", "headline", "body", "subheadline", "footnote", "badge"].flatMap((role) => [
+        `--type-${role}-size`,
+        `--type-${role}-weight`,
+      ]),
+      "--line-height-body",
+      "--line-height-title",
+    ];
+    const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
+    expect(missing).toEqual([]);
+  });
+
+  it("detects raw lengths, and allows 0, auto, percentages and var()", () => {
+    expect(rawCssLengths(".a { padding: 0.6rem 0; gap: 10px; border-radius: 14px; font-size: 1.1em }")).toHaveLength(4);
+    expect(rawCssLengths(".a { margin: 0 auto; padding: var(--space-2) 0; border-radius: 50%; }")).toEqual([]);
+    expect(rawCssLengths("@media (max-width: 720px) { .a { padding: 0; } }")).toEqual([]);
+    expect(rawInlineStyles("<div style={{ padding: 12, borderRadius: \"8px\" }} />")).toHaveLength(2);
+    expect(rawInlineStyles("<div style={{ padding: \"var(--space-2)\" }} />")).toEqual([]);
+  });
+
+  const cssFiles = files.filter((f) => f.endsWith(".css") && !f.endsWith(".module.css") && rel(f) !== "tokens.css");
+
+  it("finds the stylesheets to check", () => {
+    expect(cssFiles.map(rel)).toContain("globals.css");
+  });
+
+  it.each(cssFiles.map((f) => [rel(f), f]))("%s uses only tokens for spacing, radius, type size and max width", (_, file) => {
+    expect(rawCssLengths(readFileSync(file, "utf8"))).toEqual([]);
+  });
+
+  // The Open Graph image is rendered by Satori into a 1200x630 PNG, which does not support CSS variables.
+  const tsxFiles = files.filter(
+    (f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx") && !rel(f).startsWith("opengraph-image"),
+  );
+
+  it.each(tsxFiles.map((f) => [rel(f), f]))("%s has no raw inline spacing or radius", (_, file) => {
+    expect(rawInlineStyles(readFileSync(file, "utf8"))).toEqual([]);
+  });
+});
