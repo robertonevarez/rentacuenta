@@ -83,6 +83,7 @@ Amounts always use monospaced digits. Line height on the web is 1.5 for body and
 | `status.paid` | `#1B7A3D` | "Pagado" badge background, white text |
 | `status.pending` | `#8A5A00` | "Pendiente" badge background, white text |
 | `status.late` | `#B3261E` | "Atrasado" badge background, white text |
+| `status.neutral` | `#55555F` | Badges with no payment meaning (for example "Declarado"), white text |
 | text / secondary / background / grouped background / separator | system colors on iOS; `--text`, `--muted`, `--bg`, `--bg-alt`, `--border` on the web | |
 
 Status colors are only for status, and status is never shown by color alone.
@@ -98,12 +99,12 @@ Each component owns its internal spacing, so screens only place components using
 | `StatusBadge` | `badge` type, `space.2` horizontal and `space.1` vertical padding, `radius.full`, status color fill, white text. |
 | `PrimaryButton` / `SecondaryButton` | `buttonHeight`, full width, `radius.md` on iOS (prominent bordered style), `radius.full` on the web; `headline` type. |
 | `RentRow` | Text block (name `headline`, unit and due date `subheadline`, `stackTight`) and trailing block (amount `headline` monospaced, badge), `inlineGap` between. At accessibility text sizes it stacks vertically with `stackRegular`. |
-| `FormField` | Label (`subheadline`), `stackRegular`, input (`inputHeight`), optional help or error (`footnote`) after `stackTight`. Fields separated by `fieldGap`. |
+| `FormField` | Label (`subheadline`, primary color, so it differs from a `SectionHeader`), `stackRegular`, input (`inputHeight`), optional help or error (`footnote`) after `stackTight`. Fields separated by `fieldGap`. |
 | `EmptyState` | Centered, `space.8` from the top, title (`title`), `stackRegular`, body (`body`, secondary), `sectionGap`, button. |
 | `InfoBox` | Like `Card` with `footnote` text, used for notices and disclaimers. |
 
 ## 8. Implementation
 
-- **iOS:** `ios/Rentacuenta/DesignSystem/` holds `Spacing.swift`, `Radius.swift`, `Sizes.swift`, `Typography.swift` and the components above. Spacing values scale with Dynamic Type through `@ScaledMetric` where a layout grows with text (card padding, row gaps); screen margins stay fixed.
+- **iOS:** `ios/Rentacuenta/DesignSystem/` holds `Spacing.swift`, `Radius.swift`, `Sizes.swift`, `Typography.swift` and the components above. Spacing values scale with Dynamic Type through `@ScaledMetric` where a layout grows with text (card padding, row gaps), capped at `space.6` (24) so text keeps room at accessibility sizes; screen margins stay fixed.
 - **Web:** `web/app/tokens.css` holds the same tokens as CSS custom properties (`--space-1` … `--space-12`, `--screen-margin`, `--card-padding`, `--radius-md`, …). `globals.css` uses only these.
 - **Enforcement:** a test fails if iOS view files contain numeric literals in `padding`, `spacing:`, `cornerRadius` or `frame(minHeight:)`, or if web CSS outside `tokens.css` contains raw px or rem values for padding, margin, gap or border-radius.
