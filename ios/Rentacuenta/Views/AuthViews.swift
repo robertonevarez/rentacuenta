@@ -6,52 +6,50 @@ struct WelcomeView: View {
 
   var body: some View {
     NavigationStack {
-      VStack(spacing: 20) {
+      VStack(spacing: Spacing.sectionGap) {
         Spacer()
-        Image(systemName: "house.fill")
-          .font(.system(size: 64))
-          .foregroundStyle(.tint)
-          .accessibilityHidden(true)
-        Text("rentacuenta")
-          .font(.largeTitle.bold())
-        Text("Tu renta ya es tu historial crediticio.")
-          .font(.title3)
+        VStack(spacing: Spacing.sectionGap) {
+          Image(systemName: "house.fill")
+            .font(Typography.welcomeSymbol)
+            .foregroundStyle(.tint)
+            .accessibilityHidden(true)
+          VStack(spacing: Spacing.stackRegular) {
+            Text("rentacuenta")
+              .font(Typography.display)
+            Text("Tu renta ya es tu historial crediticio.")
+              .font(Typography.body)
+              .foregroundStyle(.secondary)
+          }
           .multilineTextAlignment(.center)
-          .foregroundStyle(.secondary)
+        }
         if let notice = model.notice {
-          Label(notice, systemImage: "info.circle")
-            .font(.subheadline)
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+          InfoBox(notice, systemImage: "info.circle")
             .accessibilityIdentifier("welcome.notice")
         }
         Spacer()
-        NavigationLink {
-          LoginView(api: model.api)
-        } label: {
-          Text("Entrar").font(.headline).frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .accessibilityIdentifier("welcome.login")
+        VStack(spacing: Spacing.buttonStackGap) {
+          NavigationLink("Entrar") {
+            LoginView(api: model.api)
+          }
+          .buttonStyle(.primary)
+          .accessibilityIdentifier("welcome.login")
 
-        NavigationLink {
-          SignUpView(api: model.api)
-        } label: {
-          Text("Crear cuenta").font(.headline).frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .accessibilityIdentifier("welcome.signup")
+          NavigationLink("Crear cuenta") {
+            SignUpView(api: model.api)
+          }
+          .buttonStyle(.secondary)
+          .accessibilityIdentifier("welcome.signup")
 
-        if model.isDemo {
-          Text("Modo demo: los datos se borran al cerrar la app.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+          if model.isDemo {
+            FieldHelp("Modo demo: los datos se borran al cerrar la app.")
+              .multilineTextAlignment(.center)
+          }
         }
       }
-      .padding(24)
+      .padding(.horizontal, Spacing.screenMargin)
+      .padding(.bottom, Spacing.sectionGap)
+      .frame(maxWidth: .infinity)
+      .background(Color(.systemGroupedBackground))
     }
   }
 }
@@ -70,26 +68,26 @@ struct LoginView: View {
 
   var body: some View {
     @Bindable var vm = vm
-    Form {
-      Section {
-        TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
-          .keyboardType(.numberPad)
-          .textContentType(.telephoneNumber)
-          .focused($focus, equals: .phone)
-          .accessibilityIdentifier("login.phone")
-        SecureField("PIN", text: $vm.pin, prompt: Text("PIN de 6 dígitos"))
-          .keyboardType(.numberPad)
-          .focused($focus, equals: .pin)
-          .accessibilityIdentifier("login.pin")
-      } header: {
-        Text("Tu teléfono y tu PIN")
-      } footer: {
-        ErrorText(message: vm.errorMessage, identifier: "login.error")
+    ScreenContainer {
+      FormSection("Tu teléfono y tu PIN") {
+        FormField("Teléfono") {
+          TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
+            .keyboardType(.numberPad)
+            .textContentType(.telephoneNumber)
+            .focused($focus, equals: .phone)
+            .accessibilityIdentifier("login.phone")
+        }
+        FormField("PIN") {
+          SecureField("PIN", text: $vm.pin, prompt: Text("PIN de 6 dígitos"))
+            .keyboardType(.numberPad)
+            .focused($focus, equals: .pin)
+            .accessibilityIdentifier("login.pin")
+        } footer: {
+          ErrorText(message: vm.errorMessage, identifier: "login.error")
+        }
       }
-      Section {
-        Button("¿Olvidaste tu PIN?") { showForgotPin = true }
-          .frame(minHeight: 44)
-      }
+      Button("¿Olvidaste tu PIN?") { showForgotPin = true }
+        .frame(minHeight: Size.minTapTarget)
     }
     .navigationTitle("Entrar")
     .safeAreaInset(edge: .bottom) {
@@ -125,34 +123,38 @@ struct SignUpView: View {
 
   var body: some View {
     @Bindable var vm = vm
-    Form {
-      Section("Tus datos") {
-        TextField("Nombre", text: $vm.name, prompt: Text("Tu nombre completo"))
-          .textContentType(.name)
-          .textInputAutocapitalization(.words)
-          .autocorrectionDisabled()
-          .accessibilityIdentifier("signup.name")
-        TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
-          .keyboardType(.numberPad)
-          .textContentType(.telephoneNumber)
-          .accessibilityIdentifier("signup.phone")
+    ScreenContainer {
+      FormSection("Tus datos") {
+        FormField("Nombre") {
+          TextField("Nombre", text: $vm.name, prompt: Text("Tu nombre completo"))
+            .textContentType(.name)
+            .textInputAutocapitalization(.words)
+            .autocorrectionDisabled()
+            .accessibilityIdentifier("signup.name")
+        }
+        FormField("Teléfono") {
+          TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
+            .keyboardType(.numberPad)
+            .textContentType(.telephoneNumber)
+            .accessibilityIdentifier("signup.phone")
+        }
       }
-      Section {
-        SecureField("PIN", text: $vm.pin, prompt: Text("Crea un PIN de 6 dígitos"))
-          .keyboardType(.numberPad)
-          .accessibilityIdentifier("signup.pin")
-        SecureField("Confirma tu PIN", text: $vm.pinConfirmation, prompt: Text("Escríbelo otra vez"))
-          .keyboardType(.numberPad)
-          .accessibilityIdentifier("signup.pinConfirmation")
-      } header: {
-        Text("Tu PIN")
-      } footer: {
-        VStack(alignment: .leading, spacing: 8) {
+      FormSection("Tu PIN") {
+        FormField("PIN") {
+          SecureField("PIN", text: $vm.pin, prompt: Text("Crea un PIN de 6 dígitos"))
+            .keyboardType(.numberPad)
+            .accessibilityIdentifier("signup.pin")
+        }
+        FormField("Confirma tu PIN") {
+          SecureField("Confirma tu PIN", text: $vm.pinConfirmation, prompt: Text("Escríbelo otra vez"))
+            .keyboardType(.numberPad)
+            .accessibilityIdentifier("signup.pinConfirmation")
+        } footer: {
           if vm.pinMismatch {
             ErrorText(message: "Los PIN no coinciden.", identifier: "signup.pinMismatch")
           }
           ErrorText(message: vm.errorMessage, identifier: "signup.error")
-          Text("Entrarás con tu teléfono y este PIN. No te enviamos SMS.")
+          FieldHelp("Entrarás con tu teléfono y este PIN. No te enviamos SMS.")
         }
       }
     }

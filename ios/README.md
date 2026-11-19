@@ -21,7 +21,19 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
 
+Building the UI test target also runs `scripts/check-design-tokens.sh`, so `xcodebuild test` fails on a design token violation.
+
 The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease>`. The seeded landlord signs in with phone `5512345678` and PIN `123456`.
+
+## Design system
+
+`Rentacuenta/DesignSystem/` implements [docs/design-system.md](../docs/design-system.md): `Spacing`, `Radius`, `Size`, `Typography`, `StatusColor` and the components (`Card`, `CardSection`, `SectionHeader`, `StatusBadge`, `.primary` / `.secondary` button styles, `PrimaryActionButton`, `RentRow`, `FormField`, `FormSection`, `EmptyState`, `InfoBox`, `ScreenContainer`). Screens use only these: no raw numbers for padding, spacing, corner radii or frame sizes. Check with:
+
+```sh
+scripts/check-design-tokens.sh
+```
+
+It prints `file:line: error:` for each raw value outside `DesignSystem/` and exits 1. A literal `0` is allowed.
 
 ## Install on an iPhone
 

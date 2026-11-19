@@ -8,36 +8,31 @@ struct CuentaView: View {
 
   var body: some View {
     NavigationStack {
-      Form {
+      ScreenContainer {
         if let user = model.me?.user {
-          Section {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(user.name).font(.headline)
-              Text(Phone.display(user.phone)).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
+          Card {
+            Text(user.name).font(Typography.headline)
+            Text(Phone.display(user.phone)).font(Typography.subheadline).foregroundStyle(.secondary)
           }
+          .accessibilityElement(children: .combine)
         }
-        Section {
+        FormField("¿Cómo quieres usar la app?", framed: false) {
           Picker("Modo", selection: modeBinding) {
             Text("Casero").tag(AppMode.landlord)
             Text("Inquilino").tag(AppMode.tenant)
           }
           .pickerStyle(.segmented)
           .accessibilityIdentifier("cuenta.mode")
-        } header: {
-          Text("¿Cómo quieres usar la app?")
         } footer: {
-          Text("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
+          FieldHelp("Como casero ves tus Cobros. Como inquilino ves Mi renta.")
         }
-        Section {
-          Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("cuenta.logout")
-        }
-        Section {
+        Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
+          .buttonStyle(.secondary)
+          .accessibilityIdentifier("cuenta.logout")
+        Card {
           LabeledContent("Versión", value: Self.version)
-          if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.").foregroundStyle(.secondary) }
+            .font(Typography.body)
+          if model.isDemo { FieldHelp("Modo demo: los datos se borran al cerrar la app.") }
         }
       }
       .navigationTitle("Cuenta")
@@ -80,12 +75,10 @@ struct CuentaView: View {
 struct MiRentaView: View {
   var body: some View {
     NavigationStack {
-      ContentUnavailableView {
-        Label("Mi renta", systemImage: "house")
-      } description: {
-        Text("Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+      ScreenContainer {
+        EmptyState(title: "Mi renta", message: "Muy pronto verás aquí tu renta, tus pagos y tu puntaje.")
+          .accessibilityIdentifier("mirenta.placeholder")
       }
-      .accessibilityIdentifier("mirenta.placeholder")
       .navigationTitle("Mi renta")
       .toolbar {
         ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CobrosView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   let session: SessionContext
   @State private var vm: CobrosViewModel
   @State private var sheet: Sheet?
@@ -42,6 +43,8 @@ struct CobrosView: View {
     switch vm.content {
     case .loading:
       ProgressView("Cargando…")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
     case .setup(let steps):
       setupList(steps)
     case .list:
@@ -62,40 +65,18 @@ struct CobrosView: View {
   }
 
   private func setupList(_ steps: [CobrosViewModel.SetupStep]) -> some View {
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: 6) {
-          Text("Aún no tienes cobros").font(.title3.bold())
-          Text("Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta.")
-            .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("cobros.empty")
-      }
-      Section("Primeros pasos") {
-        ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-          Button {
-            sheet = sheetFor(step.kind)
-          } label: {
-            HStack(spacing: 12) {
-              Image(systemName: step.done ? "checkmark.circle.fill" : "\(index + 1).circle")
-                .font(.title2)
-                .foregroundStyle(step.done ? BadgeTone.success.fill : Color.accentColor)
-                .accessibilityHidden(true)
-              Text(step.title).foregroundStyle(.primary)
-              Spacer()
-              if step.done {
-                Text("Listo").foregroundStyle(.secondary)
-              } else {
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
-              }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+    ScreenContainer {
+      EmptyState(
+        title: "Aún no tienes cobros",
+        message: "Configura tu primer cobro en 4 pasos. Tus inquilinos te pagarán con CoDi directo a tu cuenta."
+      )
+      .accessibilityIdentifier("cobros.empty")
+      CardSection("Primeros pasos") {
+        Card(spacing: Spacing.stackRegular) {
+          ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+            if index > 0 { Divider() }
+            setupStepRow(step, number: index + 1)
           }
-          .accessibilityLabel(step.done ? "\(step.title), listo" : step.title)
-          .accessibilityIdentifier("setup.\(step.kind.rawValue)")
         }
       }
       if let account = vm.primaryAccount { accountSection(account) }
@@ -103,27 +84,58 @@ struct CobrosView: View {
     }
   }
 
-  private var chargesList: some View {
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(vm.monthTitle).font(.headline)
-          Text("Cobrado \(Money.format(centavos: vm.paidCentavos)) de \(Money.format(centavos: vm.totalCentavos))")
-            .foregroundStyle(.secondary)
+  private func setupStepRow(_ step: CobrosViewModel.SetupStep, number: Int) -> some View {
+    Button {
+      sheet = sheetFor(step.kind)
+    } label: {
+      HStack(spacing: Spacing.inlineGap) {
+        Image(systemName: step.done ? "checkmark.circle.fill" : "\(number).circle")
+          .font(Typography.body)
+          .imageScale(.large)
+          .foregroundStyle(step.done ? BadgeTone.success.fill : Color.brand)
+          .accessibilityHidden(true)
+        Text(step.title)
+          .font(Typography.body)
+          .foregroundStyle(.primary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        if step.done {
+          Text("Listo").font(Typography.body).foregroundStyle(.secondary)
+        } else {
+          Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
         }
-        .accessibilityElement(children: .combine)
       }
+      .frame(minHeight: Size.minTapTarget)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(step.done ? "\(step.title), listo" : step.title)
+    .accessibilityIdentifier("setup.\(step.kind.rawValue)")
+  }
+
+  private var chargesList: some View {
+    ScreenContainer {
+      Card {
+        Text(vm.monthTitle).font(Typography.headline)
+        Text("Cobrado \(Money.format(centavos: vm.paidCentavos)) de \(Money.format(centavos: vm.totalCentavos))")
+          .font(Typography.subheadline)
+          .foregroundStyle(.secondary)
+      }
+      .accessibilityElement(children: .combine)
       if !vm.rows.isEmpty {
-        Section("Rentas del mes") {
-          ForEach(vm.rows) { row in ChargeRowView(row: row) }
+        CardSection("Rentas del mes") {
+          ForEach(vm.rows) { row in
+            Card { ChargeRowView(row: row) }
+          }
         }
       }
       if !vm.upcomingLeases.isEmpty {
-        Section("Próximos contratos") {
+        CardSection("Próximos contratos") {
           ForEach(vm.upcomingLeases) { lease in
-            VStack(alignment: .leading, spacing: 4) {
-              Text(lease.tenantName).font(.headline)
-              Text("\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))").foregroundStyle(.secondary)
+            Card {
+              Text(lease.tenantName).font(Typography.headline)
+              Text("\(lease.unitLabel) · empieza el \(MXDate.short(lease.startDate))")
+                .font(Typography.subheadline)
+                .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
           }
@@ -135,22 +147,28 @@ struct CobrosView: View {
   }
 
   private func accountSection(_ account: BankAccount) -> some View {
-    Section("Cuenta para cobrar") {
-      HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(account.alias).font(.headline)
-          Text("CLABE \(CLABE.masked(account.clabe))").foregroundStyle(.secondary)
+    CardSection("Cuenta para cobrar") {
+      Card(spacing: Spacing.stackRegular) {
+        let layout =
+          dynamicTypeSize.isAccessibilitySize
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.stackRegular))
+          : AnyLayout(HStackLayout(spacing: Spacing.inlineGap))
+        layout {
+          VStack(alignment: .leading, spacing: Spacing.stackTight) {
+            Text(account.alias).font(Typography.headline)
+            Text("CLABE \(CLABE.masked(account.clabe))").font(Typography.subheadline).foregroundStyle(.secondary)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          StatusBadge(text: account.status.label, tone: account.status.tone)
         }
-        Spacer()
-        StatusBadge(text: account.status.label, tone: account.status.tone)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("account.status")
+        Divider()
+        FieldHelp(account.errorMessage ?? account.status.explanation)
       }
-      .accessibilityElement(children: .combine)
-      .accessibilityIdentifier("account.status")
-      Text(account.errorMessage ?? account.status.explanation)
-        .font(.footnote)
-        .foregroundStyle(.secondary)
       if !account.status.isUsable {
         Button("Registrar otra CLABE") { sheet = .clabe }
+          .buttonStyle(.secondary)
       }
     }
   }
@@ -167,26 +185,16 @@ struct CobrosView: View {
 
 struct ChargeRowView: View {
   let row: ChargeRow
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    let layout =
-      dynamicTypeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-    layout {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(row.tenantName).font(.headline)
-        Text(row.unitLabel).foregroundStyle(.secondary)
-        Text("Vence el \(MXDate.short(row.dueDate))").font(.subheadline).foregroundStyle(.secondary)
-      }
-      if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
-      VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 6) {
-        Text(Money.format(centavos: row.amountCentavos)).font(.headline).monospacedDigit()
-        StatusBadge(text: row.badge, tone: row.badgeKind.tone)
-      }
-    }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
+    RentRow(
+      name: row.tenantName,
+      unit: row.unitLabel,
+      detail: "Vence el \(MXDate.short(row.dueDate))",
+      amount: Money.format(centavos: row.amountCentavos),
+      badge: row.badge,
+      tone: row.badgeKind.tone
+    )
     .accessibilityIdentifier("charge.row")
   }
 }
