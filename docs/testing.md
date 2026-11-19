@@ -1,0 +1,19 @@
+# Testing notes for agents
+
+## Web pages: use Roberto's Chrome
+- Start it with `scripts/chrome-testing.sh`. It runs Google Chrome headless on CDP port 9333 with a throwaway profile in `/tmp/rc-chrome-profile`, so it never touches Roberto's own Chrome profile.
+- Drive it with `agent-browser --cdp 9333 ...`, for example:
+  - `agent-browser --cdp 9333 open http://localhost:3100`
+  - `agent-browser --cdp 9333 set viewport 390 844` (phone) or `1280 900` (desktop)
+  - `agent-browser --cdp 9333 screenshot --full /tmp/<name>.png`
+- Do not use Safari or the Factory browser pane for checks; the pane can't change the viewport.
+- Stop it with `scripts/chrome-testing.sh stop` when done.
+- Screenshots go in `/tmp`, never in the repo.
+
+## iOS
+- One simulator and one build at a time (8 GB RAM). Shut the simulator down when done.
+- Simulator automation with AXe; the fake backend is enabled with `-useFakeBackend -fakeSeed empty|landlord|landlordWithLease`.
+- Real phone: `ios/scripts/install-device.sh` (Debug, dev backend).
+
+## Ports
+- Web dev server: 3100. Chrome CDP: 9333. Never use 5000, 7000 or 5432.
