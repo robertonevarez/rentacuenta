@@ -80,7 +80,7 @@ struct AddTenantView: View {
             title: "Su teléfono", message: "Aquí le llegan los cobros de CoDi.", actionTitle: "Guardar",
             isLoading: vm.isSaving, canContinue: vm.canSave, identifier: "tenant.save", action: save
           ) { focus in
-            TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
+            TextField("Teléfono", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
               .keyboardType(.numberPad)
               .textContentType(.telephoneNumber)
               .focused(focus)

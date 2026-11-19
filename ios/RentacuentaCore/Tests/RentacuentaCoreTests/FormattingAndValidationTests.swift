@@ -40,6 +40,14 @@ import Testing
     #expect(!Phone.isValid("55123456a8"))
     #expect(!Phone.isValid("+525512345678"))
     #expect(Phone.display("5512345678") == "55 1234 5678")
+    #expect(Phone.typing("") == "")
+    #expect(Phone.typing("5") == "5")
+    #expect(Phone.typing("55") == "55")
+    #expect(Phone.typing("551") == "55 1")
+    #expect(Phone.typing("551234") == "55 1234")
+    #expect(Phone.typing("5512345") == "55 1234 5")
+    #expect(Phone.typing("55 1234 5678") == "55 1234 5678")
+    #expect(Phone.typing("+52 55-1234-56789") == "52 5512 3456")
     #expect(Digits.sanitize("55a12-34 5678999", max: 10) == "5512345678")
   }
 

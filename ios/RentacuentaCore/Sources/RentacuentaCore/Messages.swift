@@ -8,10 +8,10 @@ public enum Messages {
     case "NO_AUTORIZADO": return "Tu sesión terminó. Vuelve a entrar."
     case "NO_ENCONTRADO": return "No encontramos lo que buscas."
     case "DATOS_INVALIDOS": return "Revisa los datos e intenta de nuevo."
-    case "TELEFONO_INVALIDO": return "El teléfono debe tener 10 dígitos."
-    case "TELEFONO_REGISTRADO": return "Ese teléfono ya tiene cuenta. Vuelve al inicio para entrar."
+    case "TELEFONO_INVALIDO": return "El número debe tener 10 dígitos."
+    case "TELEFONO_REGISTRADO": return "Ese número ya tiene cuenta. Vuelve al inicio para entrar."
     case "CODIGO_VENCIDO": return codeExpired
-    case "DEMASIADOS_CODIGOS": return "Pediste muchos códigos. Intenta de nuevo en una hora."
+    case "DEMASIADOS_CODIGOS": return "Pediste demasiados códigos. Espera una hora e intenta de nuevo."
     case "SMS_NO_DISPONIBLE": return "Por ahora no podemos enviar SMS. Intenta más tarde."
     case "CLABE_INVALIDA": return "La CLABE no es válida. Revisa los 18 dígitos."
     case "CUENTA_NO_VALIDA": return "Esa cuenta CLABE no se puede usar. Registra otra."

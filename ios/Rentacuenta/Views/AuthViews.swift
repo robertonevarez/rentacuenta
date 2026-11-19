@@ -10,7 +10,6 @@ struct WelcomeView: View {
         Spacer()
         headline
         if let notice = model.notice {
-
           Label(notice, systemImage: "info.circle")
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
@@ -27,17 +26,10 @@ struct WelcomeView: View {
           .primaryActionStyle()
           .accessibilityIdentifier("welcome.start")
 
-          Text("Entras con tu teléfono y un código por SMS.")
+          Text("Entra con tu celular. Sin contraseñas.")
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
             .multilineTextAlignment(.center)
-
-          if model.isDemo {
-            Text("Modo demo: los datos se borran al cerrar la app.")
-              .font(Typography.footnote)
-              .foregroundStyle(Palette.inkSecondary)
-              .multilineTextAlignment(.center)
-          }
         }
       }
       .frame(maxWidth: .infinity)
@@ -82,11 +74,11 @@ struct PhoneSignInView: View {
       switch step {
       case .phone:
         QuestionStep(
-          title: "Tu teléfono", message: "Te mandamos un código por SMS para entrar o crear tu cuenta.",
+          title: "¿Cuál es tu celular?", message: "Te mandamos un código por SMS para entrar.",
           actionTitle: "Enviar código", isLoading: vm.isWorking, canContinue: vm.canRequestCode,
           identifier: "signin.phone.next", action: { requestCode(then: next) }
         ) { focus in
-          TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
+          TextField("Celular", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
             .keyboardType(.numberPad)
             .textContentType(.telephoneNumber)
             .focused(focus)
@@ -97,7 +89,7 @@ struct PhoneSignInView: View {
         .onAppear { vm.clearError() }
       case .code:
         QuestionStep(
-          title: "Escribe el código", message: "Lo mandamos por SMS al \(Phone.display(vm.phone)).",
+          title: "Escribe el código", message: "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",
           actionTitle: vm.isNewUser ? "Continuar" : "Entrar", isLoading: vm.isWorking, canContinue: vm.canVerify,
           identifier: "signin.code.next", action: { verify(then: next) }
         ) { focus in
@@ -111,11 +103,11 @@ struct PhoneSignInView: View {
           VStack(alignment: .leading, spacing: Spacing.stackRegular) {
             ErrorText(message: vm.errorMessage, identifier: "signin.error")
             if let demoCode = vm.demoCode {
-              Text("Modo demo: no mandamos SMS. Usa el código \(demoCode).")
+              Text("Es una demo, así que no llega SMS. Usa el código \(demoCode).")
                 .accessibilityIdentifier("signin.demoCode")
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
-              Button("Reenviar código") {
+              Button(resendTitle(at: context.date)) {
                 Task { _ = await vm.requestCode() }
               }
               .buttonFont()
@@ -130,7 +122,7 @@ struct PhoneSignInView: View {
         }
       case .name:
         QuestionStep(
-          title: "¿Cómo te llamas?", message: "Tu nombre completo, para tus contratos y recibos.",
+          title: "¿Cómo te llamas?", message: "Así aparecerá en tus contratos y recibos.",
           actionTitle: "Crear cuenta", isLoading: vm.isWorking, canContinue: vm.canCompleteSignUp,
           identifier: "signin.submit", action: completeSignUp
         ) { focus in
@@ -145,6 +137,11 @@ struct PhoneSignInView: View {
         }
       }
     }
+  }
+
+  private func resendTitle(at date: Date) -> String {
+    guard let availableAt = vm.resendAvailableAt, availableAt > date else { return "Reenviar código" }
+    return "Reenviar código en \(Int(availableAt.timeIntervalSince(date).rounded(.up))) s"
   }
 
   private func requestCode(then next: @escaping () -> Void) {

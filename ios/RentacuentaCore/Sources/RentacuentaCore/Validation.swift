@@ -24,8 +24,16 @@ public enum Phone {
   public static func display(_ phone: String) -> String {
     let d = normalize(phone)
     guard d.count == length else { return phone }
-    let a = d.prefix(2), b = d.dropFirst(2).prefix(4), c = d.suffix(4)
-    return "\(a) \(b) \(c)"
+    return typing(d)
+  }
+
+  /// Groups digits as they are typed, the way Mexican mobile numbers are written: "55",
+  /// "55 12", "55 1234 5", "55 1234 5678". Anything that isn't a digit is dropped and the result
+  /// stops at 10 digits.
+  public static func typing(_ text: String) -> String {
+    let d = Digits.sanitize(text, max: length)
+    let groups = [d.prefix(2), d.dropFirst(2).prefix(4), d.dropFirst(6)].filter { !$0.isEmpty }
+    return groups.joined(separator: " ")
   }
 }
 
