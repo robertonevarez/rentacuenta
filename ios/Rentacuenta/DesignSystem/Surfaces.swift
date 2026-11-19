@@ -1,21 +1,22 @@
 import SwiftUI
 
 extension View {
-  /// Ivory (or warm near-black) behind a `List` or `Form`, in place of the system grouped gray.
+  /// The palette background (neutral light gray, or near-black) behind a `List` or `Form`, in place
+  /// of the system grouped gray.
   /// Insets, corner radii and the glass bars stay the system's.
-  func warmGroupedBackground() -> some View {
+  func paletteGroupedBackground() -> some View {
     scrollContentBackground(.hidden)
       .background(Palette.background)
   }
 
-  /// Ivory behind a screen that is not a list (welcome, empty states, loading).
-  func warmBackground() -> some View {
+  /// The palette background behind a screen that is not a list (welcome, empty states, loading).
+  func paletteBackground() -> some View {
     frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.background)
   }
 
   /// Row background for the rows of the sections it wraps.
-  func warmRows() -> some View {
+  func paletteRows() -> some View {
     listRowBackground(Palette.rowBackground)
   }
 }

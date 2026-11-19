@@ -8,7 +8,7 @@ struct RootView: View {
     Group {
       switch model.phase {
       case .launching:
-        ProgressView().warmBackground()
+        ProgressView().paletteBackground()
       case .signedOut:
         WelcomeView()
       case .signedIn:

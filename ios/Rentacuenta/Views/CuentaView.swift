@@ -26,22 +26,22 @@ struct CuentaView: View {
         } header: {
           Text("Usar como")
         }
-        .warmRows()
+        .paletteRows()
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
             .buttonFont()
             .accessibilityIdentifier("cuenta.logout")
         }
-        .warmRows()
+        .paletteRows()
         Section {
           LabeledContent("Versión", value: Self.version)
         } footer: {
           if model.isDemo { Text("Modo demo: los datos se borran al cerrar la app.") }
         }
-        .warmRows()
+        .paletteRows()
       }
       .listStyle(.insetGrouped)
-      .warmGroupedBackground()
+      .paletteGroupedBackground()
       .navigationTitle("Cuenta")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -94,7 +94,7 @@ struct MiRentaView: View {
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("mirenta.placeholder")
       .navigationTitle("Mi renta")
-      .warmBackground()
+      .paletteBackground()
       .toolbar {
         ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
       }

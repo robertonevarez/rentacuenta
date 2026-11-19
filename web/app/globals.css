@@ -286,7 +286,7 @@ a:focus-visible,
   border-top: 1px solid var(--border);
 }
 
-/* Inverted band: ivory on ink (ink on ivory in dark mode). */
+/* Inverted band: white on ink (ink on near-black in dark mode). */
 .section.band {
   background: var(--ink);
   color: var(--on-ink);

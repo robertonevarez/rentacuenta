@@ -15,8 +15,8 @@ struct FormSheet<Content: View>: View {
 
   var body: some View {
     NavigationStack {
-      Form { content().warmRows() }
-        .warmGroupedBackground()
+      Form { content().paletteRows() }
+        .paletteGroupedBackground()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

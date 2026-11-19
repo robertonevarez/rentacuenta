@@ -78,26 +78,26 @@
   --letter-spacing-display: -0.015em;
   --letter-spacing-eyebrow: 0.08em;
 
-  /* 6. Color: monochrome ink on ivory; status is the only hue. */
-  --bg: #f4f1ea;
-  --surface: #fcfbf8;
-  --ink: #1c1b18;
-  --ink-secondary: #5f5c55;
+  /* 6. Color: neutral monochrome (R = G = B), black ink on white and neutral gray; status is the only hue. */
+  --bg: #f5f5f5;
+  --surface: #ffffff;
+  --ink: #171717;
+  --ink-secondary: #595959;
   /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
-  --ink-tertiary: #8a877f;
-  --on-ink: #fcfbf8;
-  --border: #dcd8ce;
-  --fill: #eae6dc;
-  --danger: #a33a2a;
-  /* Status colors are reserved for status badges: pale fill, dark text (all at least 6:1). */
-  --status-paid-bg: #e2eadb;
-  --status-paid-text: #2e5626;
-  --status-pending-bg: #f2e6cc;
-  --status-pending-text: #6e4a0c;
-  --status-late-bg: #f4ddd6;
-  --status-late-text: #8c2f1f;
-  --status-neutral-bg: #e7e4dc;
-  --status-neutral-text: #4a4842;
+  --ink-tertiary: #8f8f8f;
+  --on-ink: #ffffff;
+  --border: #e0e0e0;
+  --fill: #ebebeb;
+  --danger: #b42318;
+  /* Status colors are reserved for status badges: pale fill, dark text (all at least 6.5:1). */
+  --status-paid-bg: #e3f1e6;
+  --status-paid-text: #1e5e30;
+  --status-pending-bg: #fbefd5;
+  --status-pending-text: #7a4b00;
+  --status-late-bg: #fbe4e2;
+  --status-late-text: #9b2318;
+  --status-neutral-bg: #ebebeb;
+  --status-neutral-text: #404040;
 }
 
 @media (min-width: 720px) {
@@ -109,22 +109,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b1a17;
-    --surface: #262521;
-    --ink: #f2efe7;
-    --ink-secondary: #b3afa5;
-    --ink-tertiary: #858178;
-    --on-ink: #1b1a17;
-    --border: #3a3833;
-    --fill: #312f2b;
-    --danger: #edb3a6;
-    --status-paid-bg: #2a3625;
-    --status-paid-text: #b5cfa5;
-    --status-pending-bg: #3b3020;
-    --status-pending-text: #e3c68c;
-    --status-late-bg: #3e2622;
-    --status-late-text: #edb3a6;
-    --status-neutral-bg: #33312c;
-    --status-neutral-text: #c9c5bb;
+    --bg: #0a0a0a;
+    --surface: #1c1c1c;
+    --ink: #f5f5f5;
+    --ink-secondary: #a3a3a3;
+    --ink-tertiary: #737373;
+    --on-ink: #0a0a0a;
+    --border: #333333;
+    --fill: #262626;
+    --danger: #f5a8a0;
+    --status-paid-bg: #15301d;
+    --status-paid-text: #9fd8ae;
+    --status-pending-bg: #33280f;
+    --status-pending-text: #f0cb7a;
+    --status-late-bg: #3a1a17;
+    --status-late-text: #f5a8a0;
+    --status-neutral-bg: #2a2a2a;
+    --status-neutral-text: #c7c7c7;
   }
 }

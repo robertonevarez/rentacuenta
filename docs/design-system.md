@@ -1,6 +1,6 @@
 # rentacuenta design system
 
-Version 4, 2026-11-19: monochrome, with Lora and Allo, a centered layout and fewer elements per screen (version 3 added the palette and type). This is the single source for spacing, sizes, corner radii, type and color, on iOS and on the web. Read the platform rules first: on iOS most of the layout belongs to the system.
+Version 5, 2026-11-19: neutral monochrome (no hue outside status), with Lora and Allo, a centered layout and fewer elements per screen (version 4 centered the layout; version 3 added the palette and type). This is the single source for spacing, sizes, corner radii, type and color, on iOS and on the web. Read the platform rules first: on iOS most of the layout belongs to the system.
 
 ## Platform rules
 
@@ -8,8 +8,8 @@ Version 4, 2026-11-19: monochrome, with Lora and Allo, a centered layout and few
 - **Liquid Glass is provided by the system.** Navigation bars, toolbar items, sheets and controls get it automatically. Don't put glass on content (rows, cards, badges); HIG keeps it for the control and navigation layer. Use `glassEffect` only for a custom floating control the system has no component for (there is none today).
 - **The system owns iOS margins, insets and shapes.** Screen margins, list and form row insets, section spacing, corner radii, button shapes and heights, and sheet corners come from the system. iOS screens set no padding, corner radius, row inset or section spacing on system containers; `ios/scripts/check-design-tokens.sh` flags it.
 - **Our tokens apply to the web and to custom iOS views only.** Custom iOS views are the ones Apple doesn't provide: `StatusBadge`, the content of a rent row (`RentRow`), the bank account row, `MonthSummary`, `ScreenHeader` and the welcome hero. Inside them, spacing comes from the scale below, never raw numbers.
-- **Shared on both platforms:** the monochrome palette (ink on ivory, with dark variants), the status colors and the rule that status is always a word, the two typefaces (Lora for display, Allo for everything else) and their roles (scaled with Dynamic Type on iOS), and tabular digits for amounts.
-- **Monochrome on iOS too.** The `AccentColor` asset is the ink color and the root view sets `.tint(Palette.ink)` (sheets set it again), so prominent glass buttons, toggles, links and progress bars are ink, not blue. Lists and forms keep the system's inset grouped layout and glass bars; only their colors change: `.scrollContentBackground(.hidden)` with the ivory background, and `.listRowBackground` with the row color (`warmGroupedBackground()` and `warmRows()` in `DesignSystem/Surfaces.swift`).
+- **Shared on both platforms:** the neutral monochrome palette (black ink on white and neutral gray, with dark variants), the status colors and the rule that status is always a word, the two typefaces (Lora for display, Allo for everything else) and their roles (scaled with Dynamic Type on iOS), and tabular digits for amounts.
+- **Monochrome on iOS too.** The `AccentColor` asset is the ink color and the root view sets `.tint(Palette.ink)` (sheets set it again), so prominent glass buttons, toggles, links and progress bars are ink, not blue. Lists and forms keep the system's inset grouped layout and glass bars; only their colors change: `.scrollContentBackground(.hidden)` with the neutral gray background, and `.listRowBackground` with the white (dark gray in dark mode) row color (`paletteGroupedBackground()` and `paletteRows()` in `DesignSystem/Surfaces.swift`).
 
 Sources: Apple HIG [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) ("Don't use Liquid Glass in the content layer"; "Standard components from system frameworks pick up the appearance and behavior of this material automatically"), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets), [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables), [Layout](https://developer.apple.com/design/human-interface-guidelines/layout), [Color](https://developer.apple.com/design/human-interface-guidelines/color), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography).
 
@@ -19,7 +19,7 @@ Screens and pages are built around one centered column, so the eye lands in one 
 
 - **Centered:** screen heroes (the welcome screen, the login and sign-up headers, the name in Cuenta), the Cobros month summary with its large Lora total, empty states (Cobros setup, Mi renta), the single primary action under them, and short helper text of one or two lines.
 - **Not centered:** content of native `List` and `Form` rows (names, amounts, badges, fields), lists and steps inside web cards, and running text longer than about three lines. HIG list rows are leading-aligned; centering them makes scanning a column of names and amounts harder.
-- **iOS:** centered blocks are custom views (`ScreenHeader`, `MonthSummary`, the welcome hero) or `ContentUnavailableView`, placed in a list or form section with a clear row background so they sit on the ivory screen background. A screen with a centered `ScreenHeader` (login, sign-up) keeps `navigationTitle` for VoiceOver and the back menu but removes the visible bar title with `.toolbar(removing: .title)`, so the name isn't shown twice.
+- **iOS:** centered blocks are custom views (`ScreenHeader`, `MonthSummary`, the welcome hero) or `ContentUnavailableView`, placed in a list or form section with a clear row background so they sit on the neutral gray screen background. A screen with a centered `ScreenHeader` (login, sign-up) keeps `navigationTitle` for VoiceOver and the back menu but removes the visible bar title with `.toolbar(removing: .title)`, so the name isn't shown twice.
 - **Web:** every section sits in `.column` (`--column-max-width`, 38rem) centered in `.wrap`; headers, intros, the callout and actions are `.centered`; cards and score rows inside keep left-aligned text. The hero is one centered column with the sample Cobros card under it (`--sample-max-width`, 26rem), not a two-column grid. The header is the centered wordmark alone. Sections are separated by `--section-padding` (32 px on phones, 64 px from 720 px).
 
 ## Simplicity rules
@@ -140,32 +140,34 @@ Each folder with font files has the OFL text next to it (`Allo-OFL.txt`, `Lora-O
 
 ## 6. Color
 
-Monochrome, inspired by the Claude apps and anthropic.com: warm ivory backgrounds, near-black ink, a warm gray ramp, thin warm borders instead of shadows, and ink buttons with ivory text (inverted in dark mode). **Inspired by, not copied:** the values are our own, and rentacuenta uses none of Anthropic's logo, wordmark, spark mark, fonts or terracotta accent. Status is the only hue.
+Neutral monochrome: every color outside status has zero hue (R = G = B) in light and dark mode. Light mode is a neutral light gray canvas with white rows and cards, near-black ink and a neutral gray ramp; dark mode is a near-black canvas with dark gray rows and near-white ink. The canvas and row pairing follows the iOS inset grouped pattern, so native lists still read as grouped. Thin neutral borders instead of shadows, and ink buttons with white text (inverted in dark mode). The layout and type are **inspired by, not copied** from the Claude apps and anthropic.com: the values are our own, and rentacuenta uses none of Anthropic's logo, wordmark, spark mark, fonts or terracotta accent. Status is the only hue.
+
+Contrast ratios use the WCAG 2 relative luminance formula (sRGB).
 
 | Token (web / iOS asset) | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` / `Background` (also `LaunchBackground`) | `#F4F1EA` | `#1B1A17` | Screen and page background |
-| `--surface` / `SecondaryBackground` | `#FCFBF8` | `#262521` | List and form rows, the web hero card |
-| `--ink` / `Ink` = `AccentColor` | `#1C1B18` | `#F2EFE7` | Text, tint, primary buttons. 15.3:1 on `bg` (light), 15.1:1 (dark) |
-| `--ink-secondary` / `InkSecondary` | `#5F5C55` | `#B3AFA5` | Secondary text. 5.9:1 on `bg`, 6.5:1 on `surface` (light); 8.0:1 and 7.0:1 (dark) |
-| `--ink-tertiary` / `InkTertiary` | `#8A877F` | `#858178` | Decorative only (underlines, faint marks). 3.2:1, so never for text that matters |
-| `--on-ink` / `OnInk` | `#FCFBF8` | `#1B1A17` | Text on an ink fill (primary button label) |
-| `--border` / `Separator` | `#DCD8CE` | `#3A3833` | Hairlines, card borders |
-| `--fill` / `Fill` | `#EAE6DC` | `#312F2B` | Quiet fills (callout, progress track, hover) |
-| `--danger` / `Danger` | `#A33A2A` | `#EDB3A6` | Error text, always with a symbol. 5.8:1 (light), 9.6:1 (dark) |
+| `--bg` / `Background` (also `LaunchBackground`) | `#F5F5F5` | `#0A0A0A` | Screen and page background (the grouped canvas) |
+| `--surface` / `SecondaryBackground` | `#FFFFFF` | `#1C1C1C` | List and form rows, the web hero card |
+| `--ink` / `Ink` = `AccentColor` | `#171717` | `#F5F5F5` | Text, tint, primary buttons. Light: 16.4:1 on `bg`, 17.9:1 on `surface`, 15.0:1 on `fill`. Dark: 18.2:1, 15.6:1, 13.9:1 |
+| `--ink-secondary` / `InkSecondary` | `#595959` | `#A3A3A3` | Secondary text. Light: 6.4:1 on `bg`, 7.0:1 on `surface`, 5.9:1 on `fill`. Dark: 7.9:1, 6.8:1, 6.0:1 |
+| `--ink-tertiary` / `InkTertiary` | `#8F8F8F` | `#737373` | Decorative only (underlines, faint marks). Light: 3.0:1 on `bg`, 3.2:1 on `surface`. Dark: 4.2:1, 3.6:1. Never for text that matters |
+| `--on-ink` / `OnInk` | `#FFFFFF` | `#0A0A0A` | Text on an ink fill (primary button label). 17.9:1 (light), 18.2:1 (dark) |
+| `--border` / `Separator` | `#E0E0E0` | `#333333` | Hairlines, card borders (1.3:1 on `surface`, not text) |
+| `--fill` / `Fill` | `#EBEBEB` | `#262626` | Quiet fills (callout, progress track, hover) |
+| `--danger` / `Danger` | `#B42318` | `#F5A8A0` | Error text, always with a symbol. Light: 6.0:1 on `bg`, 6.6:1 on `surface`, 5.5:1 on `fill`. Dark: 10.4:1, 8.9:1, 7.9:1 |
 
-Status badges are a pale fill with dark text in light mode and a deep fill with pale text in dark mode. Every pair is above 4.5:1:
+Status badges are a pale fill with dark text in light mode and a deep fill with pale text in dark mode, in clean hues without an earthy cast. Every pair is above 4.5:1, and the status text also passes on the row and screen backgrounds:
 
-| Status | Light fill / text | Ratio | Dark fill / text | Ratio |
+| Status | Light fill / text | Text on fill (on `surface`, `bg`) | Dark fill / text | Text on fill (on `surface`, `bg`) |
 | --- | --- | --- | --- | --- |
-| `paid` (Pagado, Activa) | `#E2EADB` / `#2E5626` | 6.9:1 | `#2A3625` / `#B5CFA5` | 7.5:1 |
-| `pending` (Pendiente) | `#F2E6CC` / `#6E4A0C` | 6.4:1 | `#3B3020` / `#E3C68C` | 7.8:1 |
-| `late` (Atrasado) | `#F4DDD6` / `#8C2F1F` | 6.4:1 | `#3E2622` / `#EDB3A6` | 7.7:1 |
-| `neutral` (Declarado) | `#E7E4DC` / `#4A4842` | 7.2:1 | `#33312C` / `#C9C5BB` | 7.5:1 |
+| `paid` (Pagado, Activa) | `#E3F1E6` / `#1E5E30` | 6.7:1 (7.8:1, 7.1:1) | `#15301D` / `#9FD8AE` | 8.8:1 (10.5:1, 12.2:1) |
+| `pending` (Pendiente) | `#FBEFD5` / `#7A4B00` | 6.5:1 (7.4:1, 6.8:1) | `#33280F` / `#F0CB7A` | 9.3:1 (11.0:1, 12.8:1) |
+| `late` (Atrasado) | `#FBE4E2` / `#9B2318` | 6.5:1 (7.9:1, 7.3:1) | `#3A1A17` / `#F5A8A0` | 8.2:1 (8.9:1, 10.4:1) |
+| `neutral` (Declarado) | `#EBEBEB` / `#404040` | 8.7:1 (10.4:1, 9.5:1) | `#2A2A2A` / `#C7C7C7` | 8.5:1 (10.1:1, 11.7:1) |
 
 Status colors are only for status, and status is never shown by color alone. iOS reads every color from the asset catalog (`Palette` and `StatusColor` in `Colors.swift`); the web reads them from `tokens.css`, with the dark values under `prefers-color-scheme: dark`.
 
-Sources for the reference look: Anthropic's published brand colors in [anthropics/skills brand-guidelines](https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/SKILL.md) (dark `#141413`, light `#faf9f5`, mid gray `#b0aea5`, light gray `#e8e6dc`); the [shadcn.io Anthropic design notes](https://www.shadcn.io/design/anthropic) (slate ink on ivory cream with no chromatic call to action, hairline `#d1cfc5`, soft 16 px radius, no shadows); [Siteprint on Claude's fonts](https://siteprint.app/blog/claude-fonts/) (a large light serif over plain sans text "is most of what makes Claude look like Claude"); and [Geist's Anthropic identity case study](https://geist.co/work/anthropic) (a serif and sans pairing, warmth for both marketing and product UI).
+Sources for the reference look (the colors no longer follow these references; only the layout, type and restraint do): Anthropic's published brand guidelines in [anthropics/skills brand-guidelines](https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/SKILL.md); the [shadcn.io Anthropic design notes](https://www.shadcn.io/design/anthropic) (no chromatic call to action, hairline borders, soft 16 px radius, no shadows); [Siteprint on Claude's fonts](https://siteprint.app/blog/claude-fonts/) (a large light serif over plain sans text "is most of what makes Claude look like Claude"); and [Geist's Anthropic identity case study](https://geist.co/work/anthropic) (a serif and sans pairing, warmth for both marketing and product UI).
 
 ## 7. Components
 
@@ -209,6 +211,6 @@ Each component owns its internal spacing, so screens only place components.
 
 ## 8. Implementation
 
-- **iOS:** `ios/Rentacuenta/DesignSystem/` holds `Spacing.swift` (the scale and the semantic names used inside custom views), `Typography.swift` (roles and the navigation title fonts), `Colors.swift` (`Palette`, `StatusColor`), `Surfaces.swift` (warm list and screen backgrounds) and the custom components above. The fonts live in `ios/Rentacuenta/Fonts/` and are registered with `UIAppFonts` in `project.yml`. There are no radius or size tokens on iOS: the system owns them. `RentRow` gaps scale with Dynamic Type through `@ScaledMetric`.
+- **iOS:** `ios/Rentacuenta/DesignSystem/` holds `Spacing.swift` (the scale and the semantic names used inside custom views), `Typography.swift` (roles and the navigation title fonts), `Colors.swift` (`Palette`, `StatusColor`), `Surfaces.swift` (palette list and screen backgrounds) and the custom components above. The fonts live in `ios/Rentacuenta/Fonts/` and are registered with `UIAppFonts` in `project.yml`. There are no radius or size tokens on iOS: the system owns them. `RentRow` gaps scale with Dynamic Type through `@ScaledMetric`.
 - **Web:** `web/app/tokens.css` holds the same tokens as CSS custom properties (`--space-1` … `--space-12`, `--screen-margin`, `--card-padding`, `--radius-md`, …). `globals.css` uses only these.
 - **Enforcement:** `ios/scripts/check-design-tokens.sh` runs before every UI test build. It fails on raw numbers in `padding`, `spacing:`, `cornerRadius`, frame sizes or font sizes anywhere in the app outside `Spacing.swift`, and on screens in `Views/` that override system containers (explicit padding, corner radii, rounded shapes, list row insets, content margins, section spacing, hand-drawn cell backgrounds). It also fails on glass button styles set directly in `Views/` (use the shared styles in `Buttons.swift`), on raw colors (hex, RGB, or fixed system colors such as `.white`) outside `Colors.swift`, and on custom font names, system text styles in `.font(...)` or `.fontDesign(...)` outside `Typography.swift`. On the web a test fails if CSS outside `tokens.css` contains raw px or rem values for padding, margin, gap, border-radius, font size or max width, or any hex, `rgb()` or `hsl()` color.

@@ -21,7 +21,7 @@ struct CobrosView: View {
     NavigationStack {
       content
         .navigationTitle("Cobros")
-        .warmBackground()
+        .paletteBackground()
         .toolbar {
           ToolbarItem(placement: .topBarLeading) { CuentaToolbarButton() }
           // While setting up, the steps on screen are the way to add things; the menu would repeat them.
@@ -96,12 +96,12 @@ struct CobrosView: View {
           setupStepRow(step, number: index + 1)
         }
       }
-      .warmRows()
+      .paletteRows()
       if let account = vm.primaryAccount { accountSection(account) }
       errorSection
     }
     .listStyle(.insetGrouped)
-    .warmGroupedBackground()
+    .paletteGroupedBackground()
     .refreshable { restartSubscriptions() }
   }
 
@@ -134,7 +134,7 @@ struct CobrosView: View {
         Section {
           ForEach(vm.rows) { row in ChargeRowView(row: row) }
         }
-        .warmRows()
+        .paletteRows()
       }
       if !vm.upcomingLeases.isEmpty {
         Section("Próximos contratos") {
@@ -148,13 +148,13 @@ struct CobrosView: View {
             .accessibilityElement(children: .combine)
           }
         }
-        .warmRows()
+        .paletteRows()
       }
       if let account = vm.primaryAccount { accountSection(account) }
       errorSection
     }
     .listStyle(.insetGrouped)
-    .warmGroupedBackground()
+    .paletteGroupedBackground()
     .refreshable { restartSubscriptions() }
   }
 
@@ -171,12 +171,12 @@ struct CobrosView: View {
     } footer: {
       Text(account.errorMessage ?? account.status.explanation)
     }
-    .warmRows()
+    .paletteRows()
   }
 
   @ViewBuilder private var errorSection: some View {
     if let message = vm.errorMessage {
-      Section { ErrorText(message: message) }.warmRows()
+      Section { ErrorText(message: message) }.paletteRows()
     }
   }
 

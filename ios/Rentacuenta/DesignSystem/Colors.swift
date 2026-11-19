@@ -1,10 +1,11 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The monochrome palette from docs/design-system.md: ink on ivory, with warm grays. Every color
+/// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
+/// with no hue outside status. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
-  /// Screen background: ivory in light mode, warm near-black in dark mode.
+  /// Screen background: neutral light gray in light mode, near-black in dark mode.
   static let background = Color("Background")
   /// List and form rows on top of `background`.
   static let rowBackground = Color("SecondaryBackground")

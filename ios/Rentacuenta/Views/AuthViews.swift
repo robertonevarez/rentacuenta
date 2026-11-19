@@ -55,7 +55,7 @@ struct WelcomeView: View {
       }
       .frame(maxWidth: .infinity)
       .scenePadding()
-      .warmBackground()
+      .paletteBackground()
     }
   }
 }
@@ -134,7 +134,7 @@ struct LoginView: View {
       } footer: {
         ErrorText(message: vm.errorMessage, identifier: "login.error")
       }
-      .warmRows()
+      .paletteRows()
       Section {
         Button {
           showForgotPin = true
@@ -145,7 +145,7 @@ struct LoginView: View {
       }
       .listRowBackground(Color.clear)
     }
-    .warmGroupedBackground()
+    .paletteGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
     .headerTitled("Entrar")
     .submitBar("Entrar", isLoading: vm.isSubmitting, isEnabled: vm.canSubmit, identifier: "login.submit") {
@@ -195,7 +195,7 @@ struct SignUpView: View {
           .textContentType(.telephoneNumber)
           .accessibilityIdentifier("signup.phone")
       }
-      .warmRows()
+      .paletteRows()
       Section {
         SecureField("PIN", text: $vm.pin, prompt: Text("Crea un PIN de 6 dígitos"))
           .keyboardType(.numberPad)
@@ -211,9 +211,9 @@ struct SignUpView: View {
           ErrorText(message: vm.errorMessage, identifier: "signup.error")
         }
       }
-      .warmRows()
+      .paletteRows()
     }
-    .warmGroupedBackground()
+    .paletteGroupedBackground()
     .scrollDismissesKeyboard(.interactively)
     .headerTitled("Crear cuenta")
     .submitBar("Crear cuenta", isLoading: vm.isSubmitting, isEnabled: vm.canSubmit, identifier: "signup.submit") {
