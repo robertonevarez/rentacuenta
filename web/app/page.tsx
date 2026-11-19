@@ -173,8 +173,8 @@ export default function Home() {
               <span className="soon">Próximamente</span>
             </p>
             <p className="section-intro">
-              Publicaremos aquí el enlace de TestFlight. Necesitas iOS 26 o posterior; entras con tu celular y un PIN
-              de 6 dígitos.
+              Publicaremos aquí el enlace de TestFlight. Necesitas iOS 26 o posterior; entras con tu celular y un código
+              por SMS.
             </p>
           </div>
         </section>

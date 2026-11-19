@@ -6,24 +6,21 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   public enum Seed: String, Sendable {
     /// No users at all.
     case empty
-    /// Roberto (5512345678, PIN 123456) with nothing set up.
+    /// Roberto (5512345678) with nothing set up. Every phone signs in with `demoCode`.
     case landlord
     /// Roberto with an active CLABE, one unit, one tenant and a lease with this month's charge.
     case landlordWithLease
   }
 
   public static let demoPhone = "5512345678"
-  public static let demoPin = "123456"
+  /// The fixed SMS code, as the backend's static SMS mode returns it.
+  public static let demoCode = "123456"
 
   struct User {
     var id: String
     var phone: String
     var name: String
-    var pin: String
     var lastMode: AppMode?
-    var failedPinCount = 0
-    var lockLevel = 0
-    var lockedUntil: Date?
   }
 
   struct Lease {
@@ -50,6 +47,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   struct State {
     var users: [User] = []
     var sessions: [String: String] = [:]
+    /// Open SMS codes by phone, with wrong attempts so far.
+    var codeAttempts: [String: Int] = [:]
+    /// Sign-up tokens of verified new phones.
+    var signupTokens: [String: String] = [:]
     var units: [(landlordId: String, item: UnitItem)] = []
     var tenants: [(landlordId: String, item: TenantItem)] = []
     var accounts: [(landlordId: String, item: BankAccount)] = []
@@ -150,14 +151,46 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
 
   // MARK: - Auth
 
-  public func signUp(phone: String, name: String, pin: String) async throws -> AuthSuccess {
+  public func requestCode(phone: String) async throws -> CodeRequest {
+    try await mutate { state in
+      guard Phone.isValid(phone), phone.count == Phone.length else { throw APIError.app(code: "TELEFONO_INVALIDO") }
+      state.codeAttempts[phone] = 0
+      return CodeRequest(isNewUser: !state.users.contains { $0.phone == phone }, demoCode: Self.demoCode)
+    }
+  }
+
+  public func verifyCode(phone: String, code: String) async throws -> VerifyOutcome {
+    try await mutate { state in
+      guard let attempts = state.codeAttempts[phone] else { return .expired }
+      guard code == Self.demoCode else {
+        if attempts + 1 >= 5 {
+          state.codeAttempts.removeValue(forKey: phone)
+          return .expired
+        }
+        state.codeAttempts[phone] = attempts + 1
+        return .wrongCode(attemptsLeft: 5 - (attempts + 1))
+      }
+      state.codeAttempts.removeValue(forKey: phone)
+      if let user = state.users.first(where: { $0.phone == phone }) {
+        let token = "fake_session_\(UUID().uuidString)"
+        state.sessions[token] = user.id
+        return .signedIn(AuthSuccess(sessionToken: token, user: Self.publicUser(user)))
+      }
+      let signupToken = "fake_signup_\(UUID().uuidString)"
+      state.signupTokens[signupToken] = phone
+      return .needsName(signupToken: signupToken)
+    }
+  }
+
+  public func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess {
     try await mutate { state in
       let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard Phone.isValid(phone), phone.count == Phone.length else { throw APIError.app(code: "TELEFONO_INVALIDO") }
-      guard PIN.isValid(pin) else { throw APIError.app(code: "PIN_INVALIDO") }
       guard !name.isEmpty else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard let phone = state.signupTokens.removeValue(forKey: signupToken) else {
+        throw APIError.app(code: "CODIGO_VENCIDO")
+      }
       guard !state.users.contains(where: { $0.phone == phone }) else { throw APIError.app(code: "TELEFONO_REGISTRADO") }
-      let user = User(id: state.newId("users"), phone: phone, name: name, pin: pin)
+      let user = User(id: state.newId("users"), phone: phone, name: name)
       state.users.append(user)
       for i in state.tenants.indices where state.tenants[i].item.phone == phone {
         let t = state.tenants[i].item
@@ -166,36 +199,6 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let token = "fake_session_\(UUID().uuidString)"
       state.sessions[token] = user.id
       return AuthSuccess(sessionToken: token, user: Self.publicUser(user))
-    }
-  }
-
-  public func logIn(phone: String, pin: String) async throws -> LoginOutcome {
-    let now = now()
-    return try await mutate { state in
-      guard let index = state.users.firstIndex(where: { $0.phone == phone }) else { return .noAccount }
-      var user = state.users[index]
-      if let until = user.lockedUntil, until > now { return .locked(until: until) }
-      if user.pin == pin {
-        user.failedPinCount = 0
-        user.lockLevel = 0
-        user.lockedUntil = nil
-        state.users[index] = user
-        let token = "fake_session_\(UUID().uuidString)"
-        state.sessions[token] = user.id
-        return .success(AuthSuccess(sessionToken: token, user: Self.publicUser(user)))
-      }
-      user.failedPinCount += 1
-      if user.failedPinCount >= 5 {
-        user.lockLevel += 1
-        user.failedPinCount = 0
-        let minutes = [15, 60, 24 * 60][min(user.lockLevel, 3) - 1]
-        let until = now.addingTimeInterval(TimeInterval(minutes * 60))
-        user.lockedUntil = until
-        state.users[index] = user
-        return .locked(until: until)
-      }
-      state.users[index] = user
-      return .wrongPin(attemptsLeft: 5 - user.failedPinCount)
     }
   }
 
@@ -400,7 +403,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     guard seed != .empty else { return }
     let today = today()
     locked { state in
-      let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez", pin: Self.demoPin)
+      let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez")
       state.users.append(roberto)
       guard seed == .landlordWithLease else { return }
       let account = BankAccount(

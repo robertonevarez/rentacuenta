@@ -12,6 +12,8 @@ const app = defineApp({
     PEY_PUSH_EXPIRATION_SECONDS: v.optional(v.string()),
     FAKE_PEY_AUTOPAY_SECONDS: v.optional(v.string()),
     PUBLIC_WEB_URL: v.optional(v.string()),
+    SMS_MODE: v.optional(v.union(v.literal("static"), v.literal("live"))),
+    SMS_STATIC_CODE: v.optional(v.string()),
   },
 });
 

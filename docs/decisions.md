@@ -77,8 +77,8 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 - Seeded data is flagged as seeded.
 
 ## Auth and privacy
-- **Login:** phone number plus a 6-digit PIN, with no SMS. After 5 wrong PINs the account locks for 15 minutes, then 1 hour, then 24 hours. Sessions last 180 days.
-- **Forgot PIN:** the screen says to contact the team.
+- **Login (2026-11-19):** phone number plus a 6-digit code by SMS, one flow for new and returning people (phone, code, and a name only for a new phone). This replaces phone plus PIN. Codes last 10 minutes, 5 wrong tries burn a code, and a phone can get 5 codes an hour. Sessions last 180 days.
+- **SMS for the demo:** real SMS is the production intent, but no provider is wired up yet. The demo runs in static mode: no SMS is sent, the code is always `123456` (`SMS_STATIC_CODE`), and the app shows it on the code screen. Anyone who knows a phone number can sign in as that person in this mode, so it is for the demo only.
 - **Private links:**
   - the tenant web link, which the landlord can reset with "Generar nuevo enlace";
   - the lender share link, which expires in 30 days and can be revoked;
@@ -115,7 +115,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 ## Milestones (the dates need re-planning, because kickoff has passed)
 1. **Foundation:**
    - the repo and the data model;
-   - phone and PIN login;
+   - phone and SMS code login (static demo code);
    - the landlord's CLABE registered with Pey;
    - units, tenants and leases;
    - the webhook live in the cloud;

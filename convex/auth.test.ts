@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import { SESSION_TTL_MS } from "./lib/auth";
-import { fromBase64 } from "./lib/crypto";
-import { PIN_ITERATIONS } from "./lib/pin";
-import { nextPhone, setup, signUp } from "./test.helpers";
+import { CODE_TTL_MS, RESEND_AFTER_MS, SIGNUP_TTL_MS } from "./lib/smsCode";
+import { nextPhone, setup, signIn, signUp } from "./test.helpers";
+import { testEnv } from "./test.env";
 
 const START = Date.UTC(2026, 10, 17, 18, 0, 0);
 const MIN = 60_000;
@@ -14,39 +14,180 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  delete testEnv.SMS_MODE;
+  delete testEnv.SMS_STATIC_CODE;
 });
 
-describe("sign-up and PIN hashing", () => {
-  test("sign-up returns a working session and stores only a salted PBKDF2 hash", async () => {
-    const t = setup();
-    const a = await signUp(t, { pin: "246810" });
-    const b = await signUp(t, { pin: "246810" });
-    const me = await t.query(api.auth.me, { sessionToken: a.token });
-    expect(me.user.phone).toBe(a.phone);
-    expect(me.isLandlord).toBe(false);
-    expect(me.isTenant).toBe(false);
+const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
-    const [ua, ub, sessions] = await t.run(async (ctx) => [
-      await ctx.db.get(a.userId),
-      await ctx.db.get(b.userId),
-      await ctx.db.query("sessions").collect(),
-    ] as const);
-    expect(ua!.pinHash).not.toContain("246810");
-    expect(fromBase64(ua!.pinSalt).length).toBe(16);
-    expect(fromBase64(ua!.pinHash).length).toBe(32);
-    expect(ua!.pinIterations).toBe(PIN_ITERATIONS);
-    expect(ua!.pinHash).not.toBe(ub!.pinHash);
-    expect(sessions.every((s) => s.tokenHash !== a.token && s.tokenHash.length === 64)).toBe(true);
-  });
-
-  test("rejects bad input and duplicate phones", async () => {
+describe("requesting a code", () => {
+  test("static mode returns the demo code, says whether the phone is new, and stores only a hash", async () => {
     const t = setup();
     const phone = nextPhone();
+    const first = await t.mutation(api.auth.requestCode, { phone });
+    expect(first).toEqual({ isNewUser: true, resendAfterMs: RESEND_AFTER_MS, demoCode: "123456" });
+    const rows = await t.run(async (ctx) => await ctx.db.query("sms_codes").collect());
+    expect(rows).toHaveLength(1);
+    expect(rows[0].codeHash).toHaveLength(64);
+    expect(rows[0].codeHash).not.toContain("123456");
+
+    const user = await signUp(t);
+    advance(RESEND_AFTER_MS);
+    expect((await t.mutation(api.auth.requestCode, { phone: user.phone })).isNewUser).toBe(false);
+  });
+
+  test("SMS_STATIC_CODE changes the fixed code", async () => {
+    testEnv.SMS_STATIC_CODE = "424242";
+    const t = setup();
+    const phone = nextPhone();
+    expect((await t.mutation(api.auth.requestCode, { phone })).demoCode).toBe("424242");
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "123456" })).toMatchObject({
+      reason: "CODIGO_INCORRECTO",
+    });
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "424242" })).toMatchObject({ ok: true });
+  });
+
+  test("live mode refuses until an SMS provider exists", async () => {
+    testEnv.SMS_MODE = "live";
+    const t = setup();
+    await expect(t.mutation(api.auth.requestCode, { phone: nextPhone() })).rejects.toThrow("SMS_NO_DISPONIBLE");
+  });
+
+  test("rejects bad phones", async () => {
+    const t = setup();
+    await expect(t.mutation(api.auth.requestCode, { phone: "123" })).rejects.toThrow("TELEFONO_INVALIDO");
+  });
+
+  test("a repeat inside 30 s reuses the code; later ones replace it; 5 per hour at most", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    const rows = () => t.run(async (ctx) => await ctx.db.query("sms_codes").collect());
+    await t.mutation(api.auth.requestCode, { phone });
+    advance(RESEND_AFTER_MS - 1000);
+    await t.mutation(api.auth.requestCode, { phone });
+    expect(await rows()).toHaveLength(1);
+
+    for (let i = 2; i <= 5; i++) {
+      advance(RESEND_AFTER_MS);
+      await t.mutation(api.auth.requestCode, { phone });
+    }
+    const all = await rows();
+    expect(all).toHaveLength(5);
+    expect(all.filter((r) => r.usedAt === undefined)).toHaveLength(1);
+    advance(RESEND_AFTER_MS);
+    await expect(t.mutation(api.auth.requestCode, { phone })).rejects.toThrow("DEMASIADOS_CODIGOS");
+    advance(60 * MIN);
+    await expect(t.mutation(api.auth.requestCode, { phone })).resolves.toBeTruthy();
+  });
+});
+
+describe("verifying a code", () => {
+  test("a new phone gets a sign-up token, then an account with a working session", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    await t.mutation(api.auth.requestCode, { phone });
+    const verified = await t.mutation(api.auth.verifyCode, { phone, code: "123456" });
+    expect(verified).toMatchObject({ ok: true, status: "needsName" });
+    if (!verified.ok || verified.status !== "needsName") throw new Error("expected needsName");
+    const done = await t.mutation(api.auth.completeSignUp, { signupToken: verified.signupToken, name: " Ana " });
+    expect(done.user).toMatchObject({ phone, name: "Ana" });
+    const me = await t.query(api.auth.me, { sessionToken: done.sessionToken });
+    expect(me.user.phone).toBe(phone);
+    expect(me.isLandlord).toBe(false);
+    await expect(
+      t.mutation(api.auth.completeSignUp, { signupToken: verified.signupToken, name: "Ana" }),
+    ).rejects.toThrow("CODIGO_VENCIDO");
+  });
+
+  test("a known phone signs straight in, and the code works once", async () => {
+    const t = setup();
+    const user = await signUp(t);
+    advance(RESEND_AFTER_MS);
+    await t.mutation(api.auth.requestCode, { phone: user.phone });
+    const result = await t.mutation(api.auth.verifyCode, { phone: user.phone, code: "123456" });
+    expect(result).toMatchObject({ ok: true, status: "signedIn", user: { _id: user.userId } });
+    expect(await t.mutation(api.auth.verifyCode, { phone: user.phone, code: "123456" })).toEqual({
+      ok: false,
+      reason: "CODIGO_VENCIDO",
+    });
+  });
+
+  test("five wrong codes burn the code; a fresh request works again", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    await t.mutation(api.auth.requestCode, { phone });
+    for (let left = 4; left >= 1; left--) {
+      expect(await t.mutation(api.auth.verifyCode, { phone, code: "000000" })).toEqual({
+        ok: false,
+        reason: "CODIGO_INCORRECTO",
+        attemptsLeft: left,
+      });
+    }
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "000000" })).toEqual({
+      ok: false,
+      reason: "CODIGO_VENCIDO",
+    });
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "123456" })).toMatchObject({
+      reason: "CODIGO_VENCIDO",
+    });
+    // The burned code is no longer reusable inside the 30 s window either.
+    await t.mutation(api.auth.requestCode, { phone });
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "123456" })).toMatchObject({ ok: true });
+  });
+
+  test("codes expire after 10 minutes; malformed codes count as wrong", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    await t.mutation(api.auth.requestCode, { phone });
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "12a456" })).toMatchObject({
+      reason: "CODIGO_INCORRECTO",
+      attemptsLeft: 4,
+    });
+    advance(CODE_TTL_MS);
+    expect(await t.mutation(api.auth.verifyCode, { phone, code: "123456" })).toEqual({
+      ok: false,
+      reason: "CODIGO_VENCIDO",
+    });
+    expect(await t.mutation(api.auth.verifyCode, { phone: nextPhone(), code: "123456" })).toEqual({
+      ok: false,
+      reason: "CODIGO_VENCIDO",
+    });
+  });
+});
+
+describe("completing sign-up", () => {
+  test("rejects bad names, unknown or stale tokens", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    await t.mutation(api.auth.requestCode, { phone });
+    const verified = await t.mutation(api.auth.verifyCode, { phone, code: "123456" });
+    if (!verified.ok || verified.status !== "needsName") throw new Error("expected needsName");
+    await expect(
+      t.mutation(api.auth.completeSignUp, { signupToken: verified.signupToken, name: "  " }),
+    ).rejects.toThrow("DATOS_INVALIDOS");
+    await expect(t.mutation(api.auth.completeSignUp, { signupToken: "nope", name: "Ana" })).rejects.toThrow(
+      "CODIGO_VENCIDO",
+    );
+    await expect(t.mutation(api.auth.completeSignUp, { signupToken: "", name: "Ana" })).rejects.toThrow(
+      "CODIGO_VENCIDO",
+    );
+    advance(SIGNUP_TTL_MS);
+    await expect(
+      t.mutation(api.auth.completeSignUp, { signupToken: verified.signupToken, name: "Ana" }),
+    ).rejects.toThrow("CODIGO_VENCIDO");
+  });
+
+  test("a phone that got an account meanwhile can't be signed up twice", async () => {
+    const t = setup();
+    const phone = nextPhone();
+    await t.mutation(api.auth.requestCode, { phone });
+    const first = await t.mutation(api.auth.verifyCode, { phone, code: "123456" });
+    if (!first.ok || first.status !== "needsName") throw new Error("expected needsName");
+    advance(RESEND_AFTER_MS);
     await signUp(t, { phone });
-    await expect(signUp(t, { phone })).rejects.toThrow("TELEFONO_REGISTRADO");
-    await expect(signUp(t, { phone: "123" })).rejects.toThrow("TELEFONO_INVALIDO");
-    await expect(signUp(t, { pin: "12345" })).rejects.toThrow("PIN_INVALIDO");
-    await expect(signUp(t, { pin: "abcdef" })).rejects.toThrow("PIN_INVALIDO");
+    await expect(
+      t.mutation(api.auth.completeSignUp, { signupToken: first.signupToken, name: "Ana" }),
+    ).rejects.toThrow("TELEFONO_REGISTRADO");
   });
 
   test("links existing tenant rows with the same phone", async () => {
@@ -60,62 +201,6 @@ describe("sign-up and PIN hashing", () => {
   });
 });
 
-describe("login", () => {
-  test("correct PIN logs in, wrong PIN returns a result instead of throwing", async () => {
-    const t = setup();
-    const user = await signUp(t, { pin: "111222" });
-    const ok = await t.mutation(api.auth.logIn, { phone: user.phone, pin: "111222" });
-    expect(ok.ok).toBe(true);
-    if (ok.ok) {
-      const me = await t.query(api.auth.me, { sessionToken: ok.sessionToken });
-      expect(me.user._id).toBe(user.userId);
-    }
-    const bad = await t.mutation(api.auth.logIn, { phone: user.phone, pin: "000000" });
-    expect(bad).toEqual({ ok: false, reason: "PIN_INCORRECTO", attemptsLeft: 4 });
-    const missing = await t.mutation(api.auth.logIn, { phone: nextPhone(), pin: "111222" });
-    expect(missing).toEqual({ ok: false, reason: "NO_EXISTE" });
-    const failures = await t.run(async (ctx) => (await ctx.db.get(user.userId))!.failedPinCount);
-    expect(failures).toBe(1);
-  });
-
-  test("lockout escalates 15 min, 1 h, 24 h and success resets it", async () => {
-    const t = setup();
-    const user = await signUp(t, { pin: "111222" });
-    const wrong = () => t.mutation(api.auth.logIn, { phone: user.phone, pin: "999999" });
-    const right = () => t.mutation(api.auth.logIn, { phone: user.phone, pin: "111222" });
-
-    const expectLockAfterFive = async (durationMs: number) => {
-      for (let i = 1; i <= 4; i++) {
-        expect(await wrong()).toEqual({ ok: false, reason: "PIN_INCORRECTO", attemptsLeft: 5 - i });
-      }
-      const before = Date.now();
-      const locked = await wrong();
-      expect(locked).toMatchObject({ ok: false, reason: "BLOQUEADO" });
-      const lockedUntil = (locked as { lockedUntil: number }).lockedUntil;
-      // convex-test can nudge the clock by a millisecond inside a transaction.
-      expect(Math.abs(lockedUntil - before - durationMs)).toBeLessThan(10);
-      expect((await right()).ok).toBe(false);
-      vi.setSystemTime(Date.now() + durationMs - 1000);
-      expect(await right()).toMatchObject({ ok: false, reason: "BLOQUEADO" });
-      vi.setSystemTime(Date.now() + 1001);
-    };
-
-    await expectLockAfterFive(15 * MIN);
-    let row = await t.run(async (ctx) => (await ctx.db.get(user.userId))!);
-    expect(row.lockLevel).toBe(1);
-    expect(row.failedPinCount).toBe(0);
-    await expectLockAfterFive(60 * MIN);
-    await expectLockAfterFive(24 * 60 * MIN);
-    await expectLockAfterFive(24 * 60 * MIN);
-
-    expect((await right()).ok).toBe(true);
-    row = await t.run(async (ctx) => (await ctx.db.get(user.userId))!);
-    expect(row.lockLevel).toBe(0);
-    expect(row.failedPinCount).toBe(0);
-    expect(row.lockedUntil).toBeUndefined();
-  });
-});
-
 describe("sessions", () => {
   test("sessions expire after 180 days", async () => {
     const t = setup();
@@ -126,35 +211,22 @@ describe("sessions", () => {
     await expect(t.query(api.auth.me, { sessionToken: user.token })).rejects.toThrow("NO_AUTORIZADO");
   });
 
-  test("logout invalidates the token; garbage tokens are rejected", async () => {
+  test("logout invalidates the token; garbage tokens are rejected; sign-in again works", async () => {
     const t = setup();
     const user = await signUp(t);
     await t.mutation(api.auth.logOut, { sessionToken: user.token });
     await expect(t.query(api.auth.me, { sessionToken: user.token })).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.query(api.auth.me, { sessionToken: "nope" })).rejects.toThrow("NO_AUTORIZADO");
     await expect(t.query(api.auth.me, { sessionToken: "" })).rejects.toThrow("NO_AUTORIZADO");
+    advance(RESEND_AFTER_MS);
+    const again = await signIn(t, user.phone);
+    expect((await t.query(api.auth.me, { sessionToken: again })).user._id).toBe(user.userId);
   });
 
-  test("mode switching and PIN change", async () => {
+  test("mode switching", async () => {
     const t = setup();
-    const user = await signUp(t, { pin: "123456" });
+    const user = await signUp(t);
     await t.mutation(api.auth.setMode, { sessionToken: user.token, mode: "tenant" });
     expect((await t.query(api.auth.me, { sessionToken: user.token })).user.lastMode).toBe("tenant");
-    expect(
-      await t.mutation(api.auth.changePin, { sessionToken: user.token, currentPin: "000000", newPin: "654321" }),
-    ).toMatchObject({ ok: false, reason: "PIN_INCORRECTO" });
-    expect(
-      await t.mutation(api.auth.changePin, { sessionToken: user.token, currentPin: "123456", newPin: "654321" }),
-    ).toEqual({ ok: true });
-    expect((await t.mutation(api.auth.logIn, { phone: user.phone, pin: "654321" })).ok).toBe(true);
-  });
-
-  test("admin PIN reset clears the lock and signs out every device", async () => {
-    const t = setup();
-    const user = await signUp(t, { pin: "123456" });
-    for (let i = 0; i < 5; i++) await t.mutation(api.auth.logIn, { phone: user.phone, pin: "000000" });
-    await t.mutation(internal.auth.adminResetPin, { phone: user.phone, newPin: "777888" });
-    await expect(t.query(api.auth.me, { sessionToken: user.token })).rejects.toThrow("NO_AUTORIZADO");
-    expect((await t.mutation(api.auth.logIn, { phone: user.phone, pin: "777888" })).ok).toBe(true);
   });
 });

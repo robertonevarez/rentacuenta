@@ -1,12 +1,24 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import { SESSION_TTL_MS, requireUser, requireUserForWrite } from "./lib/auth";
-import { newSessionToken, sha256Hex } from "./lib/crypto";
+import { constantTimeEqual, newSessionToken, sha256Hex } from "./lib/crypto";
+import { smsMode, smsStaticCode } from "./lib/env";
 import { appError } from "./lib/errors";
-import { MAX_PIN_FAILURES, hashPin, lockDurationMs, verifyPin } from "./lib/pin";
-import { isValidPhone, isValidPin } from "./lib/validation";
+import {
+  CODE_TTL_MS,
+  MAX_CODES_PER_HOUR,
+  MAX_CODE_ATTEMPTS,
+  RESEND_AFTER_MS,
+  SIGNUP_TTL_MS,
+  hashCode,
+  isCodeShaped,
+  newCode,
+} from "./lib/smsCode";
+import { isValidPhone } from "./lib/validation";
 import { mode } from "./schema";
+
+const HOUR_MS = 60 * 60_000;
 
 function publicUser(user: Doc<"users">) {
   return { _id: user._id, phone: user.phone, name: user.name, lastMode: user.lastMode };
@@ -26,98 +38,138 @@ async function createSession(ctx: MutationCtx, userId: Id<"users">, deviceLabel?
   return sessionToken;
 }
 
-type PinFailure =
-  | { ok: false; reason: "PIN_INCORRECTO"; attemptsLeft: number }
-  | { ok: false; reason: "BLOQUEADO"; lockedUntil: number };
-
-async function recordPinFailure(ctx: MutationCtx, user: Doc<"users">): Promise<PinFailure> {
-  const failures = user.failedPinCount + 1;
-  if (failures >= MAX_PIN_FAILURES) {
-    const lockLevel = user.lockLevel + 1;
-    const lockedUntil = Date.now() + lockDurationMs(lockLevel);
-    await ctx.db.patch(user._id, { failedPinCount: 0, lockLevel, lockedUntil });
-    return { ok: false, reason: "BLOQUEADO", lockedUntil };
-  }
-  await ctx.db.patch(user._id, { failedPinCount: failures });
-  return { ok: false, reason: "PIN_INCORRECTO", attemptsLeft: MAX_PIN_FAILURES - failures };
+async function userByPhone(ctx: MutationCtx, phone: string) {
+  return await ctx.db
+    .query("users")
+    .withIndex("by_phone", (q) => q.eq("phone", phone))
+    .unique();
 }
 
-function lockedResult(user: Doc<"users">): PinFailure | null {
-  if (user.lockedUntil !== undefined && user.lockedUntil > Date.now()) {
-    return { ok: false, reason: "BLOQUEADO", lockedUntil: user.lockedUntil };
-  }
-  return null;
+function isOpen(row: Doc<"sms_codes">, now: number) {
+  return (
+    row.usedAt === undefined &&
+    row.verifiedAt === undefined &&
+    row.expiresAt > now &&
+    row.attempts < MAX_CODE_ATTEMPTS
+  );
 }
 
-/** Checks the PIN and persists the failure counter. Never throws for a wrong PIN or a lock. */
-async function checkPin(ctx: MutationCtx, user: Doc<"users">, pin: string) {
-  const locked = lockedResult(user);
-  if (locked) return locked;
-  if (isValidPin(pin) && (await verifyPin(user, pin))) {
-    if (user.failedPinCount !== 0 || user.lockLevel !== 0 || user.lockedUntil !== undefined) {
-      await ctx.db.patch(user._id, { failedPinCount: 0, lockLevel: 0, lockedUntil: undefined });
+/**
+ * Starts phone sign-in: issues a 6-digit code for the phone. In static mode (the demo) no SMS is
+ * sent and the response carries the fixed code so the app can show it. `isNewUser` tells the app
+ * whether a name step follows the code.
+ */
+export const requestCode = mutation({
+  args: { phone: v.string() },
+  handler: async (ctx, { phone }) => {
+    if (!isValidPhone(phone)) throw appError("TELEFONO_INVALIDO");
+    const sms = smsMode();
+    // No SMS provider is wired up yet; live mode refuses rather than pretending to send.
+    if (sms === "live") throw appError("SMS_NO_DISPONIBLE");
+    const now = Date.now();
+    const recent = await ctx.db
+      .query("sms_codes")
+      .withIndex("by_phone", (q) => q.eq("phone", phone).gt("createdAt", now - HOUR_MS))
+      .collect();
+    const last = recent[recent.length - 1];
+    const reuseLast = last !== undefined && now - last.createdAt < RESEND_AFTER_MS && isOpen(last, now);
+    if (!reuseLast) {
+      if (recent.length >= MAX_CODES_PER_HOUR) throw appError("DEMASIADOS_CODIGOS");
+      for (const row of recent) {
+        if (isOpen(row, now)) await ctx.db.patch(row._id, { usedAt: now });
+      }
+      await ctx.db.insert("sms_codes", {
+        phone,
+        codeHash: await hashCode(phone, newCode()),
+        createdAt: now,
+        expiresAt: now + CODE_TTL_MS,
+        attempts: 0,
+      });
     }
-    return { ok: true as const };
-  }
-  return await recordPinFailure(ctx, user);
-}
-
-export const signUp = mutation({
-  args: {
-    phone: v.string(),
-    name: v.string(),
-    pin: v.string(),
-    deviceLabel: v.optional(v.string()),
+    const user = await userByPhone(ctx, phone);
+    return {
+      isNewUser: user === null,
+      resendAfterMs: RESEND_AFTER_MS,
+      ...(sms === "static" ? { demoCode: smsStaticCode() } : {}),
+    };
   },
+});
+
+/**
+ * Checks the code. Wrong codes are returned as values, not thrown, so the attempt counter
+ * persists. A known phone gets a session; a new phone gets a sign-up token for the name step.
+ */
+export const verifyCode = mutation({
+  args: { phone: v.string(), code: v.string(), deviceLabel: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const row = isValidPhone(args.phone)
+      ? await ctx.db
+          .query("sms_codes")
+          .withIndex("by_phone", (q) => q.eq("phone", args.phone))
+          .order("desc")
+          .first()
+      : null;
+    if (!row || !isOpen(row, now)) return { ok: false as const, reason: "CODIGO_VENCIDO" as const };
+
+    const matches =
+      isCodeShaped(args.code) && constantTimeEqual(await hashCode(args.phone, args.code), row.codeHash);
+    if (!matches) {
+      const attempts = row.attempts + 1;
+      await ctx.db.patch(row._id, { attempts });
+      if (attempts >= MAX_CODE_ATTEMPTS) return { ok: false as const, reason: "CODIGO_VENCIDO" as const };
+      return {
+        ok: false as const,
+        reason: "CODIGO_INCORRECTO" as const,
+        attemptsLeft: MAX_CODE_ATTEMPTS - attempts,
+      };
+    }
+
+    const user = await userByPhone(ctx, args.phone);
+    if (user) {
+      await ctx.db.patch(row._id, { verifiedAt: now, usedAt: now });
+      const sessionToken = await createSession(ctx, user._id, args.deviceLabel);
+      return { ok: true as const, status: "signedIn" as const, sessionToken, user: publicUser(user) };
+    }
+    const signupToken = newSessionToken();
+    await ctx.db.patch(row._id, { verifiedAt: now, signupTokenHash: await sha256Hex(signupToken) });
+    return { ok: true as const, status: "needsName" as const, signupToken };
+  },
+});
+
+/** Creates the account for a phone that just passed `verifyCode`, then signs it in. */
+export const completeSignUp = mutation({
+  args: { signupToken: v.string(), name: v.string(), deviceLabel: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const name = args.name.trim();
-    if (!isValidPhone(args.phone)) throw appError("TELEFONO_INVALIDO");
-    if (!isValidPin(args.pin)) throw appError("PIN_INVALIDO");
     if (!name || name.length > 120) throw appError("DATOS_INVALIDOS");
-    const existing = await ctx.db
-      .query("users")
-      .withIndex("by_phone", (q) => q.eq("phone", args.phone))
-      .unique();
-    if (existing) throw appError("TELEFONO_REGISTRADO");
+    const now = Date.now();
+    const tokenHash = await sha256Hex(args.signupToken);
+    const row = args.signupToken
+      ? await ctx.db
+          .query("sms_codes")
+          .withIndex("by_signup_token", (q) => q.eq("signupTokenHash", tokenHash))
+          .unique()
+      : null;
+    if (!row || row.usedAt !== undefined || row.verifiedAt === undefined || row.verifiedAt + SIGNUP_TTL_MS <= now) {
+      throw appError("CODIGO_VENCIDO");
+    }
+    if (await userByPhone(ctx, row.phone)) throw appError("TELEFONO_REGISTRADO");
 
-    const userId = await ctx.db.insert("users", {
-      phone: args.phone,
-      name,
-      ...(await hashPin(args.pin)),
-      failedPinCount: 0,
-      lockLevel: 0,
-      createdAt: Date.now(),
-    });
+    const userId = await ctx.db.insert("users", { phone: row.phone, name, createdAt: now });
+    await ctx.db.patch(row._id, { usedAt: now });
     const tenantRows = await ctx.db
       .query("tenants")
-      .withIndex("by_phone", (q) => q.eq("phone", args.phone))
+      .withIndex("by_phone", (q) => q.eq("phone", row.phone))
       .collect();
-    for (const row of tenantRows) {
-      if (row.userId === undefined) await ctx.db.patch(row._id, { userId });
+    for (const tenant of tenantRows) {
+      if (tenant.userId === undefined) await ctx.db.patch(tenant._id, { userId });
     }
     const sessionToken = await createSession(ctx, userId, args.deviceLabel);
     const user = (await ctx.db.get(userId))!;
     return { sessionToken, user: publicUser(user) };
   },
 });
-
-export const logIn = mutation({
-  args: { phone: v.string(), pin: v.string(), deviceLabel: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const user = isValidPhone(args.phone)
-      ? await ctx.db
-          .query("users")
-          .withIndex("by_phone", (q) => q.eq("phone", args.phone))
-          .unique()
-      : null;
-    if (!user) return { ok: false as const, reason: "NO_EXISTE" as const };
-    const result = await checkPin(ctx, user, args.pin);
-    if (!result.ok) return result;
-    const sessionToken = await createSession(ctx, user._id, args.deviceLabel);
-    return { ok: true as const, sessionToken, user: publicUser(user) };
-  },
-});
-
 export const logOut = mutation({
   args: { sessionToken: v.string() },
   handler: async (ctx, { sessionToken }) => {
@@ -177,42 +229,6 @@ export const setMode = mutation({
   handler: async (ctx, args) => {
     const user = await requireUserForWrite(ctx, args.sessionToken);
     await ctx.db.patch(user._id, { lastMode: args.mode });
-    return null;
-  },
-});
-
-export const changePin = mutation({
-  args: { sessionToken: v.string(), currentPin: v.string(), newPin: v.string() },
-  handler: async (ctx, args) => {
-    const user = await requireUserForWrite(ctx, args.sessionToken);
-    if (!isValidPin(args.newPin)) throw appError("PIN_INVALIDO");
-    const result = await checkPin(ctx, user, args.currentPin);
-    if (!result.ok) return result;
-    await ctx.db.patch(user._id, await hashPin(args.newPin));
-    return { ok: true as const };
-  },
-});
-
-export const adminResetPin = internalMutation({
-  args: { phone: v.string(), newPin: v.string() },
-  handler: async (ctx, args) => {
-    if (!isValidPin(args.newPin)) throw appError("PIN_INVALIDO");
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_phone", (q) => q.eq("phone", args.phone))
-      .unique();
-    if (!user) throw appError("NO_ENCONTRADO");
-    await ctx.db.patch(user._id, {
-      ...(await hashPin(args.newPin)),
-      failedPinCount: 0,
-      lockLevel: 0,
-      lockedUntil: undefined,
-    });
-    const sessions = await ctx.db
-      .query("sessions")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .collect();
-    for (const s of sessions) await ctx.db.delete(s._id);
     return null;
   },
 });

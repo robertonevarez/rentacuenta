@@ -43,11 +43,11 @@ import Testing
     #expect(Digits.sanitize("55a12-34 5678999", max: 10) == "5512345678")
   }
 
-  @Test func pin() {
-    #expect(PIN.isValid("123456"))
-    #expect(!PIN.isValid("12345"))
-    #expect(!PIN.isValid("1234567"))
-    #expect(!PIN.isValid("12345a"))
+  @Test func smsCode() {
+    #expect(SMSCode.isValid("123456"))
+    #expect(!SMSCode.isValid("12345"))
+    #expect(!SMSCode.isValid("1234567"))
+    #expect(!SMSCode.isValid("12345a"))
   }
 
   @Test func clabeCheckDigit() {
@@ -106,19 +106,12 @@ import Testing
 }
 
 @Suite struct MessagesTests {
-  @Test func lockWait() {
-    let now = Date(timeIntervalSince1970: 0)
-    #expect(Messages.waitText(until: now.addingTimeInterval(15 * 60), now: now) == "15 minutos")
-    #expect(Messages.waitText(until: now.addingTimeInterval(14 * 60 + 1), now: now) == "15 minutos")
-    #expect(Messages.waitText(until: now.addingTimeInterval(20), now: now) == "1 minuto")
-    #expect(Messages.waitText(until: now.addingTimeInterval(3600), now: now) == "1 hora")
-    #expect(Messages.waitText(until: now.addingTimeInterval(24 * 3600), now: now) == "24 horas")
-  }
-
-  @Test func loginOutcomes() {
-    #expect(Messages.login(.wrongPin(attemptsLeft: 3)) == "PIN incorrecto. Te quedan 3 intentos.")
-    #expect(Messages.login(.wrongPin(attemptsLeft: 1))!.contains("1 intento"))
-    #expect(Messages.login(.noAccount)!.contains("No encontramos"))
+  @Test func verifyOutcomes() {
+    #expect(Messages.verify(.wrongCode(attemptsLeft: 3)) == "Código incorrecto. Te quedan 3 intentos.")
+    #expect(Messages.verify(.wrongCode(attemptsLeft: 1))!.contains("1 intento"))
+    #expect(Messages.verify(.expired) == Messages.codeExpired)
+    #expect(Messages.verify(.needsName(signupToken: "t")) == nil)
+    #expect(Messages.forCode("CODIGO_VENCIDO") == Messages.codeExpired)
   }
 
   @Test func errorCodes() {

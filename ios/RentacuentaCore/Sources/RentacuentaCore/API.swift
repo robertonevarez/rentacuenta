@@ -3,8 +3,10 @@ import Foundation
 /// Everything the app asks of the backend. `ConvexAPI` is the live implementation and `FakeAPI`
 /// backs previews, unit tests and UI tests.
 public protocol RentacuentaAPI: Sendable {
-  func signUp(phone: String, name: String, pin: String) async throws -> AuthSuccess
-  func logIn(phone: String, pin: String) async throws -> LoginOutcome
+  /// Sends (or, in the backend's static demo mode, pretends to send) a 6-digit SMS code.
+  func requestCode(phone: String) async throws -> CodeRequest
+  func verifyCode(phone: String, code: String) async throws -> VerifyOutcome
+  func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess
   func logOut(token: String) async throws
   func me(token: String) -> AsyncThrowingStream<MeInfo, Error>
   func setMode(token: String, mode: AppMode) async throws
@@ -25,8 +27,9 @@ public protocol RentacuentaAPI: Sendable {
 
 /// Convex function names, from docs/architecture.md section 8.
 public enum ConvexFunction {
-  public static let signUp = "auth:signUp"
-  public static let logIn = "auth:logIn"
+  public static let requestCode = "auth:requestCode"
+  public static let verifyCode = "auth:verifyCode"
+  public static let completeSignUp = "auth:completeSignUp"
   public static let logOut = "auth:logOut"
   public static let me = "auth:me"
   public static let setMode = "auth:setMode"
@@ -56,14 +59,18 @@ public struct ConvexAPI: RentacuentaAPI {
     return args
   }
 
-  public func signUp(phone: String, name: String, pin: String) async throws -> AuthSuccess {
-    try await transport.mutation(
-      ConvexFunction.signUp,
-      args: withDevice(["phone": .string(phone), "name": .string(name), "pin": .string(pin)]))
+  public func requestCode(phone: String) async throws -> CodeRequest {
+    try await transport.mutation(ConvexFunction.requestCode, args: ["phone": .string(phone)])
   }
 
-  public func logIn(phone: String, pin: String) async throws -> LoginOutcome {
-    try await transport.mutation(ConvexFunction.logIn, args: withDevice(["phone": .string(phone), "pin": .string(pin)]))
+  public func verifyCode(phone: String, code: String) async throws -> VerifyOutcome {
+    try await transport.mutation(
+      ConvexFunction.verifyCode, args: withDevice(["phone": .string(phone), "code": .string(code)]))
+  }
+
+  public func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess {
+    try await transport.mutation(
+      ConvexFunction.completeSignUp, args: withDevice(["signupToken": .string(signupToken), "name": .string(name)]))
   }
 
   public func logOut(token: String) async throws {

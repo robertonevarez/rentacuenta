@@ -30,27 +30,54 @@ public struct AuthSuccess: Decodable, Sendable, Equatable {
   }
 }
 
-/// `auth.logIn` returns failures as values so the backend can persist the failure counter.
-public enum LoginOutcome: Decodable, Sendable, Equatable {
-  case success(AuthSuccess)
-  case wrongPin(attemptsLeft: Int)
-  case locked(until: Date)
-  case noAccount
+/// Result of `auth.requestCode`. `demoCode` is present only while the backend runs in static SMS
+/// mode, where no SMS is sent and one fixed code works.
+public struct CodeRequest: Decodable, Sendable, Equatable {
+  public let isNewUser: Bool
+  public let resendAfterSeconds: Int
+  public let demoCode: String?
+
+  public init(isNewUser: Bool, resendAfterSeconds: Int = 30, demoCode: String? = nil) {
+    self.isNewUser = isNewUser
+    self.resendAfterSeconds = resendAfterSeconds
+    self.demoCode = demoCode
+  }
+
+  enum CodingKeys: String, CodingKey { case isNewUser, resendAfterMs, demoCode }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    isNewUser = try c.decode(Bool.self, forKey: .isNewUser)
+    resendAfterSeconds = (try c.wireIntIfPresent(.resendAfterMs) ?? 30_000) / 1000
+    demoCode = try c.decodeIfPresent(String.self, forKey: .demoCode)
+  }
+}
+
+/// `auth.verifyCode` returns wrong codes as values so the backend can persist the attempt counter.
+public enum VerifyOutcome: Decodable, Sendable, Equatable {
+  case signedIn(AuthSuccess)
+  case needsName(signupToken: String)
+  case wrongCode(attemptsLeft: Int)
+  case expired
   case unknown(reason: String)
 
-  enum CodingKeys: String, CodingKey { case ok, reason, attemptsLeft, lockedUntil }
+  enum CodingKeys: String, CodingKey { case ok, status, signupToken, reason, attemptsLeft }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     if try c.decode(Bool.self, forKey: .ok) {
-      self = .success(try AuthSuccess(from: decoder))
+      let status = try c.decode(String.self, forKey: .status)
+      switch status {
+      case "signedIn": self = .signedIn(try AuthSuccess(from: decoder))
+      case "needsName": self = .needsName(signupToken: try c.decode(String.self, forKey: .signupToken))
+      default: self = .unknown(reason: status)
+      }
       return
     }
     let reason = try c.decode(String.self, forKey: .reason)
     switch reason {
-    case "PIN_INCORRECTO": self = .wrongPin(attemptsLeft: try c.wireIntIfPresent(.attemptsLeft) ?? 0)
-    case "BLOQUEADO": self = .locked(until: try c.wireDateIfPresent(.lockedUntil) ?? .distantFuture)
-    case "NO_EXISTE": self = .noAccount
+    case "CODIGO_INCORRECTO": self = .wrongCode(attemptsLeft: try c.wireIntIfPresent(.attemptsLeft) ?? 0)
+    case "CODIGO_VENCIDO": self = .expired
     default: self = .unknown(reason: reason)
     }
   }

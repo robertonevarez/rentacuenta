@@ -32,18 +32,17 @@ struct WelcomeView: View {
         Spacer()
         VStack(spacing: Spacing.buttonStackGap) {
           NavigationLink {
-            LoginView(api: model.api)
+            PhoneSignInView(api: model.api)
           } label: {
-            Text("Entrar").foregroundStyle(Palette.onInk)
+            Text("Empezar").foregroundStyle(Palette.onInk)
           }
           .primaryActionStyle()
-          .accessibilityIdentifier("welcome.login")
+          .accessibilityIdentifier("welcome.start")
 
-          NavigationLink("Crear cuenta") {
-            SignUpView(api: model.api)
-          }
-          .secondaryActionStyle()
-          .accessibilityIdentifier("welcome.signup")
+          Text("Entras con tu teléfono y un código por SMS.")
+            .font(Typography.footnote)
+            .foregroundStyle(Palette.inkSecondary)
+            .multilineTextAlignment(.center)
 
           if model.isDemo {
             Text("Modo demo: los datos se borran al cerrar la app.")
@@ -60,15 +59,15 @@ struct WelcomeView: View {
   }
 }
 
-struct LoginView: View {
+/// One flow for new and returning people: phone, SMS code, and a name only when the phone is new.
+struct PhoneSignInView: View {
   @Environment(AppModel.self) private var model
-  @State private var vm: LoginViewModel
-  @State private var showForgotPin = false
+  @State private var vm: PhoneSignInViewModel
 
-  enum Step: CaseIterable { case phone, pin }
+  enum Step: CaseIterable { case phone, code, name }
 
   init(api: any RentacuentaAPI) {
-    _vm = State(initialValue: LoginViewModel(api: api))
+    _vm = State(initialValue: PhoneSignInViewModel(api: api))
   }
 
   var body: some View {
@@ -77,119 +76,88 @@ struct LoginView: View {
       switch step {
       case .phone:
         QuestionStep(
-          title: "Tu teléfono", message: "Con el que creaste tu cuenta.", actionTitle: "Continuar",
-          canContinue: Phone.isValid(vm.phone), identifier: "login.phone.next", action: next
+          title: "Tu teléfono", message: "Te mandamos un código por SMS para entrar o crear tu cuenta.",
+          actionTitle: "Enviar código", isLoading: vm.isWorking, canContinue: vm.canRequestCode,
+          identifier: "signin.phone.next", action: { requestCode(then: next) }
         ) { focus in
           TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
             .keyboardType(.numberPad)
             .textContentType(.telephoneNumber)
             .focused(focus)
-            .accessibilityIdentifier("login.phone")
+            .accessibilityIdentifier("signin.phone")
+        } footer: {
+          ErrorText(message: vm.errorMessage, identifier: "signin.error")
         }
-      case .pin:
+        .onAppear { vm.clearError() }
+      case .code:
         QuestionStep(
-          title: "Tu PIN", message: "Los 6 dígitos que elegiste.", actionTitle: "Entrar",
-          isLoading: vm.isSubmitting, canContinue: vm.canSubmit, identifier: "login.submit", action: submit
+          title: "Escribe el código", message: "Lo mandamos por SMS al \(Phone.display(vm.phone)).",
+          actionTitle: vm.isNewUser ? "Continuar" : "Entrar", isLoading: vm.isWorking, canContinue: vm.canVerify,
+          identifier: "signin.code.next", action: { verify(then: next) }
         ) { focus in
-          SecureField("PIN", text: $vm.pin, prompt: Text("PIN de 6 dígitos"))
+          TextField("Código", text: $vm.code, prompt: Text("Código de 6 dígitos"))
             .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+            .monospacedDigit()
             .focused(focus)
-            .accessibilityIdentifier("login.pin")
+            .accessibilityIdentifier("signin.code")
         } footer: {
           VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-            ErrorText(message: vm.errorMessage, identifier: "login.error")
-            Button("¿Olvidaste tu PIN?") { showForgotPin = true }
+            ErrorText(message: vm.errorMessage, identifier: "signin.error")
+            if let demoCode = vm.demoCode {
+              Text("Modo demo: no mandamos SMS. Usa el código \(demoCode).")
+                .accessibilityIdentifier("signin.demoCode")
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+              Button("Reenviar código") {
+                Task { _ = await vm.requestCode() }
+              }
               .buttonFont()
-              .accessibilityIdentifier("login.forgotPin")
+              .disabled(!vm.canResend(at: context.date))
+              .accessibilityIdentifier("signin.resend")
+            }
           }
         }
-      }
-    }
-    .alert("¿Olvidaste tu PIN?", isPresented: $showForgotPin) {
-      Button("Entendido", role: .cancel) {}
-    } message: {
-      Text(Messages.forgotPin)
-    }
-  }
-
-  private func submit() {
-    Task {
-      if let auth = await vm.submit() { model.didAuthenticate(auth) }
-    }
-  }
-}
-
-struct SignUpView: View {
-  @Environment(AppModel.self) private var model
-  @State private var vm: SignUpViewModel
-
-  enum Step: CaseIterable { case name, phone, pin, confirmPin }
-
-  init(api: any RentacuentaAPI) {
-    _vm = State(initialValue: SignUpViewModel(api: api))
-  }
-
-  var body: some View {
-    @Bindable var vm = vm
-    QuestionFlow(steps: Step.allCases) { step, next in
-      switch step {
+        .onAppear { vm.clearError() }
+        .onChange(of: vm.code) { _, code in
+          if SMSCode.isValid(code) { verify(then: next) }
+        }
       case .name:
         QuestionStep(
-          title: "¿Cómo te llamas?", message: "Tu nombre completo.", actionTitle: "Continuar",
-          canContinue: vm.isNameValid, identifier: "signup.name.next", action: next
+          title: "¿Cómo te llamas?", message: "Tu nombre completo, para tus contratos y recibos.",
+          actionTitle: "Crear cuenta", isLoading: vm.isWorking, canContinue: vm.canCompleteSignUp,
+          identifier: "signin.submit", action: completeSignUp
         ) { focus in
           TextField("Nombre", text: $vm.name, prompt: Text("Nombre y apellidos"))
             .textContentType(.name)
             .textInputAutocapitalization(.words)
             .autocorrectionDisabled()
             .focused(focus)
-            .accessibilityIdentifier("signup.name")
-        }
-      case .phone:
-        QuestionStep(
-          title: "Tu teléfono", message: "Entras con tu teléfono y un PIN. Sin SMS.", actionTitle: "Continuar",
-          canContinue: Phone.isValid(vm.phone), identifier: "signup.phone.next", action: next
-        ) { focus in
-          TextField("Teléfono", text: $vm.phone, prompt: Text("Teléfono a 10 dígitos"))
-            .keyboardType(.numberPad)
-            .textContentType(.telephoneNumber)
-            .focused(focus)
-            .accessibilityIdentifier("signup.phone")
-        }
-      case .pin:
-        QuestionStep(
-          title: "Crea un PIN", message: "6 dígitos para entrar.", actionTitle: "Continuar",
-          canContinue: PIN.isValid(vm.pin), identifier: "signup.pin.next", action: next
-        ) { focus in
-          SecureField("PIN", text: $vm.pin, prompt: Text("PIN de 6 dígitos"))
-            .keyboardType(.numberPad)
-            .focused(focus)
-            .accessibilityIdentifier("signup.pin")
-        }
-      case .confirmPin:
-        QuestionStep(
-          title: "Confirma tu PIN", message: "Escríbelo otra vez.", actionTitle: "Crear cuenta",
-          isLoading: vm.isSubmitting, canContinue: vm.canSubmit, identifier: "signup.submit", action: submit
-        ) { focus in
-          SecureField("Confirma tu PIN", text: $vm.pinConfirmation, prompt: Text("PIN de 6 dígitos"))
-            .keyboardType(.numberPad)
-            .focused(focus)
-            .accessibilityIdentifier("signup.pinConfirmation")
+            .accessibilityIdentifier("signin.name")
         } footer: {
-          VStack(alignment: .leading) {
-            if vm.pinMismatch {
-              ErrorText(message: "Los PIN no coinciden.", identifier: "signup.pinMismatch")
-            }
-            ErrorText(message: vm.errorMessage, identifier: "signup.error")
-          }
+          ErrorText(message: vm.errorMessage, identifier: "signin.error")
         }
       }
     }
   }
 
-  private func submit() {
+  private func requestCode(then next: @escaping () -> Void) {
+    Task { if await vm.requestCode() { next() } }
+  }
+
+  private func verify(then next: @escaping () -> Void) {
     Task {
-      if let auth = await vm.submit() { model.didAuthenticate(auth) }
+      switch await vm.verify() {
+      case .signedIn(let auth): model.didAuthenticate(auth)
+      case .needsName: next()
+      case nil: break
+      }
+    }
+  }
+
+  private func completeSignUp() {
+    Task {
+      if let auth = await vm.completeSignUp() { model.didAuthenticate(auth) }
     }
   }
 }

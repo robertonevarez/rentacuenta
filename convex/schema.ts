@@ -47,16 +47,31 @@ export default defineSchema({
   users: defineTable({
     phone: v.string(),
     name: v.string(),
-    pinHash: v.string(),
-    pinSalt: v.string(),
-    pinIterations: v.number(),
-    failedPinCount: v.number(),
-    lockLevel: v.number(),
+    // Left over from the PIN login that SMS codes replaced; old rows still carry them.
+    pinHash: v.optional(v.string()),
+    pinSalt: v.optional(v.string()),
+    pinIterations: v.optional(v.number()),
+    failedPinCount: v.optional(v.number()),
+    lockLevel: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
     lastMode: v.optional(mode),
     createdAt: v.number(),
     seeded: v.optional(v.boolean()),
   }).index("by_phone", ["phone"]),
+
+  sms_codes: defineTable({
+    phone: v.string(),
+    codeHash: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    attempts: v.number(),
+    verifiedAt: v.optional(v.number()),
+    /** Set when a verified phone has no account yet; completeSignUp redeems it. */
+    signupTokenHash: v.optional(v.string()),
+    usedAt: v.optional(v.number()),
+  })
+    .index("by_phone", ["phone", "createdAt"])
+    .index("by_signup_token", ["signupTokenHash"]),
 
   sessions: defineTable({
     userId: v.id("users"),

@@ -1,7 +1,8 @@
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation } from "./_generated/server";
 import { pbkdf2, randomBytes, toHex } from "./lib/crypto";
-import { PIN_ITERATIONS } from "./lib/pin";
+
+const PIN_ITERATIONS = 100_000;
 
 /** Day-1 runtime check: Web Crypto PBKDF2 and getRandomValues inside a mutation. */
 export const cryptoCheck = internalMutation({

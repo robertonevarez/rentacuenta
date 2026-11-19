@@ -24,25 +24,22 @@ final class RentacuentaUITests: XCTestCase {
     return app.descendants(matching: .any).matching(NSPredicate(format: format, argumentArray: parts)).firstMatch
   }
 
-  private func logIn(_ app: XCUIApplication, pin: String = "123456") {
-    app.buttons["welcome.login"].tap()
-    type("5512345678", into: app.textFields["login.phone"])
-    app.buttons["login.phone.next"].tap()
-    type(pin, into: app.secureTextFields["login.pin"])
-    app.buttons["login.submit"].tap()
+  private func logIn(_ app: XCUIApplication, code: String = "123456") {
+    app.buttons["welcome.start"].tap()
+    type("5512345678", into: app.textFields["signin.phone"])
+    app.buttons["signin.phone.next"].tap()
+    type(code, into: app.textFields["signin.code"])
   }
 
   func testSignUpLandsOnEmptyCobros() {
     let app = launch(seed: "empty")
-    app.buttons["welcome.signup"].tap()
-    type("Ana López", into: app.textFields["signup.name"])
-    app.buttons["signup.name.next"].tap()
-    type("5598765432", into: app.textFields["signup.phone"])
-    app.buttons["signup.phone.next"].tap()
-    type("246810", into: app.secureTextFields["signup.pin"])
-    app.buttons["signup.pin.next"].tap()
-    type("246810", into: app.secureTextFields["signup.pinConfirmation"])
-    app.buttons["signup.submit"].tap()
+    app.buttons["welcome.start"].tap()
+    type("5598765432", into: app.textFields["signin.phone"])
+    app.buttons["signin.phone.next"].tap()
+    XCTAssertTrue(app.staticTexts["signin.demoCode"].waitForExistence(timeout: 5))
+    type("123456", into: app.textFields["signin.code"])
+    type("Ana López", into: app.textFields["signin.name"])
+    app.buttons["signin.submit"].tap()
 
     XCTAssertTrue(app.navigationBars["Cobros"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "cobros.empty").firstMatch.waitForExistence(timeout: 5))
@@ -51,15 +48,14 @@ final class RentacuentaUITests: XCTestCase {
     XCTAssertTrue(app.buttons["setup.lease"].exists)
   }
 
-  func testWrongPinShowsAttemptsLeftThenLogsIn() {
+  func testWrongCodeShowsAttemptsLeftThenLogsIn() {
     let app = launch()
-    logIn(app, pin: "000000")
-    let error = app.descendants(matching: .any).matching(identifier: "login.error").firstMatch
+    logIn(app, code: "000000")
+    let error = app.descendants(matching: .any).matching(identifier: "signin.error").firstMatch
     XCTAssertTrue(error.waitForExistence(timeout: 5))
     XCTAssertTrue(error.label.contains("Te quedan 4 intentos"), error.label)
 
-    type("123456", into: app.secureTextFields["login.pin"])
-    app.buttons["login.submit"].tap()
+    type("123456", into: app.textFields["signin.code"])
     XCTAssertTrue(app.navigationBars["Cobros"].waitForExistence(timeout: 5))
   }
 
@@ -121,6 +117,6 @@ final class RentacuentaUITests: XCTestCase {
     let confirm = app.buttons.matching(identifier: "cuenta.logout.confirm").firstMatch
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))
     confirm.tap()
-    XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 5))
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addDays, daysBetween, dueDateFor, isValidDate, mexicoDate } from "./time";
-import { PEY_TEST_CLABE, clabeCheckDigit, isValidClabe, isValidPhone, isValidPin } from "./validation";
+import { PEY_TEST_CLABE, clabeCheckDigit, isValidClabe, isValidPhone } from "./validation";
 
 describe("CLABE", () => {
   test("accepts Pey's test CLABE and other valid check digits", () => {
@@ -20,14 +20,11 @@ describe("CLABE", () => {
   });
 });
 
-describe("phone and PIN", () => {
-  test("10-digit phones and 6-digit PINs only", () => {
+describe("phone", () => {
+  test("10-digit phones only", () => {
     expect(isValidPhone("5512345678")).toBe(true);
     expect(isValidPhone("+525512345678")).toBe(false);
     expect(isValidPhone("551234567")).toBe(false);
-    expect(isValidPin("012345")).toBe(true);
-    expect(isValidPin("12345")).toBe(false);
-    expect(isValidPin("1234567")).toBe(false);
   });
 });
 

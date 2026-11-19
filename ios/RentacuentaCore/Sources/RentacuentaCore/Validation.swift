@@ -29,7 +29,8 @@ public enum Phone {
   }
 }
 
-public enum PIN {
+/// The 6-digit sign-in code sent by SMS.
+public enum SMSCode {
   public static let length = 6
 
   public static func isValid(_ text: String) -> Bool {

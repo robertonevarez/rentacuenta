@@ -21,7 +21,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 - The npm workspace (`convex`, `web`), Node 24, typecheck, lint and test scripts.
 - The Convex schema for all tables, and the dev deployment.
 - Day-1 check: `crypto.subtle` works inside Convex mutations.
-- Phone + PIN sign-up and login, with lockout and sessions.
+- Phone + PIN sign-up and login, with lockout and sessions (replaced on 2026-11-19 by phone + SMS code, with a static demo code).
 - The landlord adds a CLABE, which registers it with Pey (simulated until the key arrives), and the 3-hourly status poll.
 - Units, tenants and leases.
 - The webhook endpoint with Standard Webhooks verification, simulated-Pey mode and the money-safety guards.

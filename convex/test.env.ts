@@ -8,5 +8,7 @@ testEnv.CONVEX_SITE_URL = "https://test.convex.site";
 delete testEnv.PEY_MODE;
 delete testEnv.PEY_API_KEY;
 delete testEnv.PEY_ONE_CENTAVO_ONLY;
+delete testEnv.SMS_MODE;
+delete testEnv.SMS_STATIC_CODE;
 
 export { testEnv };

@@ -22,7 +22,7 @@ Facts about external systems were checked on 2026-11-17 against:
 
 Rules that hold across all components:
 
-- Only Convex holds secrets: the Pey key, the webhook secret and the PIN pepper. Clients hold a session token or a URL token, nothing else.
+- Only Convex holds secrets: the Pey key, the webhook secret and the code pepper (`PIN_PEPPER`). Clients hold a session token or a URL token, nothing else.
 - Every public Convex function takes its credential as an argument (`sessionToken`, or a URL `token`) and authorizes inside the function. Convex auth providers are not used.
 - Everything that touches money or Pey is an `internal*` function. Public functions only create intent rows and schedule internal actions.
 - Money is integer centavos everywhere in Convex. It becomes pesos only at the Pey boundary (`pesos = centavos / 100`) and on display.
@@ -47,16 +47,26 @@ One row per person. A user is a landlord, a tenant or both, depending on the dat
 | --- | --- | --- |
 | phone | string | unique, 10 digits |
 | name | string | |
-| pinHash | string | base64 PBKDF2 output (see section 6) |
-| pinSalt | string | base64, 16 bytes |
-| pinIterations | number | stored so it can be raised later |
-| failedPinCount | number | resets to 0 on success or on lock |
-| lockLevel | number | 0 = never locked. 1 → 15 min, 2 → 1 h, 3 or more → 24 h. Resets to 0 on success. |
-| lockedUntil | optional number | |
+| pinHash, pinSalt, pinIterations, failedPinCount, lockLevel, lockedUntil | optional | left over from the PIN login that SMS codes replaced (2026-11-19); new rows don't have them |
 | lastMode | optional "landlord" \| "tenant" | which home screen to open ("Cobros" or "Mi renta") |
 | createdAt | number | |
 
 Indexes: `by_phone [phone]`.
+
+### sms_codes
+One row per code sent (or, in static mode, issued).
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| phone | string | 10 digits |
+| codeHash | string | SHA-256 of `PIN_PEPPER:sms:phone:code` |
+| createdAt, expiresAt | number | a code lasts 10 minutes |
+| attempts | number | wrong tries; 5 burns the code |
+| verifiedAt | optional number | set when the right code is entered |
+| signupTokenHash | optional string | SHA-256 of the sign-up token, for a verified phone with no account yet |
+| usedAt | optional number | set when the code signs in, finishes sign-up, or is replaced by a newer one |
+
+Indexes: `by_phone [phone, createdAt]`, `by_signup_token [signupTokenHash]`.
 
 ### sessions
 | Field | Type | Notes |
@@ -435,24 +445,19 @@ If the number of leases ever exceeds what fits in one mutation, step 2 fans out 
 
 ## 6. Auth and access
 
-### Phone + PIN
-- `auth.signUp({ phone, name, pin })`: the phone must be 10 digits, the PIN exactly 6 digits, and the phone not already registered. It creates the user and links any `tenants` rows with that phone (sets `userId`). It returns `{ sessionToken, user }`.
-- `auth.logIn({ phone, pin })` **never throws for a wrong PIN or a lock**, so the failure counter is committed (a thrown error rolls the mutation back). It returns one of:
-  - `{ ok: true, sessionToken, user }`
-  - `{ ok: false, reason: "PIN_INCORRECTO", attemptsLeft }`
-  - `{ ok: false, reason: "BLOQUEADO", lockedUntil }`
-  - `{ ok: false, reason: "NO_EXISTE" }`
-- Lockout: each wrong PIN adds 1 to `failedPinCount`. At 5 failures, `lockLevel += 1`, `lockedUntil = now + [15 min, 1 h, 24 h][min(lockLevel, 3) − 1]`, and `failedPinCount = 0`. While locked, the PIN is not checked at all. A success resets `failedPinCount` and `lockLevel` to 0.
-- Forgot PIN: the screen text says "Contacta al equipo". A team member resets the PIN with `internal.auth.adminResetPin` from the CLI.
+### Phone + SMS code
+One flow for new and returning people (`convex/auth.ts`, `convex/lib/smsCode.ts`):
 
-### PIN hashing
-PBKDF2-HMAC-SHA256 through `crypto.subtle.deriveBits`, which is available in the default Convex runtime, so `logIn` stays a single mutation.
-
-- 100,000 iterations, a 16-byte random salt, a 32-byte output.
-- The input is `PIN_PEPPER + pin`. `PIN_PEPPER` is an environment variable, so a database export alone cannot be brute-forced over the 10^6 PIN space.
-- Comparison is constant-time.
-- The runtime is about tens of milliseconds, well under the 1 s user-code limit for mutations (https://docs.convex.dev/production/state/limits).
-- bcrypt and argon2 are not used: they need native code or the Node runtime, and the Node runtime is only available to actions.
+- `auth.requestCode({ phone })`: the phone must be 10 digits. It issues a 6-digit code and returns `{ isNewUser, resendAfterMs, demoCode? }`. A second request within 30 s reuses the open code instead of issuing another; a later one replaces it (the old one gets `usedAt`). At most 5 codes per phone per hour (`DEMASIADOS_CODIGOS`).
+- `auth.verifyCode({ phone, code })` **never throws for a wrong code**, so the attempt counter is committed. It checks the phone's latest code and returns one of:
+  - `{ ok: true, status: "signedIn", sessionToken, user }` for a phone with an account;
+  - `{ ok: true, status: "needsName", signupToken }` for a new phone (the token is 32 random bytes; only its hash is stored);
+  - `{ ok: false, reason: "CODIGO_INCORRECTO", attemptsLeft }`;
+  - `{ ok: false, reason: "CODIGO_VENCIDO" }` when there is no open code: none requested, expired (10 min), already used, replaced, or burned by 5 wrong tries.
+- `auth.completeSignUp({ signupToken, name })`: within 30 minutes of verification and once only. It creates the user, links any `tenants` rows with that phone (sets `userId`) and returns `{ sessionToken, user }`.
+- **SMS modes** (`SMS_MODE`): `static` (the default, used for the demo) sends nothing, always issues `SMS_STATIC_CODE` (default `123456`) and returns it as `demoCode` so the app can show it. `live` is the production intent; no SMS provider is wired up yet, so `requestCode` refuses with `SMS_NO_DISPONIBLE` until one is. In static mode anyone who knows a phone number can sign in as that person, so static mode is for the demo deployment only.
+- Codes are stored as SHA-256 of `PIN_PEPPER:sms:phone:code` and compared in constant time. The pepper keeps a database export from revealing codes; with 10^6 codes, 5 tries per code and 5 codes per hour, guessing stays impractical.
+- `isNewUser` tells anyone whether a phone has an account. That is accepted for now, as most SMS sign-in flows do the same.
 
 ### Session tokens
 - 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days.
@@ -460,14 +465,17 @@ PBKDF2-HMAC-SHA256 through `crypto.subtle.deriveBits`, which is available in the
 - Queries cannot write, so `lastUsedAt` is refreshed only by mutations (`requireUserForWrite`), at most once a day.
 
 ### Error codes
-Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`). Results that must commit a write (`auth.logIn`, `auth.changePin`) return `{ ok: false, reason }` instead of throwing.
+Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`). Results that must commit a write (`auth.verifyCode`) return `{ ok: false, reason }` instead of throwing.
 
 | Code | Meaning |
 | --- | --- |
 | `NO_AUTORIZADO` | missing, unknown or expired session. Clients sign out. |
 | `NO_ENCONTRADO` | the resource does not exist **or belongs to someone else**. Using `NO_AUTORIZADO` here would sign the user out, and a distinct code would reveal that the id exists. |
 | `DATOS_INVALIDOS` | generic validation failure (empty name, bad date, rent not a positive integer, due day outside 1-31, ...) |
-| `TELEFONO_INVALIDO`, `PIN_INVALIDO`, `TELEFONO_REGISTRADO` | sign-up and tenant creation input checks |
+| `TELEFONO_INVALIDO`, `TELEFONO_REGISTRADO` | sign-in and tenant creation input checks |
+| `CODIGO_VENCIDO` | `completeSignUp` with an unknown, expired or used sign-up token |
+| `DEMASIADOS_CODIGOS` | more than 5 codes for one phone in an hour |
+| `SMS_NO_DISPONIBLE` | `SMS_MODE=live` with no SMS provider wired up yet |
 | `CLABE_INVALIDA` | not 18 digits or wrong check digit (checked before anything is stored) |
 | `CUENTA_NO_VALIDA` | a lease points at a bank account in `REGISTER_FAILED` or `ERROR` |
 | `INQUILINO_EXISTE` | the landlord already has a tenant with that phone |
@@ -575,8 +583,8 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: shared
 | Screen | Functions |
 | --- | --- |
-| Login / sign-up / Forgot PIN | `auth.signUp`, `auth.logIn` (mutations) |
-| Cuenta menu | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut`, `auth.changePin` |
+| Sign-in (phone, code, name if new) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
+| Cuenta menu | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.setMode`, `auth.logOut` |
 | App start | `appState.today` (query) |
 
 ### iOS: landlord mode
@@ -635,11 +643,11 @@ ios/
 - **XcodeGen**: `project.yml` declares the app target, iOS 26 deployment target (raised from 18 on 2026-11-19 so the Liquid Glass APIs need no availability checks; the demo phones run iOS 27), the local package `Packages/RentacuentaCore`, the remote package `https://github.com/convex/convex-swift` (product `ConvexMobile`), `INFOPLIST_KEY_CONVEX_URL = $(CONVEX_URL)`, and the brand color asset `#3D35B5`. The `.xcodeproj` is generated and git-ignored.
 - **RentacuentaCore** does not depend on ConvexMobile or UIKit, so `swift test` runs on macOS quickly. It defines:
   - a `Backend` protocol (`subscribe<T: Decodable>(_ name: String, args: [String: Any]) -> AsyncThrowingStream<T, Error>`, `mutation`, `action`);
-  - DTOs, and view models (`@Observable`) for Login, Cobros, CobrarAhora, MiRenta, Pagar, Score, Share and Invite;
+  - DTOs, and view models (`@Observable`) for phone sign-in, Cobros, CobrarAhora, MiRenta, Pagar, Score, Share and Invite;
   - `Money` (centavos ↔ "$12,500.00" with the es-MX locale);
   - the status-to-badge mapping;
-  - phone, PIN and CLABE validators (including the CLABE check digit);
-  - lockout messaging;
+  - phone, SMS code and CLABE validators (including the CLABE check digit);
+  - wrong-code messaging;
   - the QR countdown;
   - `ReceiptModel` (lines of text, including the CFDI disclaimer).
   Tests use a `FakeBackend`.
@@ -693,12 +701,12 @@ web/lib/convex.ts       NEXT_PUBLIC_CONVEX_URL, imports ../../convex/_generated/
 | | Dev | Prod |
 | --- | --- | --- |
 | Convex | dev deployment (`npx convex dev`, cloud) | prod deployment (`npx convex deploy`) |
-| Convex env | `APP_ENV=dev`, `PEY_MODE=fake` (default), `PEY_WEBHOOK_SECRET` (a generated `whsec_…` in fake mode, or the dev key's secret when live), `PIN_PEPPER`, `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` | `APP_ENV=prod`, `PEY_MODE=live`, `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER` (a different value), `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` |
+| Convex env | `APP_ENV=dev`, `PEY_MODE=fake` (default), `PEY_WEBHOOK_SECRET` (a generated `whsec_…` in fake mode, or the dev key's secret when live), `PIN_PEPPER`, `SMS_MODE=static` (default), `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` | `APP_ENV=prod`, `PEY_MODE=live`, `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER` (a different value), `SMS_MODE` (`static` for the demo, `live` once an SMS provider is wired up), `PEY_ONE_CENTAVO_ONLY=true`, `PEY_PUSH_EXPIRATION_SECONDS=600` |
 | Pey webhook URL | `https://<dev>.convex.site/pey/webhook` (only with a second key) | `https://<prod>.convex.site/pey/webhook` |
 | Web | `localhost:3100` with `.env.local` → dev URL | Vercel production, `NEXT_PUBLIC_CONVEX_URL` → prod URL |
 | iOS | Debug config → dev URL, run in the simulator | Release config → prod URL, TestFlight |
 
-Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, and `PUBLIC_WEB_URL` (base of the tenant link URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
+Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, `SMS_MODE` (`static` | `live`, default `static`), `SMS_STATIC_CODE` (default `123456`), and `PUBLIC_WEB_URL` (base of the tenant link URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
 
 **Two keys vs one key**: Pey allows one webhook per key.
 
@@ -725,7 +733,7 @@ Other deployment notes:
 | Area | File(s) | What it proves |
 | --- | --- | --- |
 | Score | `convex/lib/score.test.ts` | each definition (grace boundary at day 3 vs day 4, cap at 15, unpaid-after-grace, declared excluded, duplicates ignored, N < 3 tier). Demo fixture = 79.8 Bueno, then 83.0 Excelente. Paid one day late in the demo gives 82.9. |
-| Auth | `convex/auth.test.ts` | sign-up and login. Five wrong PINs lock for 15 min, the next five for 1 h, then 24 h (fake timers). Failures persist (no throw). Success resets. Session expires at 180 days. Logout. |
+| Auth | `convex/auth.test.ts` | Code request (demo code, hash only stored, 30 s reuse, 5 per hour, live mode refused, `SMS_STATIC_CODE`). Verify: known phone signs in, new phone gets a sign-up token, code works once, five wrong codes burn it (failures persist, no throw), 10-minute expiry. Sign-up token: bad name, unknown, stale, reused, phone registered meanwhile. Tenant rows linked. Session expires at 180 days. Logout. |
 | Guards | `convex/pey/guards.test.ts` | over $100 refused, test CLABE ≠ 0.01 refused, one-centavo mode, empty allow-list blocks all pushes, inactive or foreign account refused |
 | Webhook | `convex/pey/webhook.test.ts` | valid, invalid, missing and stale signatures (`t.fetch`). Event dedupe by `webhook-id`. Transaction handled once. Match by `transactionId` and by `codiQrId`. numRef fallback when the attempt has no id yet. QR paid twice gives a hidden duplicate. Unmatched and other_env cases. `bank.account.updated` activates the account. |
 | Payment flows | `convex/payments.test.ts` | cobrarAhora, pagarPush and pagarQr through fake Pey with `finishAllScheduledFunctions`. Attempt states. Expiry after 10 min (QR). A late webhook after expiry still pays. |
@@ -733,7 +741,7 @@ Other deployment notes:
 | Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. |
 | Privacy and authz | `convex/privacy.test.ts` | landlord queries have no `score` field. `/t` projection has no score. Report projection has no phone, landlord or declared data. Cross-landlord and cross-tenant access throws. Expired and revoked links return null. |
 | Links and invites | `convex/links.test.ts` | regenerate revokes the old link, 30-day share expiry, consent required, invite accept creates lease and charge |
-| iOS Core | `ios/Packages/RentacuentaCore/Tests/…` (`swift test`) | Money formatting, Double → centavos, DTO decoding fixtures, badge mapping, validators (CLABE check digit), login view model lockout messages, QR countdown, ReceiptModel includes the CFDI text, view models against FakeBackend |
+| iOS Core | `ios/Packages/RentacuentaCore/Tests/…` (`swift test`) | Money formatting, Double → centavos, DTO decoding fixtures, badge mapping, validators (CLABE check digit), phone sign-in view model (wrong-code countdown, expiry, new vs known phone), QR countdown, ReceiptModel includes the CFDI text, view models against FakeBackend |
 | Web | `web`: `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint CLI) | types against `convex/_generated/api`, lint clean |
 
 Vitest config: `environment: "edge-runtime"`, with `convex-test`, `vitest` and `@edge-runtime/vm` as dev dependencies (https://docs.convex.dev/testing/convex-test).
@@ -767,7 +775,7 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 14. **Concept text**: the CoDi concept is kept to 40 characters or fewer. Pey does not document a limit.
 15. **Due dates**: `dueDay` 29-31 is clamped to the month's last day. The demo reset sets the due day to the demo day.
 16. **Allow-list storage**: the allow-list lives in a table written only by internal functions, not in an environment variable.
-17. **Sign-up**: it is open to any phone, with no SMS verification, as decided. A tenant row is linked to whoever registers that phone first.
+17. **Sign-up**: phone plus SMS code (2026-11-19, replacing phone plus PIN). The demo runs in static SMS mode, where one fixed code works for every phone, so ownership of the phone is not really checked until `SMS_MODE=live` has a provider. A tenant row is linked to whoever registers that phone first.
 
 ### Open risks
 - **Day-1 runtime checks (resolved 2026-11-17)**: `crypto.subtle.deriveBits` (PBKDF2-SHA256, 100,000 iterations) and `crypto.getRandomValues` both work inside Convex mutations, in convex-test and on the cloud dev deployment (`internal.diagnostics.cryptoCheck`; about 20 ms per hash on the cloud, measured by `internal.diagnostics.cryptoTiming`, and salts differ between runs). Hashing stays in the `logIn` mutation; the action fallback is not needed.

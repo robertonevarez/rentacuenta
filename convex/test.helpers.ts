@@ -34,16 +34,25 @@ export function nextPhone(): string {
   return `55${String(10_000_000 + phoneCounter).slice(-8)}`;
 }
 
-export async function signUp(t: TestConvex, opts: { phone?: string; name?: string; pin?: string } = {}) {
+export async function signUp(t: TestConvex, opts: { phone?: string; name?: string } = {}) {
   const phone = opts.phone ?? nextPhone();
-  const result = await t.mutation(api.auth.signUp, {
-    phone,
+  const { demoCode } = await t.mutation(api.auth.requestCode, { phone });
+  const verified = await t.mutation(api.auth.verifyCode, { phone, code: demoCode! });
+  if (!verified.ok || verified.status !== "needsName") throw new Error(`sign-up of ${phone} did not reach the name step`);
+  const result = await t.mutation(api.auth.completeSignUp, {
+    signupToken: verified.signupToken,
     name: opts.name ?? "Usuario Prueba",
-    pin: opts.pin ?? "123456",
   });
   return { ...result, phone, token: result.sessionToken, userId: result.user._id };
 }
 
+/** Signs an existing phone in with the static demo code and returns the session token. */
+export async function signIn(t: TestConvex, phone: string): Promise<string> {
+  const { demoCode } = await t.mutation(api.auth.requestCode, { phone });
+  const verified = await t.mutation(api.auth.verifyCode, { phone, code: demoCode! });
+  if (!verified.ok || verified.status !== "signedIn") throw new Error(`sign-in of ${phone} failed`);
+  return verified.sessionToken;
+}
 /** A landlord with an ACTIVE bank account, a unit, a tenant and a lease. */
 export async function landlordWithLease(
   t: TestConvex,

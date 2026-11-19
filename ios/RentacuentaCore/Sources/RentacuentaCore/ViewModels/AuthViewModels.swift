@@ -1,18 +1,31 @@
 import Foundation
 import Observation
 
+/// Phone sign-in: one flow for new and returning people. The phone gets an SMS code; a known phone
+/// is signed in by the code, a new one adds a name and gets an account.
 @MainActor
 @Observable
-public final class LoginViewModel {
+public final class PhoneSignInViewModel {
+  public enum Next: Equatable, Sendable {
+    case signedIn(AuthSuccess)
+    case needsName
+  }
+
   public var phone = "" {
     didSet { if phone != Digits.sanitize(phone, max: Phone.length) { phone = Digits.sanitize(phone, max: Phone.length) } }
   }
-  public var pin = "" {
-    didSet { if pin != Digits.sanitize(pin, max: PIN.length) { pin = Digits.sanitize(pin, max: PIN.length) } }
+  public var code = "" {
+    didSet { if code != Digits.sanitize(code, max: SMSCode.length) { code = Digits.sanitize(code, max: SMSCode.length) } }
   }
-  public private(set) var isSubmitting = false
+  public var name = ""
+  public private(set) var isWorking = false
   public private(set) var errorMessage: String?
+  public private(set) var isNewUser = false
+  /// The fixed code while the backend runs in static (demo) SMS mode; nil once real SMS is on.
+  public private(set) var demoCode: String?
+  public private(set) var resendAvailableAt: Date?
 
+  private var signupToken: String?
   private let api: any RentacuentaAPI
   private let now: () -> Date
 
@@ -21,72 +34,71 @@ public final class LoginViewModel {
     self.now = now
   }
 
-  public var canSubmit: Bool { Phone.isValid(phone) && PIN.isValid(pin) && !isSubmitting }
+  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  public func submit() async -> AuthSuccess? {
-    guard canSubmit else { return nil }
-    isSubmitting = true
+  public var canRequestCode: Bool { Phone.isValid(phone) && !isWorking }
+  public var canVerify: Bool { SMSCode.isValid(code) && !isWorking }
+  public var isNameValid: Bool { !trimmedName.isEmpty && trimmedName.count <= 120 }
+  public var canCompleteSignUp: Bool { isNameValid && signupToken != nil && !isWorking }
+  public func canResend(at date: Date) -> Bool {
+    guard let resendAvailableAt else { return false }
+    return date >= resendAvailableAt && !isWorking
+  }
+
+  /// Errors belong to the step that caused them; each step clears them when it appears.
+  public func clearError() { errorMessage = nil }
+
+  /// Asks for a code for `phone`. Clears any code typed for an earlier request.
+  public func requestCode() async -> Bool {
+    guard canRequestCode else { return false }
+    isWorking = true
     errorMessage = nil
-    defer { isSubmitting = false }
+    defer { isWorking = false }
     do {
-      let outcome = try await api.logIn(phone: phone, pin: pin)
-      if case .success(let auth) = outcome { return auth }
-      errorMessage = Messages.login(outcome, now: now())
-      pin = ""
-      return nil
+      let request = try await api.requestCode(phone: phone)
+      isNewUser = request.isNewUser
+      demoCode = request.demoCode
+      resendAvailableAt = now().addingTimeInterval(TimeInterval(request.resendAfterSeconds))
+      code = ""
+      signupToken = nil
+      return true
+    } catch {
+      errorMessage = Messages.forError(error)
+      return false
+    }
+  }
+
+  public func verify() async -> Next? {
+    guard canVerify else { return nil }
+    isWorking = true
+    errorMessage = nil
+    defer { isWorking = false }
+    do {
+      let outcome = try await api.verifyCode(phone: phone, code: code)
+      switch outcome {
+      case .signedIn(let auth):
+        return .signedIn(auth)
+      case .needsName(let token):
+        signupToken = token
+        return .needsName
+      case .wrongCode, .expired, .unknown:
+        errorMessage = Messages.verify(outcome)
+        code = ""
+        return nil
+      }
     } catch {
       errorMessage = Messages.forError(error)
       return nil
     }
   }
-}
 
-@MainActor
-@Observable
-public final class SignUpViewModel {
-  public var name = ""
-  public var phone = "" {
-    didSet { if phone != Digits.sanitize(phone, max: Phone.length) { phone = Digits.sanitize(phone, max: Phone.length) } }
-  }
-  public var pin = "" {
-    didSet { if pin != Digits.sanitize(pin, max: PIN.length) { pin = Digits.sanitize(pin, max: PIN.length) } }
-  }
-  public var pinConfirmation = "" {
-    didSet {
-      if pinConfirmation != Digits.sanitize(pinConfirmation, max: PIN.length) {
-        pinConfirmation = Digits.sanitize(pinConfirmation, max: PIN.length)
-      }
-    }
-  }
-  public private(set) var isSubmitting = false
-  public private(set) var errorMessage: String?
-
-  private let api: any RentacuentaAPI
-
-  public init(api: any RentacuentaAPI) { self.api = api }
-
-  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-  public var isNameValid: Bool { !trimmedName.isEmpty }
-
-  public var isPinConfirmed: Bool { PIN.isValid(pin) && pin == pinConfirmation }
-
-  /// Hint under the PIN fields, only once both have 6 digits.
-  public var pinMismatch: Bool {
-    PIN.isValid(pin) && pinConfirmation.count == PIN.length && pin != pinConfirmation
-  }
-
-  public var canSubmit: Bool {
-    isNameValid && Phone.isValid(phone) && isPinConfirmed && !isSubmitting
-  }
-
-  public func submit() async -> AuthSuccess? {
-    guard canSubmit else { return nil }
-    isSubmitting = true
+  public func completeSignUp() async -> AuthSuccess? {
+    guard canCompleteSignUp, let signupToken else { return nil }
+    isWorking = true
     errorMessage = nil
-    defer { isSubmitting = false }
+    defer { isWorking = false }
     do {
-      return try await api.signUp(phone: phone, name: trimmedName, pin: pin)
+      return try await api.completeSignUp(signupToken: signupToken, name: trimmedName)
     } catch {
       errorMessage = Messages.forError(error)
       return nil

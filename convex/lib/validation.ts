@@ -4,10 +4,6 @@ export function isValidPhone(phone: string): boolean {
   return /^[0-9]{10}$/.test(phone);
 }
 
-export function isValidPin(pin: string): boolean {
-  return /^[0-9]{6}$/.test(pin);
-}
-
 const CLABE_WEIGHTS = [3, 7, 1];
 
 export function clabeCheckDigit(first17: string): number {

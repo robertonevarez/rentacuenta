@@ -14,6 +14,19 @@ export function oneCentavoOnly(): boolean {
   return env.PEY_ONE_CENTAVO_ONLY !== "false";
 }
 
+export type SmsMode = "static" | "live";
+
+/** "static" (the default) sends no SMS and accepts one fixed code, for the demo. */
+export function smsMode(): SmsMode {
+  return env.SMS_MODE === "live" ? "live" : "static";
+}
+
+export function smsStaticCode(): string {
+  const configured = env.SMS_STATIC_CODE;
+  return configured && /^[0-9]{6}$/.test(configured) ? configured : "123456";
+}
+
+/** Server-side secret mixed into every stored SMS code hash. Named for the PIN login it first served. */
 export function pinPepper(): string {
   const pepper = env.PIN_PEPPER;
   if (!pepper) throw new Error("PIN_PEPPER is not set");

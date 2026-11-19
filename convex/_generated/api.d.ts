@@ -25,7 +25,7 @@ import type * as lib_charges from "../lib/charges.js";
 import type * as lib_crypto from "../lib/crypto.js";
 import type * as lib_env from "../lib/env.js";
 import type * as lib_errors from "../lib/errors.js";
-import type * as lib_pin from "../lib/pin.js";
+import type * as lib_smsCode from "../lib/smsCode.js";
 import type * as lib_status from "../lib/status.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_validation from "../lib/validation.js";
@@ -65,7 +65,7 @@ declare const fullApi: ApiFromModules<{
   "lib/crypto": typeof lib_crypto;
   "lib/env": typeof lib_env;
   "lib/errors": typeof lib_errors;
-  "lib/pin": typeof lib_pin;
+  "lib/smsCode": typeof lib_smsCode;
   "lib/status": typeof lib_status;
   "lib/time": typeof lib_time;
   "lib/validation": typeof lib_validation;

@@ -8,21 +8,31 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
 }
 
 @Suite struct DecodingTests {
-  @Test func loginSuccess() throws {
-    let outcome = try decode(
-      LoginOutcome.self,
-      #"{"ok":true,"sessionToken":"abc","user":{"_id":"u1","phone":"5512345678","name":"Roberto","lastMode":"tenant"}}"#)
+  @Test func codeRequest() throws {
     #expect(
-      outcome
-        == .success(AuthSuccess(sessionToken: "abc", user: UserSummary(id: "u1", phone: "5512345678", name: "Roberto", lastMode: .tenant))))
+      try decode(CodeRequest.self, #"{"isNewUser":true,"resendAfterMs":30000.0,"demoCode":"123456"}"#)
+        == CodeRequest(isNewUser: true, resendAfterSeconds: 30, demoCode: "123456"))
+    #expect(
+      try decode(CodeRequest.self, #"{"isNewUser":false,"resendAfterMs":30000.0}"#)
+        == CodeRequest(isNewUser: false, resendAfterSeconds: 30, demoCode: nil))
   }
 
-  @Test func loginFailures() throws {
-    #expect(try decode(LoginOutcome.self, #"{"ok":false,"reason":"PIN_INCORRECTO","attemptsLeft":4.0}"#) == .wrongPin(attemptsLeft: 4))
-    #expect(try decode(LoginOutcome.self, #"{"ok":false,"reason":"NO_EXISTE"}"#) == .noAccount)
+  @Test func verifySuccesses() throws {
+    let outcome = try decode(
+      VerifyOutcome.self,
+      #"{"ok":true,"status":"signedIn","sessionToken":"abc","user":{"_id":"u1","phone":"5512345678","name":"Roberto","lastMode":"tenant"}}"#)
     #expect(
-      try decode(LoginOutcome.self, #"{"ok":false,"reason":"BLOQUEADO","lockedUntil":1795402800000}"#)
-        == .locked(until: Date(timeIntervalSince1970: 1_795_402_800)))
+      outcome
+        == .signedIn(AuthSuccess(sessionToken: "abc", user: UserSummary(id: "u1", phone: "5512345678", name: "Roberto", lastMode: .tenant))))
+    #expect(
+      try decode(VerifyOutcome.self, #"{"ok":true,"status":"needsName","signupToken":"tok"}"#) == .needsName(signupToken: "tok"))
+  }
+
+  @Test func verifyFailures() throws {
+    #expect(
+      try decode(VerifyOutcome.self, #"{"ok":false,"reason":"CODIGO_INCORRECTO","attemptsLeft":4.0}"#) == .wrongCode(attemptsLeft: 4))
+    #expect(try decode(VerifyOutcome.self, #"{"ok":false,"reason":"CODIGO_VENCIDO"}"#) == .expired)
+    #expect(try decode(VerifyOutcome.self, #"{"ok":false,"reason":"OTRA"}"#) == .unknown(reason: "OTRA"))
   }
 
   @Test func chargesPage() throws {
@@ -132,11 +142,13 @@ final class RecordingTransport: ConvexTransport, @unchecked Sendable {
     #expect(transport.calls[0].args["mode"] == .string("tenant"))
   }
 
-  @Test func loginAddsDeviceLabel() async throws {
-    let transport = RecordingTransport(response: #"{"ok":false,"reason":"NO_EXISTE"}"#)
+  @Test func verifyCodeAddsDeviceLabel() async throws {
+    let transport = RecordingTransport(response: #"{"ok":false,"reason":"CODIGO_VENCIDO"}"#)
     let api = ConvexAPI(transport: transport, deviceLabel: "iPhone")
-    let outcome = try await api.logIn(phone: "5512345678", pin: "123456")
-    #expect(outcome == .noAccount)
+    let outcome = try await api.verifyCode(phone: "5512345678", code: "123456")
+    #expect(outcome == .expired)
+    #expect(transport.calls[0].name == "auth:verifyCode")
+    #expect(transport.calls[0].args["code"] == .string("123456"))
     #expect(transport.calls[0].args["deviceLabel"] == .string("iPhone"))
   }
 }

@@ -39,6 +39,8 @@ type Env = {
   readonly PEY_WEBHOOK_SECRET: string;
   readonly PIN_PEPPER: string;
   readonly PUBLIC_WEB_URL: string | undefined;
+  readonly SMS_MODE: "static" | "live" | undefined;
+  readonly SMS_STATIC_CODE: string | undefined;
 };
 
 /**
