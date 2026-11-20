@@ -106,7 +106,10 @@ struct InicioView: View {
     Section {
       ForEach(vm.payingRentals) { rental in
         let status = vm.status(of: rental)
-        NavigationLink(value: RentalRoute(leaseId: rental.leaseId, isPaying: true)) {
+        NavigationLink(
+          value: RentalRoute(
+            leaseId: rental.leaseId, isPaying: true, title: rental.unitLabel, subtitle: rental.landlordName)
+        ) {
           RentDueSummary(
             title: single ? "Tu renta" : rental.unitLabel,
             amountCentavos: status.amountCentavos, status: status.text,
@@ -185,7 +188,7 @@ struct InicioView: View {
       if !cobros.upcomingLeases.isEmpty {
         Section {
           ForEach(cobros.upcomingLeases) { lease in
-            NavigationLink(value: RentalRoute(leaseId: lease.id)) {
+            NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
                 name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
                 amount: Money.short(centavos: lease.rentCentavos))
@@ -202,7 +205,7 @@ struct InicioView: View {
 
   private func chargeRow(_ row: ChargeRow) -> some View {
     let detail = cobros.detail(for: row)
-    return NavigationLink(value: RentalRoute(leaseId: row.leaseId)) {
+    return NavigationLink(value: RentalRoute(leaseId: row.leaseId, title: row.tenantName, subtitle: row.unitLabel)) {
       LedgerRow(
         name: row.tenantName, detail: detail.text, amount: Money.short(centavos: row.amountCentavos),
         isLate: detail.isLate, isPaid: row.status == .paid)

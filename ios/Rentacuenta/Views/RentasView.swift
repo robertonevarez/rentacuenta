@@ -94,7 +94,7 @@ struct RentasView: View {
       if !vm.rentals.isEmpty {
         Section {
           ForEach(vm.rentals) { lease in
-            NavigationLink(value: RentalRoute(leaseId: lease.id)) {
+            NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
                 name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
                 amount: Money.short(centavos: lease.rentCentavos))
@@ -110,7 +110,10 @@ struct RentasView: View {
       if !vm.payingRentals.isEmpty {
         Section {
           ForEach(vm.payingRentals) { rental in
-            NavigationLink(value: RentalRoute(leaseId: rental.leaseId, isPaying: true)) {
+            NavigationLink(
+              value: RentalRoute(
+                leaseId: rental.leaseId, isPaying: true, title: rental.unitLabel, subtitle: rental.landlordName)
+            ) {
               LedgerRow(
                 name: rental.landlordName, detail: RentasViewModel.detail(for: rental),
                 amount: Money.short(centavos: rental.rentCentavos))
@@ -149,10 +152,20 @@ struct RentasView: View {
 struct RentalDetailView: View {
   @State private var vm: RentalDetailViewModel
   @Environment(\.dismiss) private var dismiss
+  private let route: RentalRoute
 
   init(session: SessionContext, route: RentalRoute) {
+    self.route = route
     _vm = State(
       initialValue: RentalDetailViewModel(session: session, leaseId: route.leaseId, isPaying: route.isPaying))
+  }
+
+  /// The loaded rental's names once they arrive, the row's until then, none once it is gone.
+  private var titles: (title: String, subtitle: String) {
+    if let lease = vm.lease { return (lease.tenantName, lease.unitLabel) }
+    if let rental = vm.paidRental { return (rental.unitLabel, rental.landlordName) }
+    if vm.isGone { return ("", "") }
+    return (route.title, route.subtitle)
   }
 
   var body: some View {
@@ -169,8 +182,6 @@ struct RentalDetailView: View {
           }
           LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
         }
-        .navigationTitle(lease.tenantName)
-        .navigationSubtitle(lease.unitLabel)
       } else if let rental = vm.paidRental {
         detail {
           LabeledContent("Renta", value: Money.short(centavos: rental.rentCentavos)).canvasRows()
@@ -178,8 +189,6 @@ struct RentalDetailView: View {
           LabeledContent("Arrendador", value: rental.landlordName).canvasRows()
           LabeledContent("Desde", value: MXDate.short(rental.startDate)).canvasRows()
         }
-        .navigationTitle(rental.unitLabel)
-        .navigationSubtitle(rental.landlordName)
       } else if vm.isGone {
         EmptyState(
           title: "Esta renta ya no está activa", message: "Ya no aparece en tus rentas.",
@@ -194,6 +203,8 @@ struct RentalDetailView: View {
         LoadingState()
       }
     }
+    .navigationTitle(titles.title)
+    .navigationSubtitle(titles.subtitle)
     .background(Palette.canvas)
     .task { vm.start() }
     .onDisappear { vm.stop() }

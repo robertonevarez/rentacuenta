@@ -42,7 +42,10 @@ struct SignedInView: View {
 }
 
 /// Where a rental row leads: the rental's detail, as the landlord or as the one who pays it.
+/// The row already knows the title and subtitle, so the detail shows them before it loads.
 struct RentalRoute: Hashable {
   let leaseId: String
   var isPaying = false
+  var title = ""
+  var subtitle = ""
 }
