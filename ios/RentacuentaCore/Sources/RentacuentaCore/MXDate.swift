@@ -75,6 +75,13 @@ public enum MXDate {
     return "\(parts[2]) \(months[parts[1] - 1])"
   }
 
+  /// "2026-11-20" -> "20 de noviembre de 2026"
+  public static func long(_ dateString: String) -> String {
+    let parts = dateString.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3, (1...12).contains(parts[1]) else { return dateString }
+    return "\(parts[2]) de \(monthName(String(format: "%04d-%02d", parts[0], parts[1]))) de \(parts[0])"
+  }
+
   /// "2026-11" -> "noviembre 2026"
   public static func monthTitle(_ period: String) -> String {
     let months = [

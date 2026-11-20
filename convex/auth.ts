@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { SESSION_TTL_MS, requireUser } from "./lib/auth";
 import { constantTimeEqual, newSessionToken, sha256Hex } from "./lib/crypto";
-import { smsMode, smsStaticCode } from "./lib/env";
+import { peyMode, smsMode, smsStaticCode } from "./lib/env";
 import { appError } from "./lib/errors";
 import {
   CODE_TTL_MS,
@@ -221,6 +221,8 @@ export const me = query({
       isLandlord: Boolean(unit || account || lease),
       isTenant: Boolean(tenantRow),
       pendingInvites,
+      // The app shows "Simular pago" on pending requests while this deployment runs fake Pey.
+      fakePey: peyMode() === "fake",
     };
   },
 });

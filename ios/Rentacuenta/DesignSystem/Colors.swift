@@ -1,5 +1,6 @@
 import RentacuentaCore
 import SwiftUI
+import UIKit
 
 /// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
 /// with no hue outside status. Every color
@@ -19,6 +20,17 @@ enum Palette {
   static let fill = Color("Fill")
   /// Validation and server errors. Always paired with an icon and a message.
   static let danger = Color("Danger")
+}
+
+/// The palette for the printed receipt: always the light variants, since paper has no dark mode.
+enum PrintPalette {
+  static let ink = light("Ink")
+  static let inkSecondary = light("InkSecondary")
+  static let separator = light("Separator")
+
+  private static func light(_ name: String) -> UIColor {
+    (UIColor(named: name) ?? .label).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+  }
 }
 
 extension Color {

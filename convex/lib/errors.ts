@@ -19,7 +19,12 @@ export type ErrorCode =
   | "INQUILINO_EXISTE"
   | "TELEFONO_PROPIO"
   | "UNIDAD_OCUPADA"
-  | "SOLO_MODO_FAKE";
+  | "SOLO_MODO_FAKE"
+  | "YA_PAGADO"
+  | "SOLICITUD_PENDIENTE"
+  | "CELULAR_NO_PERMITIDO"
+  | "MONTO_NO_PERMITIDO"
+  | "RENTA_TERMINADA";
 
 export function appError(code: ErrorCode): ConvexError<ErrorCode> {
   return new ConvexError(code);

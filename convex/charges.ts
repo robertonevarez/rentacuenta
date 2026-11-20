@@ -3,10 +3,11 @@ import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { assertOwned, requireUser } from "./lib/auth";
 import { storedToday } from "./lib/appState";
+import { latestAttemptOf } from "./lib/payments";
 import { badgeFor } from "./lib/status";
 import { periodOf } from "./lib/time";
 
-function projectHistory(charge: Doc<"charges">) {
+async function projectHistory(ctx: QueryCtx, charge: Doc<"charges">) {
   return {
     _id: charge._id,
     period: charge.period,
@@ -16,6 +17,7 @@ function projectHistory(charge: Doc<"charges">) {
     paidVia: charge.paidVia,
     paidDate: charge.paidDate,
     badge: badgeFor(charge),
+    latestAttempt: await latestAttemptOf(ctx, charge._id),
   };
 }
 
@@ -24,11 +26,7 @@ async function projectRow(ctx: QueryCtx, charge: Doc<"charges">) {
   const [unit, tenant, latestAttempt] = await Promise.all([
     lease ? ctx.db.get(lease.unitId) : null,
     ctx.db.get(charge.tenantId),
-    ctx.db
-      .query("payment_attempts")
-      .withIndex("by_charge", (q) => q.eq("chargeId", charge._id))
-      .order("desc")
-      .first(),
+    latestAttemptOf(ctx, charge._id),
   ]);
   return {
     row: {
@@ -43,9 +41,7 @@ async function projectRow(ctx: QueryCtx, charge: Doc<"charges">) {
       paidVia: charge.paidVia,
       paidDate: charge.paidDate,
       badge: badgeFor(charge),
-      latestAttempt: latestAttempt
-        ? { _id: latestAttempt._id, kind: latestAttempt.kind, status: latestAttempt.status }
-        : null,
+      latestAttempt,
     },
     leaseActive: lease?.status === "active",
   };
@@ -105,7 +101,7 @@ export const listForLease = query({
       .withIndex("by_lease_period", (q) => q.eq("leaseId", args.leaseId))
       .order("desc")
       .take(12);
-    return charges.map(projectHistory);
+    return await Promise.all(charges.map((c) => projectHistory(ctx, c)));
   },
 });
 
@@ -145,7 +141,7 @@ export const listForTenant = query({
           rentCentavos: lease.rentCentavos,
           dueDay: lease.dueDay,
           startDate: lease.startDate,
-          charges: charges.map(projectHistory),
+          charges: await Promise.all(charges.map((c) => projectHistory(ctx, c))),
         });
       }
     }

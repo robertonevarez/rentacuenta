@@ -141,12 +141,59 @@ describe("midnight job", () => {
     expect(result).toMatchObject({ chargesCreated: 0, invitesExpired: 1 });
     expect((await t.mutation(internal.jobs.midnight, {})).invitesExpired).toBe(0);
   });
+});
 
-  test("morning job is a no-send stub that records its run", async () => {
+describe("morning pushes", () => {
+  test("due and reminder pushes go out once per charge and kind, however often the job runs", async () => {
     const t = setup();
-    await landlordWithLease(t, { dueDay: 17 });
+    const due = await landlordWithLease(t, { dueDay: 17, rentCentavos: 1_250_000 });
+    const reminder = await landlordWithLease(t, { dueDay: 14 });
+    await landlordWithLease(t, { dueDay: 20 });
+    const first = await t.mutation(internal.jobs.morningPushes, {});
+    expect(first).toMatchObject({ today: "2026-11-17", dueCandidates: 1, reminderCandidates: 1, sent: 2, refused: 0 });
+    const second = await t.mutation(internal.jobs.morningPushes, {});
+    expect(second).toMatchObject({ dueCandidates: 0, reminderCandidates: 0, sent: 0 });
+
+    vi.advanceTimersByTime(2_000);
+    await t.finishInProgressScheduledFunctions();
+    expect((await t.mutation(internal.jobs.morningPushes, {})).sent).toBe(0);
+
+    const attempts = await t.run((ctx) => ctx.db.query("payment_attempts").collect());
+    const dueCharge = await chargeForLease(t, due.leaseId);
+    const reminderCharge = await chargeForLease(t, reminder.leaseId);
+    expect(attempts.map((a) => [a.chargeId, a.kind, a.initiatedBy, a.status, a.phone]).sort()).toEqual(
+      [
+        [dueCharge._id, "push", "cron_due", "pending", due.tenantPhone],
+        [reminderCharge._id, "push", "cron_reminder", "pending", reminder.tenantPhone],
+      ].sort(),
+    );
+    expect(dueCharge.autoDuePushAt).toBeDefined();
+    expect(reminderCharge.autoReminderPushAt).toBeDefined();
+    expect(dueCharge.status).toBe("sent");
+  });
+
+  test("a guard refusal is recorded once as a failed attempt; unpayable leases and open pushes are skipped", async () => {
+    const t = setup();
+    const live = await landlordWithLease(t, { dueDay: 17 });
+    await t.run((ctx) => ctx.db.patch(live.bankAccountId, { mode: "live" }));
+    const inactive = await landlordWithLease(t, { dueDay: 17 });
+    await t.run((ctx) => ctx.db.patch(inactive.bankAccountId, { status: "ERROR" }));
+    const ended = await landlordWithLease(t, { dueDay: 17 });
+    await t.run((ctx) => ctx.db.patch(ended.leaseId, { status: "ended" }));
+    const asked = await landlordWithLease(t, { dueDay: 17 });
+    await t.mutation(api.payments.cobrarAhora, {
+      sessionToken: asked.landlord.token,
+      chargeId: (await chargeForLease(t, asked.leaseId))._id,
+      kind: "push",
+    });
+
     const result = await t.mutation(internal.jobs.morningPushes, {});
-    expect(result).toMatchObject({ today: "2026-11-17", dueCandidates: 1, sent: 0 });
-    expect(await t.run((ctx) => ctx.db.query("payment_attempts").collect())).toHaveLength(0);
+    expect(result).toMatchObject({ dueCandidates: 4, sent: 0, refused: 1, skipped: 3 });
+    expect(await t.mutation(internal.jobs.morningPushes, {})).toMatchObject({ dueCandidates: 2, refused: 0, sent: 0 });
+    const attempts = await t.run((ctx) => ctx.db.query("payment_attempts").collect());
+    expect(attempts.map((a) => [a.initiatedBy, a.status, a.failureCode ?? null]).sort()).toEqual([
+      ["cron_due", "failed", "GUARD_PHONE_NOT_ALLOWED"],
+      ["landlord", "created", null],
+    ]);
   });
 });

@@ -11,6 +11,8 @@ enum IconName: String {
   case circleUser = "circle-user"
   case fileText = "file-text"
   case userPlus = "user-plus"
+  case qrCode = "qr-code"
+  case smartphone
 }
 
 /// An icon inside our own views, scaled with Dynamic Type along with the text style beside it.

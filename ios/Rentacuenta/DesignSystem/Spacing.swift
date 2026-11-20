@@ -36,4 +36,16 @@ enum Spacing {
   static let ringWidth: CGFloat = 1.5
   /// Height of the segmented bar under the Cobros total.
   static let barHeight = space2
+  /// The side of a CoDi QR code in a half-height sheet: large enough to scan across a table.
+  static let qrCodeSize: CGFloat = 192
+
+  // The printed receipt, in PDF points on a US Letter page (the "carta" size used in Mexico).
+  static let receiptPageWidth: CGFloat = 612
+  static let receiptPageHeight: CGFloat = 792
+  static let receiptMargin: CGFloat = 48
+  /// Between the receipt's header blocks (wordmark, title, amount, details).
+  static let receiptBlockGap = space6
+  /// Width of the label column of the receipt's detail lines.
+  static let receiptLabelColumn: CGFloat = 160
+  static let receiptHairline: CGFloat = 0.5
 }

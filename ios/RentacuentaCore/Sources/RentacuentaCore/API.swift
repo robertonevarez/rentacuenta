@@ -28,6 +28,16 @@ public protocol RentacuentaAPI: Sendable {
 
   func bankAccounts(token: String) -> AsyncThrowingStream<[BankAccount], Error>
   func registerBankAccount(token: String, account: NewBankAccount) async throws -> String
+
+  /// Landlord: sends a CoDi request for a charge to the tenant's celular (`push`) or makes a code to
+  /// show (`qr`). Returns the attempt id; for a QR it may be an open one.
+  func cobrarAhora(token: String, chargeId: String, kind: AttemptKind) async throws -> String
+  /// Tenant: sends a CoDi request for a charge to the caller's own celular. Returns the attempt id.
+  func pagarPush(token: String, chargeId: String) async throws -> String
+  func attempt(token: String, attemptId: String) -> AsyncThrowingStream<PaymentAttempt, Error>
+  /// Only works while the backend runs fake Pey (`MeInfo.fakePey`).
+  func simulatePayment(token: String, attemptId: String) async throws
+  func receipt(token: String, chargeId: String) -> AsyncThrowingStream<Receipt, Error>
 }
 
 /// Convex function names, from docs/architecture.md section 8.
@@ -49,6 +59,11 @@ public enum ConvexFunction {
   public static let tenantsCreate = "tenants:create"
   public static let bankAccountsListMine = "bankAccounts:listMine"
   public static let bankAccountsRegister = "bankAccounts:register"
+  public static let cobrarAhora = "payments:cobrarAhora"
+  public static let pagarPush = "payments:pagarPush"
+  public static let attemptsGet = "attempts:get"
+  public static let simulatePayment = "devtools:simulatePayment"
+  public static let receiptsGet = "receipts:get"
 }
 
 public struct ConvexAPI: RentacuentaAPI {
@@ -158,5 +173,33 @@ public struct ConvexAPI: RentacuentaAPI {
         "clabe": .string(account.clabe),
         "entity": .string(account.entity.rawValue),
       ])
+  }
+
+  public func cobrarAhora(token: String, chargeId: String, kind: AttemptKind) async throws -> String {
+    let created: AttemptCreated = try await transport.mutation(
+      ConvexFunction.cobrarAhora,
+      args: ["sessionToken": .string(token), "chargeId": .string(chargeId), "kind": .string(kind.rawValue)])
+    return created.attemptId
+  }
+
+  public func pagarPush(token: String, chargeId: String) async throws -> String {
+    let created: AttemptCreated = try await transport.mutation(
+      ConvexFunction.pagarPush, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
+    return created.attemptId
+  }
+
+  public func attempt(token: String, attemptId: String) -> AsyncThrowingStream<PaymentAttempt, Error> {
+    transport.subscribe(
+      ConvexFunction.attemptsGet, args: ["sessionToken": .string(token), "attemptId": .string(attemptId)])
+  }
+
+  public func simulatePayment(token: String, attemptId: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.simulatePayment, args: ["sessionToken": .string(token), "attemptId": .string(attemptId)])
+  }
+
+  public func receipt(token: String, chargeId: String) -> AsyncThrowingStream<Receipt, Error> {
+    transport.subscribe(
+      ConvexFunction.receiptsGet, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
   }
 }

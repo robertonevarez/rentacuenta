@@ -46,6 +46,19 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var amountCentavos: Int
     var status: ChargeStatus
     var paidDate: String? = nil
+    var paidVia: String? = nil
+    var trackingKey: String? = nil
+    var codiFolio: String? = nil
+  }
+
+  struct Attempt {
+    var id: String
+    var chargeId: String
+    var kind: AttemptKind
+    var status: AttemptStatus
+    var qrString: String? = nil
+    var expiresAt: Date? = nil
+    var failureCode: String? = nil
   }
 
   struct State {
@@ -60,6 +73,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var accounts: [(landlordId: String, item: BankAccount)] = []
     var leases: [Lease] = []
     var charges: [Charge] = []
+    var attempts: [Attempt] = []
     var nextId = 1
 
     mutating func newId(_ prefix: String) -> String {
@@ -74,19 +88,30 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private let now: @Sendable () -> Date
   private let bankActivationDelay: Duration?
   private let latency: Duration
+  private let fakePey: Bool
+  private let attemptActivationDelay: Duration?
+  /// How long a CoDi request stays open once pending, as Pey's 10 minutes.
+  public static let attemptLifetime: TimeInterval = 600
 
   /// - Parameters:
   ///   - bankActivationDelay: how long a new CLABE stays PENDING before turning ACTIVE; nil keeps it PENDING.
   ///   - latency: artificial delay on every mutation, to show progress UI in previews.
+  ///   - fakePey: what `me` reports as `fakePey`, which lets the payment sheets offer "Simular pago".
+  ///   - attemptActivationDelay: how long a new CoDi request stays `created` before turning `pending`;
+  ///     nil keeps it `created`.
   public init(
     seed: Seed = .landlord,
     now: @escaping @Sendable () -> Date = { Date() },
     bankActivationDelay: Duration? = .seconds(2),
-    latency: Duration = .zero
+    latency: Duration = .zero,
+    fakePey: Bool = true,
+    attemptActivationDelay: Duration? = .milliseconds(300)
   ) {
     self.now = now
     self.bankActivationDelay = bankActivationDelay
     self.latency = latency
+    self.fakePey = fakePey
+    self.attemptActivationDelay = attemptActivationDelay
     applySeed(seed)
   }
 
@@ -216,7 +241,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         state.units.contains { $0.landlordId == user.id } || state.accounts.contains { $0.landlordId == user.id }
         || state.leases.contains { $0.landlordId == user.id }
       let isTenant = state.tenants.contains { $0.item.phone == user.phone }
-      return MeInfo(user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant)
+      return MeInfo(
+        user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant, fakePey: self.fakePey)
     }
   }
 
@@ -239,7 +265,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         return ChargeRow(
           id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
           period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
-          paidVia: status == .paid ? "codi" : nil, paidDate: charge.paidDate)
+          paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
+          latestAttempt: Self.latestAttempt(of: charge.id, in: state))
       }
       let mine = state.charges.filter { $0.landlordId == user.id }
       let rows = mine.filter { $0.period == period }.compactMap(row)
@@ -286,9 +313,15 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       .map { charge in
         LeaseCharge(
           id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
-          status: effectiveStatus(charge, today: today), paidVia: charge.status == .paid ? "codi" : nil,
-          paidDate: charge.paidDate)
+          status: effectiveStatus(charge, today: today),
+          paidVia: charge.status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
+          latestAttempt: latestAttempt(of: charge.id, in: state))
       }
+  }
+
+  private static func latestAttempt(of chargeId: String, in state: State) -> AttemptSummary? {
+    guard let a = state.attempts.last(where: { $0.chargeId == chargeId }) else { return nil }
+    return AttemptSummary(id: a.id, kind: a.kind.rawValue, status: a.status.rawValue, expiresAt: a.expiresAt)
   }
 
   /// Unpaid charges past their grace days read as late, as the backend's midnight job marks them.
@@ -421,6 +454,136 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     return id
   }
 
+  // MARK: - Payments
+
+  private enum Party { case landlord, tenant }
+
+  /// Who the user is to a charge; NO_ENCONTRADO when neither.
+  private static func party(_ user: User, charge: Charge, in state: State) throws -> Party {
+    if charge.landlordId == user.id { return .landlord }
+    if let lease = state.leases.first(where: { $0.id == charge.leaseId }),
+      state.tenants.contains(where: { $0.item.id == lease.tenantId && $0.item.phone == user.phone })
+    {
+      return .tenant
+    }
+    throw APIError.app(code: "NO_ENCONTRADO")
+  }
+
+  private func isOpen(_ attempt: Attempt) -> Bool {
+    attempt.status.isOpen && (attempt.expiresAt.map { $0 > now() } ?? true)
+  }
+
+  private func createAttempt(token: String, chargeId: String, kind: AttemptKind, as role: Party) async throws -> String {
+    let id: String = try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let charge = state.charges.first(where: { $0.id == chargeId }),
+        try Self.party(user, charge: charge, in: state) == role
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      guard charge.status != .paid else { throw APIError.app(code: "YA_PAGADO") }
+      let open = state.attempts.filter { $0.chargeId == chargeId && isOpen($0) }
+      if kind == .qr, let existing = open.last(where: { $0.kind == .qr }) { return existing.id }
+      if kind == .push, open.contains(where: { $0.kind == .push }) { throw APIError.app(code: "SOLICITUD_PENDIENTE") }
+      let attempt = Attempt(id: state.newId("payment_attempts"), chargeId: chargeId, kind: kind, status: .created)
+      state.attempts.append(attempt)
+      return attempt.id
+    }
+    if let delay = attemptActivationDelay {
+      Task { [weak self] in
+        try? await Task.sleep(for: delay)
+        self?.activateAttempt(id: id)
+      }
+    }
+    return id
+  }
+
+  public func cobrarAhora(token: String, chargeId: String, kind: AttemptKind) async throws -> String {
+    try await createAttempt(token: token, chargeId: chargeId, kind: kind, as: .landlord)
+  }
+
+  public func pagarPush(token: String, chargeId: String) async throws -> String {
+    try await createAttempt(token: token, chargeId: chargeId, kind: .push, as: .tenant)
+  }
+
+  public func attempt(token: String, attemptId: String) -> AsyncThrowingStream<PaymentAttempt, Error> {
+    stream(token: token) { state, user in
+      guard let a = state.attempts.first(where: { $0.id == attemptId }),
+        let charge = state.charges.first(where: { $0.id == a.chargeId })
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      _ = try Self.party(user, charge: charge, in: state)
+      let lease = state.leases.first { $0.id == charge.leaseId }
+      return PaymentAttempt(
+        id: a.id, kind: a.kind, status: a.status, qrString: a.qrString, expiresAt: a.expiresAt,
+        failureCode: a.failureCode, amountCentavos: charge.amountCentavos, chargeId: charge.id,
+        chargeStatus: charge.status,
+        tenantName: state.tenants.first { $0.item.id == lease?.tenantId }?.item.name ?? "",
+        unitLabel: state.units.first { $0.item.id == lease?.unitId }?.item.label ?? "")
+    }
+  }
+
+  public func simulatePayment(token: String, attemptId: String) async throws {
+    let today = today()
+    let fakePey = self.fakePey
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard fakePey else { throw APIError.app(code: "NO_AUTORIZADO") }
+      guard let i = state.attempts.firstIndex(where: { $0.id == attemptId }),
+        let c = state.charges.firstIndex(where: { $0.id == state.attempts[i].chargeId })
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      _ = try Self.party(user, charge: state.charges[c], in: state)
+      state.attempts[i].status = .paid
+      state.charges[c].status = .paid
+      state.charges[c].paidDate = today
+      state.charges[c].paidVia = "codi"
+      state.charges[c].trackingKey = "FAKE\(attemptId.filter(\.isNumber))"
+      state.charges[c].codiFolio = "CODI-\(attemptId.filter(\.isNumber))"
+    }
+  }
+
+  public func receipt(token: String, chargeId: String) -> AsyncThrowingStream<Receipt, Error> {
+    stream(token: token) { state, user in
+      guard let charge = state.charges.first(where: { $0.id == chargeId }), charge.status == .paid,
+        let paidDate = charge.paidDate
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      _ = try Self.party(user, charge: charge, in: state)
+      let lease = state.leases.first { $0.id == charge.leaseId }
+      let late = MXDate.days(from: charge.dueDate, to: paidDate)
+      return Receipt(
+        folio: "RC-\(String(format: "%04d", Int(charge.id.filter(\.isNumber)) ?? 0))",
+        landlordName: state.users.first { $0.id == charge.landlordId }?.name ?? "",
+        tenantName: state.tenants.first { $0.item.id == lease?.tenantId }?.item.name ?? "",
+        unitLabel: state.units.first { $0.item.id == lease?.unitId }?.item.label ?? "",
+        period: charge.period, amountCentavos: charge.amountCentavos, paidDate: paidDate,
+        paidVia: charge.paidVia ?? "codi", dueDate: charge.dueDate, daysLate: late > 0 ? late : nil,
+        trackingKey: charge.trackingKey, codiFolio: charge.codiFolio)
+    }
+  }
+
+  /// Test hook: Pey accepts a CoDi request, which becomes pending for ten minutes.
+  public func activateAttempt(id: String) {
+    let expiresAt = now().addingTimeInterval(Self.attemptLifetime)
+    locked { state in
+      guard let i = state.attempts.firstIndex(where: { $0.id == id }), state.attempts[i].status == .created else {
+        return
+      }
+      state.attempts[i].status = .pending
+      state.attempts[i].expiresAt = expiresAt
+      if state.attempts[i].kind == .qr {
+        state.attempts[i].qrString = "codi://fake/\(id)?amount=\(state.charges.first { $0.id == state.attempts[i].chargeId }?.amountCentavos ?? 0)"
+      }
+    }
+    notify()
+  }
+
+  /// Test hook: a CoDi request ends without a payment, `expired` or `failed` with a Pey code.
+  public func endAttempt(id: String, status: AttemptStatus, failureCode: String? = nil) {
+    locked { state in
+      guard let i = state.attempts.firstIndex(where: { $0.id == id }) else { return }
+      state.attempts[i].status = status
+      state.attempts[i].failureCode = failureCode
+    }
+    notify()
+  }
+
   /// Test hook: move a bank account to another status, as the Pey poll or webhook would.
   public func setAccountStatus(id: String, status: BankAccountStatus) {
     locked { state in
@@ -440,6 +603,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       guard let i = state.charges.firstIndex(where: { $0.id == id }) else { return }
       state.charges[i].status = .paid
       state.charges[i].paidDate = today
+      state.charges[i].paidVia = "codi"
     }
     notify()
   }
@@ -450,6 +614,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       guard let i = state.charges.firstIndex(where: { $0.id == id }) else { return }
       state.charges[i].status = .scheduled
       state.charges[i].paidDate = nil
+      state.charges[i].paidVia = nil
     }
     notify()
   }
@@ -523,7 +688,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       state.charges.append(
         Charge(
           id: state.newId("charges"), leaseId: leaseId, landlordId: landlord.id, period: past, dueDate: due,
-          amountCentavos: rentCentavos, status: .paid, paidDate: due))
+          amountCentavos: rentCentavos, status: .paid, paidDate: due, paidVia: "codi",
+          trackingKey: "MBAN0100\(past.filter(\.isNumber))\(leaseId.count)", codiFolio: nil))
     }
     state.charges.append(
       Charge(

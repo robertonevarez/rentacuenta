@@ -18,6 +18,11 @@ public enum Messages {
     case "INQUILINO_EXISTE": return "Ya tienes un inquilino con ese celular."
     case "TELEFONO_PROPIO": return ownPhone
     case "UNIDAD_OCUPADA": return "Esa propiedad ya tiene una renta activa."
+    case "YA_PAGADO": return "Esta renta ya está pagada."
+    case "SOLICITUD_PENDIENTE": return "Ya hay una solicitud en camino. Espera a que venza."
+    case "CELULAR_NO_PERMITIDO": return "Por ahora solo se puede cobrar a celulares de prueba."
+    case "MONTO_NO_PERMITIDO": return "Por ahora solo se pueden cobrar montos de prueba."
+    case "RENTA_TERMINADA": return "Esta renta ya terminó."
     default: return generic
     }
   }
@@ -34,6 +39,13 @@ public enum Messages {
   public static let codeExpired = "El código venció. Pide uno nuevo."
   public static let ownPhone = "Ese es tu celular. Escribe el de tu inquilino."
   public static let clabeValidation = "CoDi valida tu CLABE en hasta 5 días hábiles."
+  public static let clabeRejected = "CoDi no aceptó esta CLABE."
+  public static let codiUnavailable = "CoDi no está disponible. Intenta de nuevo."
+
+  /// Why a CoDi request failed. Pey's own messages are never shown.
+  public static func attemptFailure(_ failureCode: String?) -> String {
+    failureCode == "GUARD_ACCOUNT_NOT_ACTIVE" ? clabeRejected : codiUnavailable
+  }
 
   /// Under a celular field while it is incomplete or impossible; nil when it is fine or empty.
   public static func phoneHint(for phone: String) -> String? {

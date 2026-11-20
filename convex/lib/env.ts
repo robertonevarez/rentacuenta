@@ -50,6 +50,12 @@ export function pushExpirationSeconds(): number {
   return Number.isFinite(configured) && configured >= 360 ? Math.floor(configured) : 600;
 }
 
+/** Fake mode only: seconds after which every new pending attempt is paid automatically. 0 = off. */
+export function fakeAutopaySeconds(): number {
+  const configured = Number(env.FAKE_PEY_AUTOPAY_SECONDS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 0;
+}
+
 export function publicWebUrl(): string {
   return (env.PUBLIC_WEB_URL || "https://rentacuenta.com").replace(/\/+$/, "");
 }

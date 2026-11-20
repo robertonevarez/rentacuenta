@@ -253,7 +253,7 @@ Additional rules:
 
 | From | To | Trigger |
 | --- | --- | --- |
-| (none) | created | public mutation (`cobrarAhora`, `pagarPush`, `pagarQr`) or the 08:07 job. The row is inserted before Pey is called. |
+| (none) | created | public mutation (`cobrarAhora`, `pagarPush`; `tenantPage.pagarPush` and `tenantPage.pagarQr` in milestone 3) or the 08:07 job. The row is inserted before Pey is called. |
 | created | failed | a guard refused it, or Pey returned 4xx/5xx (`failureCode` = guard code or Pey `error.type`) |
 | created | pending | Pey returned 200 (push) or 201 (QR). The ids are stored and `expiresAt` = now + expirationSeconds. |
 | created | expired | stuck for more than 5 minutes (the action crashed). Midnight sweep. |
@@ -350,11 +350,18 @@ Errors on every call: the body is `{ error: { message, type, requestId } }`. Sto
 Optional reconciliation: `GET /transaction/:id` returns `status` PENDING/PAID and `amountBreakdown`. It is not needed for the core flow. It could be used later for a manual "verificar pago" tool.
 
 ### Order of operations for a payment request
-1. A public mutation authorizes the caller, runs the in-transaction guards, inserts a `created` attempt and calls `ctx.scheduler.runAfter(0, internal.pey.actions.sendPush | createQr, { attemptId })`.
-2. The action reads the attempt and environment, runs the guards again (defense in depth), calls Pey (live) or the fake, and then runs `internal.pey.attempts.markPending` or `markFailed`.
-3. `markPending` sets the charge to `sent` and schedules `expireAttempt` at `expiresAt + 60 s`.
+1. A public mutation authorizes the caller, runs the in-transaction guards, inserts a `created` attempt and calls `ctx.scheduler.runAfter(0, internal.pey.actions.sendPush | createQr, { attemptId })`. The 08:07 job does the same through the shared helper `requestPayment` in `convex/lib/payments.ts`.
+2. The action reads everything in one query (`internal.pey.attempts.loadForSend`). For a live account it first calls `GET /bank-account/:id` (decided 2026-11-20): if Pey says the account is not ACTIVE (or answers 404), the status is written through `internal.bankAccounts.applyStatus` and the attempt is failed with `GUARD_ACCOUNT_NOT_ACTIVE` without calling createPush/createQr; any other error from that call fails the attempt with its code (503 → `SERVICE_UNAVAILABLE`). Fake accounts skip this call. It then runs the guards again (defense in depth) through `guardedCreatePush` / `guardedCreateQr`, calls Pey (live) or the fake, and then runs `internal.pey.attempts.markPending` or `markFailed`. Both no-op unless the attempt is still `created`.
+3. `markPending` stores the Pey ids (and `qrString`), sets `sentAt` and `expiresAt = now + expirationSeconds × 1000`, moves the charge from scheduled or expired to `sent` (late stays late) and schedules `expireAttempt` at `expiresAt + 60 s`.
 4. Clients subscribed to `charges.*` and `attempts.get` update live. The QR appears as soon as `qrString` is set, and the row turns green when the charge becomes `paid`.
 
+Request details (as built in milestone 2):
+- `concept` is "Renta <mes> <año> <propiedad>", with the Spanish three-letter month in lowercase (for example "Renta nov 2026 Depto 3"), cut to 40 characters.
+- Push `expiration` comes from `PEY_PUSH_EXPIRATION_SECONDS` (600 when unset or below 360). QR `expiration` is 600.
+- `metadata` is `{ chargeId, attemptId, env }`.
+- A Pey error stores `failureCode` = Pey's `error.type`, except that any HTTP 503 is stored as `SERVICE_UNAVAILABLE`. Other codes the client can produce: `NETWORK_ERROR` (the request never got an answer) and `PEY_NOT_CONFIGURED` (a live account while the deployment has no live key). There is no automatic retry.
+- `failureMessage` (Pey's raw text) stays on the server; `attempts.get` returns only `failureCode`.
+- In fake mode with `FAKE_PEY_AUTOPAY_SECONDS` set, the action schedules `internal.devtools.autopay` that many seconds after `markPending`, which sends the same signed webhook as `devtools.simulatePayment` if the attempt is still pending.
 ### Webhook: `POST /pey/webhook` (Convex HTTP action, `convex/http.ts`)
 Pey allows one webhook URL per API key (https://docs.pey.mx/docs/tutorials/getting-started/set-up-webhooks). The URL is `https://<deployment>.convex.site/pey/webhook`.
 
@@ -389,8 +396,9 @@ Verification follows Standard Webhooks (https://docs.pey.mx/docs/webhooks/introd
 - Simulated webhooks are real HTTP requests to `${CONVEX_SITE_URL}/pey/webhook` (`CONVEX_SITE_URL` is a built-in Convex variable, see https://docs.convex.dev/production/environment-variables), signed with the deployment's `PEY_WEBHOOK_SECRET` and with the documented payloads. They go through the same verifier and processor as real ones.
 - Triggers for simulated webhooks:
   - Bank accounts become ACTIVE 30 s after registration.
-  - Payments happen only when `devtools.simulatePayment({ sessionToken, attemptId })` is called. It is public, but it throws unless `PEY_MODE=fake`, and the iOS Debug build shows it as a button.
-  - Optional `FAKE_PEY_AUTOPAY_SECONDS` pays every pending attempt automatically after N seconds.
+  - Payments happen only when `devtools.simulatePayment({ sessionToken, attemptId })` is called. It is public, but it throws unless `PEY_MODE=fake`, and the iOS app shows it as a "Simular pago" button while `auth.me` returns `fakePey: true`.
+  - Optional `FAKE_PEY_AUTOPAY_SECONDS` pays every pending fake attempt automatically N seconds after it becomes pending (`internal.devtools.autopay`).
+  - The app shows a "Simular pago" button on pending requests while `auth.me` returns `fakePey: true` (decided 2026-11-20), not only in Debug builds.
 - In vitest, the same fake is used and `t.fetch("/pey/webhook", …)` posts the signed payloads (https://docs.convex.dev/testing/convex-test).
 - Implementation notes (milestone 1):
   - Simulated events use a `webhook-id` starting with `msg_fake_`. The id is covered by the signature, so `webhook_events.simulated` is derived from it.
@@ -401,22 +409,25 @@ Verification follows Standard Webhooks (https://docs.pey.mx/docs/webhooks/introd
 - HTTP status codes of `/pey/webhook`: 400 for missing headers or a verified body that is not JSON, 401 for a bad or stale signature (more than 300 s off), 500 when `PEY_WEBHOOK_SECRET` is unset or processing throws, 200 with `{ outcome }` otherwise.
 
 ### Money-safety guards (`convex/pey/guards.ts`)
-A single pure function, `assertSendable({ kind, amountCentavos, phone?, bankAccount, env, allowList })`, returns `ok` or a failure code. It runs in the public mutation and again in the action, right before `fetch`. Nothing can call Pey's payment endpoints without passing through it.
+A single pure function, `assertSendable({ kind, live, amountCentavos, phone?, bankAccount, lease, charge, hasPendingAttemptOfKind, oneCentavoOnly, allowList })`, returns `ok` or a failure code. It runs in the public mutation and again in the action, right before `fetch`. Nothing can call Pey's payment endpoints without passing through it.
 
-| Code | Rule |
-| --- | --- |
-| `GUARD_AMOUNT_INVALID` | amount must be an integer > 0 |
-| `GUARD_OVER_CAP` | amount > 10,000 centavos ($100 MXN). This is a hard-coded constant, not an environment variable. |
-| `GUARD_TEST_CLABE_AMOUNT` | the bank account is Pey's test CLABE `012180015826225713` and amount ≠ 1 centavo. Payments to that account are not refunded and go to Pey's founder (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key). |
-| `GUARD_ONE_CENTAVO_ONLY` | `PEY_ONE_CENTAVO_ONLY` is not `"false"` and amount ≠ 1. The default is true on both deployments for the whole hackathon, because agent tests, checkpoint payments and the stage payment are all 0.01. |
-| `GUARD_PHONE_NOT_ALLOWED` | push only: the phone is not in `allowed_phones`. An empty table means every push is refused. |
-| `GUARD_ACCOUNT_NOT_ACTIVE` | the bank account status ≠ ACTIVE |
-| `GUARD_ACCOUNT_NOT_OWNED` | the bank account's landlord ≠ the lease's landlord |
-| `GUARD_CHARGE_PAID` | the charge is already paid. Prevents asking for money twice. |
-| `GUARD_PENDING_EXISTS` | a pending attempt of the same kind already exists for this charge. For QR it returns the existing attempt instead of failing. |
+`live` is true when the request goes to live Pey, that is when the lease's bank account row has `mode: "live"` (decided 2026-11-20). Fake Pey cannot move money, and on dev every rent is real-sized (for example $12,500), so the rules that only protect real money apply to live requests only. The others always apply.
 
-In fake mode the guards still run, so tests prove that they block requests.
+| Code | Applies to | Rule |
+| --- | --- | --- |
+| `GUARD_AMOUNT_INVALID` | all | amount must be an integer > 0 |
+| `GUARD_OVER_CAP` | live only | amount > 10,000 centavos ($100 MXN). This is a hard-coded constant, not an environment variable. |
+| `GUARD_TEST_CLABE_AMOUNT` | live only | the bank account is Pey's test CLABE `012180015826225713` and amount ≠ 1 centavo. Payments to that account are not refunded and go to Pey's founder (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key). |
+| `GUARD_ONE_CENTAVO_ONLY` | live only | `PEY_ONE_CENTAVO_ONLY` is not `"false"` and amount ≠ 1. The default is true on both deployments for the whole hackathon, because agent tests, checkpoint payments and the stage payment are all 0.01. |
+| `GUARD_PHONE_NOT_ALLOWED` | push: missing phone always; allow-list live only | the push has no phone, or (live) the phone is not in `allowed_phones`. An empty table means every live push is refused. |
+| `GUARD_ACCOUNT_NOT_ACTIVE` | all | the bank account status ≠ ACTIVE (for live accounts, also as Pey reports it right before the request) |
+| `GUARD_ACCOUNT_NOT_OWNED` | all | the bank account's landlord ≠ the lease's landlord |
+| `GUARD_CHARGE_PAID` | all | the charge is already paid. Prevents asking for money twice. |
+| `GUARD_PENDING_EXISTS` | all | an open attempt of the same kind already exists for this charge (`created`, or `pending` with `expiresAt` in the future). For QR, `cobrarAhora` returns the open attempt instead of failing. |
 
+In fake mode the account, charge and pending guards still run, and `convex/pey/guards.test.ts` proves both that live requests are refused by every rule and that a fake $12,500 request passes.
+
+Mutation-time refusals are thrown as app errors: `GUARD_CHARGE_PAID` → `YA_PAGADO`, `GUARD_ACCOUNT_NOT_ACTIVE` / `GUARD_ACCOUNT_NOT_OWNED` → `CUENTA_NO_VALIDA`, `GUARD_PENDING_EXISTS` → `SOLICITUD_PENDIENTE`, `GUARD_PHONE_NOT_ALLOWED` → `CELULAR_NO_PERMITIDO`, the amount guards → `MONTO_NO_PERMITIDO`. Refusals in the action, and refusals of the 08:07 job, are stored on the attempt as `failureCode` (the `GUARD_*` code).
 ### Polling pending bank accounts
 A cron runs every 3 hours: `internal.bankAccounts.pollPending`, an internal action. It first fails REGISTERING rows older than 10 minutes that never got a `peyBankAccountId`. It then reads accounts in PENDING or PROCESSING (index `by_status`), plus live-mode ACTIVE accounts that an active lease uses (each once), calls `GET /bank-account/:id` for each, and writes the result through `internal.bankAccounts.applyStatus`, where an ACTIVE row can only move to ERROR. It is the main way to see an ERROR, because Pey documents the webhook only for ACTIVE; an ERROR webhook is still honored if one arrives.
 
@@ -448,8 +459,10 @@ If the number of leases ever exceeds what fits in one mutation, step 2 fans out 
 
 - Due push: charges with `dueDate == today`, status in scheduled or expired, and no `autoDuePushAt`.
 - Reminder push: charges with `dueDate == today − 3 days` (the last day of grace), status not paid, and no `autoReminderPushAt`.
-- For each one, in the same mutation: set the claim marker, insert a `created` attempt (`cron_due` or `cron_reminder`) and schedule the push action. Because the claim is written in the same transaction that schedules the send, a re-run or overlap cannot send twice. A guard refusal, for example a phone not on the allow-list, is recorded as a failed attempt and nothing is sent.
-
+- Skipped without a claim: the lease is not active or its bank account is not ACTIVE (a run later the same day can still send once the account is ACTIVE again).
+- Skipped with a claim: a push is already open for the charge (`created`, or `pending` and unexpired).
+- For each other one, in the same mutation: set the claim marker, insert a `created` attempt (`cron_due` or `cron_reminder`, to the tenant row's phone) and schedule `sendPush`. Because the claim is written in the same transaction that schedules the send, a re-run or overlap cannot send twice. A guard refusal, for example a live push to a phone not on the allow-list, is recorded as a `failed` attempt with the `GUARD_*` code and nothing is sent.
+- Returns `{ today, dueCandidates, reminderCandidates, sent, refused, skipped }`.
 **Per-attempt expiry**: `internal.jobs.expireAttempt({ attemptId })` is scheduled with `runAt(expiresAt + 60s)`. It does nothing if the attempt is no longer pending.
 
 ---
@@ -493,6 +506,13 @@ Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`
 | `TELEFONO_PROPIO` | the landlord adds their own phone as a tenant (the app catches it on the celular step) |
 | `UNIDAD_OCUPADA` | the unit already has an active lease (create lease, archive unit) |
 | `SOLO_MODO_FAKE` | a `devtools.*` call outside fake mode |
+| `YA_PAGADO` | `cobrarAhora` / `pagarPush` on a paid charge |
+| `SOLICITUD_PENDIENTE` | a push is already open (created, or pending and unexpired) for the charge |
+| `CELULAR_NO_PERMITIDO` | live push to a phone that is not on the allow-list |
+| `MONTO_NO_PERMITIDO` | live request refused by an amount guard (over $100, one-centavo mode, test CLABE, invalid amount) |
+| `RENTA_TERMINADA` | the lease is not active (`cobrarAhora`), or ended before the charge's due date (`pagarPush`) |
+
+`CUENTA_NO_VALIDA` is also thrown by `cobrarAhora` and `pagarPush` when the lease's account is not ACTIVE or not the landlord's.
 - `auth.logOut` deletes the session row.
 
 ### URL tokens
@@ -510,7 +530,7 @@ Random bytes come from `crypto.getRandomValues`, which works inside mutations (v
 | Function group | Rule |
 | --- | --- |
 | landlord functions (units, tenants, leases, bank accounts, charges for Cobros, cobrarAhora, declared, tenantLinks.regenerate) | `requireUser` and `resource.landlordId == user._id` |
-| tenant functions (myRent, pagarPush, pagarQr, score, shareLinks, invites.create/revoke, receipts) | `requireUser`, plus a `tenants` row with `userId == user._id` linked to the lease or charge |
+| tenant functions (myRent, pagarPush, score, shareLinks, invites.create/revoke, receipts) | `requireUser`, plus a `tenants` row with `userId == user._id` linked to the lease or charge |
 | `pagarPush` | the push goes only to the phone of the tenant row (the tenant's own phone). It never takes a phone argument. |
 | `invites.accept/decline` | `user.phone == invite.landlordPhone` and status pending |
 | web `/t` functions | the token must be valid and not revoked. They return the projection for that one lease only. |
@@ -607,36 +627,66 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units), `charges.listForTenant()` (rentals you pay) |
 | Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
-| "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId })` (mutation that returns attemptId), `attempts.get({ attemptId })` (query) |
+| "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId, kind })`: "Enviar a su celular" (`push`) or "Mostrar código QR" (`qr`, shown on the landlord's phone for the tenant to scan in person). Returns `{ attemptId }`; then `attempts.get({ attemptId })` (query) |
 | Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
 | Tenants and leases | `tenants.list`, `tenants.create`, `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
 | Tenant link | `tenantLinks.getForLease` (returns the URL), `tenantLinks.regenerate` ("Generar nuevo enlace") |
 | CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` (not built yet: `bank_accounts` has no default field, so the lease form picks the account explicitly) |
 | Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
-| Debug (fake mode) | `devtools.simulatePayment({ attemptId })` |
+| Simular pago (when `auth.me.fakePey`) | `devtools.simulatePayment({ attemptId })` on a pending request |
 
 ### iOS: paying rent
 | Screen | Functions |
 | --- | --- |
 | Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. "sin CoDi" labels come with milestone 3. |
-| "Pagar" | `payments.pagarPush({ chargeId })`, `payments.pagarQr({ chargeId })`, `attempts.get` (QR string, countdown, status) |
+| "Pagar" | `payments.pagarPush({ chargeId })` (push to my own celular; no QR in the app, because a QR on the payer's own screen cannot be scanned by their bank app), `attempts.get` (status, countdown) |
 | Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
 | Mi puntaje | `score.mine()`: score, tier, components, months |
 | Compartir con un banco o una financiera | `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
 | Invitar a mi arrendador | `invites.create({ landlordPhone, landlordName?, unitLabel, rentCentavos, dueDay, startDate })`, `invites.listMine`, `invites.revoke` |
 
+### Payment API shapes (milestone 2, as built)
+Types are TypeScript as returned over the wire. `?` fields are omitted when unset. Ids are strings; numbers are JSON numbers (decode as `Double`).
+
+`LatestAttempt = { _id: Id<"payment_attempts">, kind: "push" | "qr", status: "created" | "pending" | "paid" | "expired" | "failed", expiresAt?: number } | null`: the newest attempt of the charge (any kind). It is on every charge row of `charges.listForLandlord` (`rows[]` and `overdue[]`), `charges.listForLease` (each item) and `charges.listForTenant` (each `charges[]` item). `expiresAt` is set once Pey accepted the request.
+
+| Function | Args | Returns |
+| --- | --- | --- |
+| `payments.cobrarAhora` (mutation) | `{ sessionToken, chargeId, kind: "push" \| "qr" }` | `{ attemptId }`. Caller must be the charge's landlord and the lease active. Push goes to the tenant row's phone. QR: an open QR attempt for the charge (`created`, or `pending` and unexpired) is returned instead of creating another; the QR is shown on the landlord's phone. `initiatedBy: "landlord"`. |
+| `payments.pagarPush` (mutation) | `{ sessionToken, chargeId }` | `{ attemptId }`. Caller must be the user linked to the charge's tenant row. Push goes to the caller's own phone (`users.phone`). The lease must be active, or ended with the charge due on or before its end date. `initiatedBy: "tenant_app"`. |
+| `attempts.get` (query) | `{ sessionToken, attemptId }` | `{ _id, kind: "push" \| "qr", status, qrString?: string, expiresAt?: number, failureCode?: string, amountCentavos: number, chargeId, chargeStatus: "scheduled" \| "sent" \| "paid" \| "late" \| "expired", tenantName: string, unitLabel: string }`. For the charge's landlord or linked tenant only. No phones, CLABE or Pey error text. |
+| `receipts.get` (query) | `{ sessionToken, chargeId }` | `{ folio: string ("RC-" + numRef), landlordName, tenantName, unitLabel, period: "YYYY-MM", periodLabel: string ("noviembre 2026"), amountCentavos: number, paidAt?: number (ms; missing only on a declared payment without a time), paidDate: "YYYY-MM-DD", paidVia: "codi" \| "declared", dueDate: "YYYY-MM-DD", daysLate: number, trackingKey?: string (SPEI clave de rastreo, CoDi only), codiFolio?: string (20-digit CoDi folio = attempt `peyCodiId`, push only) }`. Paid charges only, for the landlord or linked tenant; otherwise `NO_ENCONTRADO`. No CLABE, no phones. |
+| `auth.me` (query) | `{ sessionToken }` | as before, plus `fakePey: boolean` (true when `PEY_MODE` is not `live`). The app shows "Simular pago" (`devtools.simulatePayment({ sessionToken, attemptId })`) on pending requests when it is true. |
+
+Errors thrown by the two mutations: `NO_AUTORIZADO`, `NO_ENCONTRADO`, `RENTA_TERMINADA`, `YA_PAGADO`, `CUENTA_NO_VALIDA`, `SOLICITUD_PENDIENTE` (push only), `CELULAR_NO_PERMITIDO` (live push only), `MONTO_NO_PERMITIDO` (live only).
+
+`failureCode` values on a failed attempt that the UI should explain:
+
+| failureCode | Meaning | Suggested copy |
+| --- | --- | --- |
+| `SERVICE_UNAVAILABLE` | Pey answered 503 | "CoDi no está disponible. Intenta de nuevo en unos minutos." |
+| `NETWORK_ERROR` | no answer from Pey | same as above |
+| `GUARD_ACCOUNT_NOT_ACTIVE` | the CLABE is not ACTIVE (often found by the recheck right before the request) | "CoDi no aceptó esta CLABE." |
+| `GUARD_ACCOUNT_NOT_OWNED` | the account is not the landlord's | "CoDi no aceptó esta CLABE." |
+| `GUARD_PHONE_NOT_ALLOWED` | live push to a phone off the allow-list (08:07 job or a race) | "Este celular todavía no puede recibir cobros." |
+| `GUARD_OVER_CAP`, `GUARD_ONE_CENTAVO_ONLY`, `GUARD_TEST_CLABE_AMOUNT`, `GUARD_AMOUNT_INVALID` | live amount rules | "Este monto no se puede cobrar todavía." |
+| `GUARD_CHARGE_PAID` | paid while the request was being sent | "Esta renta ya está pagada." |
+| `GUARD_PENDING_EXISTS` | another request of the same kind was already open | "Ya hay una solicitud pendiente." |
+| `PEY_NOT_CONFIGURED` | live account, no live key on this deployment | generic "No se pudo enviar. Intenta de nuevo." |
+| anything else | a Pey `error.type` | generic "No se pudo enviar. Intenta de nuevo." |
+
 ### Web
 | Page | Functions |
 | --- | --- |
-| `/t/[token]` | `tenantPage.get({ token })` (query, token): tenant first name, unit label, current charge, history. No score, no landlord phone. Also `tenantPage.pagarPush({ token, chargeId })` and `tenantPage.pagarQr({ token, chargeId })`. |
+| `/t/[token]` | `tenantPage.get({ token })` (query, token): tenant first name, unit label, current charge, history. No score, no landlord phone. Also `tenantPage.pagarPush({ token, chargeId })` and `tenantPage.pagarQr({ token, chargeId })` (milestone 3; the web page is where the tenant gets a QR, since it can be opened on another screen). |
 | `/r/[token]` | `reports.byToken({ token })` (query, token), `reports.recordView({ token })` (mutation, token) |
 | `/r/ejemplo` | `reports.sample()` (query, no credentials) |
 | `/i/[token]` | `invites.getPublic({ token })` (query, token): inviter's first name, unit label, status |
 | `/` | `reports.sample()` for the embedded preview card |
 
 ### Internal only
-- Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`.
+- Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.loadForSend`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`, `devtools.autopay` (fake mode, `FAKE_PEY_AUTOPAY_SECONDS`).
 - Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.expireAttempt`.
 - Bank accounts: `bankAccounts.pollPending`, `bankAccounts.applyStatus`.
 - Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.seed({ demoDate })`, `demo.reset({ demoDate })` (deletes only `seeded` rows plus the demo live charge and its attempts and payments, then seeds again), `appState.setToday` (tests and demo only).
@@ -671,7 +721,7 @@ ios/
 - **Numbers over the wire**: every numeric argument is sent as a Swift `Double`. A Swift `Int` would be encoded as Convex int64, which `v.number()` validators reject. Numeric results are decoded as `Double` and converted to integer centavos in Core with `Int((x).rounded())`. If plain `Double` decoding of ConvexMobile values fails, use the `@ConvexFloat` pattern described at https://docs.convex.dev/client/swift/data-types in the adapter layer only.
 - **Session**: the raw `sessionToken` is stored in the Keychain (`kSecClassGenericPassword`, service `com.rentacuenta.session`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). On `NO_AUTORIZADO` the app deletes it and shows login.
 - **QR**: `CIFilter.qrCodeGenerator()` with message = `qrString` and correction level M, scaled with nearest-neighbor. It shows a 10:00 countdown from `expiresAt`, and the "Pagado" state when the charge flips. The same code runs in Core tests because CoreImage is available on macOS.
-- **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio (the charge id, shortened), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
+- **PDF receipts**: `UIGraphicsPDFRenderer`, A4/Letter, drawn from `ReceiptModel`, shared with `ShareLink`. The receipt has the folio ("RC-" + the charge's numRef, from `receipts.get`), period, amount, paid date and time, "Pagado con CoDi", the CoDi tracking key if present, and the disclaimer. There are no receipts for declared payments, only a "declarado" label.
 - **UI rules from the decisions**: a native tab bar with the same three tabs for everyone (Inicio, Rentas, Cuenta), Apple's standard components (`List`, `Form`, toolbars, sheets, system button styles) with the system's Liquid Glass, Dynamic Type, minimum 44-pt tap targets, badges that always carry a word, "tú" and "casero" in the copy.
 - **As built (milestone 1)**:
   - The package lives at `ios/RentacuentaCore` (not `ios/Packages/RentacuentaCore`). The Convex client is `https://github.com/get-convex/convex-swift` 0.8.2 or later, product `ConvexMobile`.
@@ -753,7 +803,7 @@ Other deployment notes:
 | Auth | `convex/auth.test.ts` | Code request (demo code, hash only stored, 30 s reuse, 5 per hour, live mode refused, `SMS_STATIC_CODE`). Verify: known phone signs in, new phone gets a sign-up token, code works once, five wrong codes burn it (failures persist, no throw), 10-minute expiry. Sign-up token: bad name, unknown, stale, reused, phone registered meanwhile. Tenant rows linked. Session expires at 180 days. Logout. |
 | Guards | `convex/pey/guards.test.ts` | over $100 refused, test CLABE ≠ 0.01 refused, one-centavo mode, empty allow-list blocks all pushes, inactive or foreign account refused |
 | Webhook | `convex/pey/webhook.test.ts` | valid, invalid, missing and stale signatures (`t.fetch`). Event dedupe by `webhook-id`. Transaction handled once. Match by `transactionId` and by `codiQrId`. numRef fallback when the attempt has no id yet. QR paid twice gives a hidden duplicate. Unmatched and other_env cases. `bank.account.updated` activates the account. |
-| Payment flows | `convex/payments.test.ts` | cobrarAhora, pagarPush and pagarQr through fake Pey with `finishAllScheduledFunctions`. Attempt states. Expiry after 10 min (QR). A late webhook after expiry still pays. |
+| Payment flows | `convex/payments.test.ts` | cobrarAhora (push and QR, QR reuse) and pagarPush through fake Pey, simulated payment to paid, authorization, every refusal code, the live CLABE recheck and a 503 with a stubbed live client, receipts without CLABE or phones, `auth.me.fakePey`. Attempt states. Expiry after 10 min (QR). A late webhook after expiry still pays. |
 | Jobs | `convex/jobs.test.ts` | midnight creates charges once (run twice), marks late after grace, expires attempts, sets `today`. 08:07 sends the due and reminder pushes exactly once, and respects the allow-list. |
 | Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. |
 | Privacy and authz | `convex/privacy.test.ts` | landlord queries have no `score` field. `/t` projection has no score. Report projection has no phone, landlord or declared data. Cross-landlord and cross-tenant access throws. Expired and revoked links return null. |
@@ -793,6 +843,8 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 15. **Due dates**: `dueDay` 29-31 is clamped to the month's last day. The demo reset sets the due day to the demo day.
 16. **Allow-list storage**: the allow-list lives in a table written only by internal functions, not in an environment variable.
 17. **Sign-up**: phone plus SMS code (2026-11-19, replacing phone plus PIN). The demo runs in static SMS mode, where one fixed code works for every phone, so ownership of the phone is not really checked until `SMS_MODE=live` has a provider. A tenant row is linked to whoever registers that phone first.
+18. **Paying an ended lease** (milestone 2): `pagarPush` accepts a charge of an ended lease when the charge is due on or before the lease's end date, following the 2026-11-20 lease-end decision; `cobrarAhora` requires an active lease. The 08:07 job skips ended leases.
+19. **QR reuse**: an open QR is one that is `created` or `pending` with `expiresAt` in the future. A pending QR whose `expiresAt` has passed (but whose `expireAttempt` has not run yet) no longer blocks a new one.
 
 ### Open risks
 - **Day-1 runtime checks (resolved 2026-11-17)**: `crypto.subtle.deriveBits` (PBKDF2-SHA256, 100,000 iterations) and `crypto.getRandomValues` both work inside Convex mutations, in convex-test and on the cloud dev deployment (`internal.diagnostics.cryptoCheck`; about 20 ms per hash on the cloud, measured by `internal.diagnostics.cryptoTiming`, and salts differ between runs). Hashing stays in the `logIn` mutation; the action fallback is not needed.

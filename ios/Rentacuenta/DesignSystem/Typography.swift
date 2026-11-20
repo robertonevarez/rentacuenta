@@ -34,6 +34,29 @@ enum Typography {
   static let amount = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline).monospacedDigit()
 }
 
+/// Fixed sizes for the printed receipt (ReceiptPDF), which doesn't follow Dynamic Type. Same faces
+/// and weights as the screen roles: Lora medium for headings, Allo for the rest.
+enum PrintTypography {
+  static let wordmark = serif(15)
+  static let title = serif(28)
+  static let amount = serif(36)
+  static let body = allo(FontFamily.alloRegular, 13)
+  static let label = allo(FontFamily.alloRegular, 11)
+  static let value = allo(FontFamily.alloMedium, 13)
+
+  private static func serif(_ size: CGFloat) -> UIFont {
+    let descriptor = UIFontDescriptor(fontAttributes: [
+      .family: FontFamily.lora,
+      .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.medium],
+    ])
+    return UIFont(descriptor: descriptor, size: size)
+  }
+
+  private static func allo(_ name: String, _ size: CGFloat) -> UIFont {
+    UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
+  }
+}
+
 extension View {
   /// Applies a Lora role (display, title, hero) and pins the weight at medium. The extra
   /// `fontWeight` sits closest to the text, so a container that bolds through the environment can't

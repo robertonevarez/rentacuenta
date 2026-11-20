@@ -8,6 +8,7 @@ struct InicioView: View {
   let session: SessionContext
   @State private var vm: InicioViewModel
   @State private var sheet: Sheet?
+  @State private var payTarget: PaymentTarget?
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -114,7 +115,11 @@ struct InicioView: View {
       errorSection
     }
     .canvasList()
+    .sheet(item: $payTarget) { target in
+      PaymentSheet(session: session, role: .pay, target: target, fakePey: model.me?.fakePey ?? false)
+    }
     .animation(.smooth, value: cobros.paidRows.map(\.id))
+    .animation(.smooth, value: vm.payingRentals.map { $0.dueCharge?.id })
     .sensoryFeedback(trigger: cobros.paidRows.count) { old, new in new > old ? .success : nil }
     .refreshable { restartSubscriptions() }
   }
@@ -138,8 +143,25 @@ struct InicioView: View {
         }
         .navigationLinkIndicatorVisibility(.hidden)
         .canvasBlock()
+        if let due = rental.dueCharge {
+          payButton(PaymentTarget(charge: due, name: rental.landlordName, phone: model.me?.user.phone ?? ""))
+        }
       }
     }
+  }
+
+  /// "Pagar" under an unpaid "Tu renta". Cobros setup keeps the one prominent button when both show.
+  @ViewBuilder private func payButton(_ target: PaymentTarget) -> some View {
+    let label = Text("Pagar")
+    Group {
+      if vm.collects && cobros.nextStep != nil {
+        Button { payTarget = target } label: { label }.secondaryActionStyle()
+      } else {
+        Button { payTarget = target } label: { label.foregroundStyle(Palette.onInk) }.primaryActionStyle()
+      }
+    }
+    .accessibilityIdentifier("inicio.pay.now")
+    .canvasBlock()
   }
 
   // MARK: Cobros

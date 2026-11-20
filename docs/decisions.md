@@ -49,6 +49,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - Pey's test CLABE is limited to 0.01 pesos.
   - Pushes go only to an allow-list of phone numbers. An empty list means nothing is sent.
   - Pey runs in fake mode on dev by default, with signed simulated webhooks.
+  - **Fake requests skip the real-money rules (decided 2026-11-20):** fake Pey cannot move money, and on dev every rent is real-sized (for example $12,500), so the $100 cap, the test-CLABE 0.01 rule, one-centavo mode and the push allow-list apply only to requests that go to live Pey (the lease's bank account was registered live). An invalid amount, a paid charge, an account that is not ACTIVE or not the landlord's, and a request already pending are refused in both modes.
 - Secrets live only in Convex environment variables and in git-ignored `.env.local` files.
 
 ## Flows and rules
@@ -62,6 +63,8 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - The landlord can tap "Cobrar ahora" to send a push.
   - The tenant can tap "Pagar" to send a push to their own phone or show a QR code.
   - A QR code expires after 10 minutes.
+  - **Where the QR shows (decided 2026-11-20, replacing "the tenant can show a QR" above):** a CoDi QR is paid by scanning it with a bank app, so a QR on the payer's own screen is useless. The landlord's "Cobrar ahora" offers "Enviar a su celular" (push) or "Mostrar código QR" (shown on the landlord's phone, in person). The tenant's "Pagar" in the iOS app is a push to their own celular only. The tenant web page `/t/<token>` gets a QR in milestone 3.
+  - **Simular pago (decided 2026-11-20):** while the backend runs fake Pey, the iOS app shows a "Simular pago" button on pending requests. `auth.me` tells the app with `fakePey`.
 - **Charge statuses:** scheduled, sent, paid, late and expired. Each attempt is tracked separately.
 - **Ending a lease (decided 2026-11-20):** an end date in the future keeps the lease active until the midnight after it, so the months up to the end are still charged; untouched charges due after the end are removed. The lease's tenant link is revoked only when the lease actually ends. After it ends, the tenant can still pay charges due on or before the end date and still sees the payment history (milestone 3), and those charges are never marked late.
 - **Duplicate payments:** a QR paid twice, or a payment for a charge already paid, is recorded but not shown in the app.

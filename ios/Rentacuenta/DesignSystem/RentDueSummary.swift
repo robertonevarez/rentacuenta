@@ -11,6 +11,7 @@ struct RentDueSummary: View {
   let detail: String
   var isLate = false
   var isPaid = false
+  var identifier = "inicio.rent"
 
   @ScaledMetric(relativeTo: .body) private var dot = Spacing.dotSize
 
@@ -44,6 +45,6 @@ struct RentDueSummary: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(title). \(amount). \(status). \(detail)")
-    .accessibilityIdentifier("inicio.rent")
+    .accessibilityIdentifier(identifier)
   }
 }

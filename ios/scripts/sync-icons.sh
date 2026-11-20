@@ -22,6 +22,8 @@ ICONS=(
   info
   landmark
   plus
+  qr-code
+  smartphone
   user-plus
 )
 

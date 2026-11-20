@@ -6,6 +6,7 @@ import type { PeyClient } from "./types";
 
 const base: GuardInput = {
   kind: "push",
+  live: true,
   amountCentavos: 1,
   phone: "5512345678",
   bankAccount: { landlordId: "L1", status: "ACTIVE", clabe: "012180001234567899", isPeyTestAccount: false },
@@ -67,6 +68,33 @@ describe("assertSendable", () => {
     expect(code({ lease: { landlordId: "L2" } })).toBe("GUARD_ACCOUNT_NOT_OWNED");
     expect(code({ charge: { status: "paid" } })).toBe("GUARD_CHARGE_PAID");
     expect(code({ hasPendingAttemptOfKind: true })).toBe("GUARD_PENDING_EXISTS");
+  });
+});
+
+describe("assertSendable for fake Pey", () => {
+  const fake = { live: false, oneCentavoOnly: true, allowList: [] as string[] };
+
+  test("real-sized rent passes: the real-money rules only apply to live requests", () => {
+    expect(code({ ...fake, amountCentavos: 1_250_000 })).toBe("ok");
+    expect(code({ ...fake, kind: "qr", phone: undefined, amountCentavos: 1_250_000 })).toBe("ok");
+    const testAccount = { ...base.bankAccount, clabe: PEY_TEST_CLABE, isPeyTestAccount: true };
+    expect(code({ ...fake, bankAccount: testAccount, amountCentavos: 1_250_000 })).toBe("ok");
+    expect(code({ ...fake, phone: "5599999999" })).toBe("ok");
+  });
+
+  test("the same $12,500 is refused when live", () => {
+    expect(code({ amountCentavos: 1_250_000 })).toBe("GUARD_OVER_CAP");
+    expect(code({ amountCentavos: 9_999 })).toBe("GUARD_ONE_CENTAVO_ONLY");
+  });
+
+  test("amount, account, charge, phone presence and pending checks still apply", () => {
+    expect(code({ ...fake, amountCentavos: 0 })).toBe("GUARD_AMOUNT_INVALID");
+    expect(code({ ...fake, amountCentavos: 12.5 })).toBe("GUARD_AMOUNT_INVALID");
+    expect(code({ ...fake, bankAccount: { ...base.bankAccount, status: "ERROR" } })).toBe("GUARD_ACCOUNT_NOT_ACTIVE");
+    expect(code({ ...fake, lease: { landlordId: "L2" } })).toBe("GUARD_ACCOUNT_NOT_OWNED");
+    expect(code({ ...fake, charge: { status: "paid" } })).toBe("GUARD_CHARGE_PAID");
+    expect(code({ ...fake, phone: undefined })).toBe("GUARD_PHONE_NOT_ALLOWED");
+    expect(code({ ...fake, hasPendingAttemptOfKind: true })).toBe("GUARD_PENDING_EXISTS");
   });
 });
 

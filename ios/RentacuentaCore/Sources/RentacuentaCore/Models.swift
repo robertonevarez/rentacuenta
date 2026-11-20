@@ -112,12 +112,29 @@ public struct MeInfo: Decodable, Sendable, Equatable {
   public let isLandlord: Bool
   public let isTenant: Bool
   public let pendingInvites: [PendingInvite]
+  /// True while the backend talks to fake Pey: the payment sheets offer "Simular pago".
+  public let fakePey: Bool
 
-  public init(user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = []) {
+  public init(
+    user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = [], fakePey: Bool = false
+  ) {
     self.user = user
     self.isLandlord = isLandlord
     self.isTenant = isTenant
     self.pendingInvites = pendingInvites
+    self.fakePey = fakePey
+  }
+
+  enum CodingKeys: String, CodingKey { case user, isLandlord, isTenant, pendingInvites, fakePey }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    user = try c.decode(UserSummary.self, forKey: .user)
+    isLandlord = try c.decode(Bool.self, forKey: .isLandlord)
+    isTenant = try c.decode(Bool.self, forKey: .isTenant)
+    pendingInvites = try c.decodeIfPresent([PendingInvite].self, forKey: .pendingInvites) ?? []
+    // Older backends don't send it.
+    fakePey = try c.decodeIfPresent(Bool.self, forKey: .fakePey) ?? false
   }
 }
 
@@ -125,12 +142,35 @@ public enum ChargeStatus: String, Decodable, Sendable {
   case scheduled, sent, paid, late, expired
 }
 
+/// The newest CoDi request of a charge, as the charge lists carry it.
 public struct AttemptSummary: Decodable, Sendable, Equatable {
   public let id: String
   public let kind: String
   public let status: String
+  public let expiresAt: Date?
 
-  enum CodingKeys: String, CodingKey { case id = "_id", kind, status }
+  public init(id: String, kind: String, status: String, expiresAt: Date? = nil) {
+    self.id = id
+    self.kind = kind
+    self.status = status
+    self.expiresAt = expiresAt
+  }
+
+  enum CodingKeys: String, CodingKey { case id = "_id", kind, status, expiresAt }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    kind = try c.decode(String.self, forKey: .kind)
+    status = try c.decode(String.self, forKey: .status)
+    expiresAt = try c.wireDateIfPresent(.expiresAt)
+  }
+
+  /// Still waiting for the payer at `now`: a sheet opened now resumes it instead of sending another.
+  public func isOpen(at now: Date) -> Bool {
+    guard AttemptStatus(rawValue: status)?.isOpen == true else { return false }
+    return expiresAt.map { $0 > now } ?? true
+  }
 }
 
 public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
@@ -296,7 +336,7 @@ public enum BankAccountStatus: String, Decodable, Sendable {
     case .registering: return "Estamos registrando tu CLABE con CoDi."
     case .pending, .processing: return Messages.clabeValidation
     case .active: return "Lista para recibir pagos con CoDi."
-    case .registerFailed, .error: return "CoDi no aceptó esta CLABE."
+    case .registerFailed, .error: return Messages.clabeRejected
     }
   }
 
@@ -412,10 +452,11 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
   public let status: ChargeStatus
   public let paidVia: String?
   public let paidDate: String?
+  public let latestAttempt: AttemptSummary?
 
   public init(
     id: String, period: String, dueDate: String, amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil,
-    paidDate: String? = nil
+    paidDate: String? = nil, latestAttempt: AttemptSummary? = nil
   ) {
     self.id = id
     self.period = period
@@ -424,9 +465,12 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     self.status = status
     self.paidVia = paidVia
     self.paidDate = paidDate
+    self.latestAttempt = latestAttempt
   }
 
-  enum CodingKeys: String, CodingKey { case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate }
+  enum CodingKeys: String, CodingKey {
+    case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate, latestAttempt
+  }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -437,6 +481,7 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     status = try c.decode(ChargeStatus.self, forKey: .status)
     paidVia = try c.decodeIfPresent(String.self, forKey: .paidVia)
     paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
+    latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
   }
 
   public var badge: Badge { Badge(status: status, paidVia: paidVia) }

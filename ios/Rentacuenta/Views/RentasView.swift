@@ -1,3 +1,4 @@
+import QuickLook
 import RentacuentaCore
 import SwiftUI
 
@@ -150,11 +151,16 @@ struct RentasView: View {
 }
 
 struct RentalDetailView: View {
+  @Environment(AppModel.self) private var model
   @State private var vm: RentalDetailViewModel
+  @State private var paymentTarget: PaymentTarget?
+  @State private var receiptURL: URL?
   @Environment(\.dismiss) private var dismiss
+  private let session: SessionContext
   private let route: RentalRoute
 
   init(session: SessionContext, route: RentalRoute) {
+    self.session = session
     self.route = route
     _vm = State(
       initialValue: RentalDetailViewModel(session: session, leaseId: route.leaseId, isPaying: route.isPaying))
@@ -206,12 +212,73 @@ struct RentalDetailView: View {
     .navigationTitle(titles.title)
     .navigationSubtitle(titles.subtitle)
     .background(Palette.canvas)
+    .sheet(item: $paymentTarget) { target in
+      PaymentSheet(
+        session: session, role: vm.isPaying ? .pay : .collect, target: target, fakePey: model.me?.fakePey ?? false)
+    }
+    .quickLookPreview($receiptURL)
     .task { vm.start() }
     .onDisappear { vm.stop() }
   }
 
+  private func request(_ charge: LeaseCharge) {
+    paymentTarget = vm.paymentTarget(for: charge, ownPhone: model.me?.user.phone)
+  }
+
+  private func showReceipt(_ charge: LeaseCharge) {
+    Task {
+      guard let receipt = await vm.receipt(for: charge) else { return }
+      receiptURL = try? ReceiptPDF.write(receipt)
+    }
+  }
+
+  /// "Cobrar ahora" or "Pagar" for the earliest unpaid month, under its amount and status.
+  @ViewBuilder private var dueSection: some View {
+    if let charge = vm.dueCharge, let status = vm.dueStatus {
+      Section {
+        RentDueSummary(
+          title: vm.isPaying ? "Por pagar" : "Por cobrar", amountCentavos: status.amountCentavos, status: status.text,
+          detail: MXDate.monthTitle(charge.period).capitalized(with: Money.locale), isLate: status.isLate,
+          identifier: "rental.due"
+        )
+        .canvasBlock()
+        Button { request(charge) } label: {
+          Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier(vm.isPaying ? "rental.pay" : "rental.collect")
+        .canvasBlock()
+      }
+    }
+  }
+
+  /// A month in "Pagos": a paid one opens its receipt, an unpaid one the "Cobrar ahora" or "Pagar" sheet.
+  @ViewBuilder private func paymentRow(_ charge: LeaseCharge) -> some View {
+    let isPaid = charge.status == .paid
+    let row = LedgerRow(
+      name: MXDate.monthTitle(charge.period).capitalized(with: Money.locale),
+      detail: vm.receiptLoadingId == charge.id ? "Preparando recibo…" : charge.badge.label,
+      amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
+      isPaid: isPaid, showsAvatar: false
+    )
+    if isPaid {
+      Button { showReceipt(charge) } label: { row }
+        .accessibilityHint("Abre el recibo")
+        .accessibilityIdentifier("rental.payment.paid")
+        .canvasRows()
+    } else if vm.canRequest(charge) {
+      Button { request(charge) } label: { row }
+        .accessibilityHint(vm.isPaying ? "Paga este mes" : "Cobra este mes")
+        .accessibilityIdentifier("rental.payment.due")
+        .canvasRows()
+    } else {
+      row.canvasRows()
+    }
+  }
+
   private func detail(@ViewBuilder terms: () -> some View) -> some View {
     List {
+      dueSection
       Section {
         MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
       } header: {
@@ -220,20 +287,17 @@ struct RentalDetailView: View {
       Section {
         terms()
       } header: {
-        SectionLabel("Contrato")
+        SectionLabel("Detalles")
       }
       if let charges = vm.charges, !charges.isEmpty {
         Section {
-          ForEach(charges) { charge in
-            LedgerRow(
-              name: MXDate.monthTitle(charge.period).capitalized(with: Money.locale), detail: charge.badge.label,
-              amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
-              isPaid: charge.badge == .paid || charge.badge == .paidDeclared, showsAvatar: false
-            )
-            .canvasRows()
-          }
+          ForEach(charges) { charge in paymentRow(charge) }
         } header: {
           SectionLabel("Pagos")
+        } footer: {
+          if charges.contains(where: { $0.status == .paid }) {
+            HelpText("Toca un mes pagado para ver su recibo.")
+          }
         }
       }
       if let message = vm.errorMessage {

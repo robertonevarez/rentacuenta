@@ -67,22 +67,35 @@ public struct RentStatus: Equatable, Sendable {
   public let isPaid: Bool
 }
 
+extension RentStatus {
+  /// An unpaid charge: "Vence el 5 dic", "Vence hoy", "Venció el 5 dic" or "3 días tarde".
+  public init(due: LeaseCharge, today: String) {
+    let days = MXDate.days(from: due.dueDate, to: today)
+    let isLate = due.status == .late
+    let text: String
+    if isLate {
+      text = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
+    } else if days == 0 {
+      text = "Vence hoy"
+    } else {
+      text = "\(days > 0 ? "Venció" : "Vence") el \(MXDate.short(due.dueDate))"
+    }
+    self.init(amountCentavos: due.amountCentavos, text: text, isLate: isLate, isPaid: false)
+  }
+}
+
+extension Array where Element == LeaseCharge {
+  /// The earliest unpaid charge: the one "Pagar" and "Cobrar ahora" act on first.
+  public var firstUnpaid: LeaseCharge? { filter { $0.status != .paid }.min { $0.dueDate < $1.dueDate } }
+}
+
 extension TenantRental {
+  /// The charge "Pagar" pays: the earliest unpaid one.
+  public var dueCharge: LeaseCharge? { charges.firstUnpaid }
+
   /// The earliest unpaid charge leads; with none, the last payment and the next due date.
   public func status(today: String) -> RentStatus {
-    if let due = charges.filter({ $0.status != .paid }).min(by: { $0.dueDate < $1.dueDate }) {
-      let days = MXDate.days(from: due.dueDate, to: today)
-      let isLate = due.status == .late
-      let text: String
-      if isLate {
-        text = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
-      } else if days == 0 {
-        text = "Vence hoy"
-      } else {
-        text = "\(days > 0 ? "Venció" : "Vence") el \(MXDate.short(due.dueDate))"
-      }
-      return RentStatus(amountCentavos: due.amountCentavos, text: text, isLate: isLate, isPaid: false)
-    }
+    if let due = dueCharge { return RentStatus(due: due, today: today) }
     let next = MXDate.short(nextDueDate(today: today))
     if let paid = charges.first(where: { $0.status == .paid }) {
       let when = paid.paidDate.map { "Pagada el \(MXDate.short($0))" } ?? "Pagada"

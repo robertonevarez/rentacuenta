@@ -10,6 +10,7 @@
 
 import type * as allowList from "../allowList.js";
 import type * as appState from "../appState.js";
+import type * as attempts from "../attempts.js";
 import type * as auth from "../auth.js";
 import type * as bankAccounts from "../bankAccounts.js";
 import type * as charges from "../charges.js";
@@ -26,11 +27,14 @@ import type * as lib_crypto from "../lib/crypto.js";
 import type * as lib_env from "../lib/env.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_links from "../lib/links.js";
+import type * as lib_payments from "../lib/payments.js";
 import type * as lib_smsCode from "../lib/smsCode.js";
 import type * as lib_status from "../lib/status.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_validation from "../lib/validation.js";
+import type * as payments from "../payments.js";
 import type * as pey_actions from "../pey/actions.js";
+import type * as pey_attempts from "../pey/attempts.js";
 import type * as pey_client from "../pey/client.js";
 import type * as pey_fake from "../pey/fake.js";
 import type * as pey_guards from "../pey/guards.js";
@@ -38,6 +42,7 @@ import type * as pey_live from "../pey/live.js";
 import type * as pey_signature from "../pey/signature.js";
 import type * as pey_types from "../pey/types.js";
 import type * as pey_webhook from "../pey/webhook.js";
+import type * as receipts from "../receipts.js";
 import type * as tenantLinks from "../tenantLinks.js";
 import type * as tenants from "../tenants.js";
 import type * as units from "../units.js";
@@ -51,6 +56,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   allowList: typeof allowList;
   appState: typeof appState;
+  attempts: typeof attempts;
   auth: typeof auth;
   bankAccounts: typeof bankAccounts;
   charges: typeof charges;
@@ -67,11 +73,14 @@ declare const fullApi: ApiFromModules<{
   "lib/env": typeof lib_env;
   "lib/errors": typeof lib_errors;
   "lib/links": typeof lib_links;
+  "lib/payments": typeof lib_payments;
   "lib/smsCode": typeof lib_smsCode;
   "lib/status": typeof lib_status;
   "lib/time": typeof lib_time;
   "lib/validation": typeof lib_validation;
+  payments: typeof payments;
   "pey/actions": typeof pey_actions;
+  "pey/attempts": typeof pey_attempts;
   "pey/client": typeof pey_client;
   "pey/fake": typeof pey_fake;
   "pey/guards": typeof pey_guards;
@@ -79,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   "pey/signature": typeof pey_signature;
   "pey/types": typeof pey_types;
   "pey/webhook": typeof pey_webhook;
+  receipts: typeof receipts;
   tenantLinks: typeof tenantLinks;
   tenants: typeof tenants;
   units: typeof units;

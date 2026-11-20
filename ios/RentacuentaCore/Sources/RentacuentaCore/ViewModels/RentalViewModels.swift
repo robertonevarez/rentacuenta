@@ -125,6 +125,47 @@ public final class RentalDetailViewModel {
     }
   }
 
+  /// The rental is still running, so its unpaid charges can be collected or paid.
+  public var isActive: Bool {
+    if let lease { return lease.status == "active" }
+    return paidRental != nil
+  }
+
+  /// The charge the "Cobrar ahora" or "Pagar" block leads with: the earliest unpaid one.
+  public var dueCharge: LeaseCharge? { isActive ? charges?.firstUnpaid : nil }
+
+  public var dueStatus: RentStatus? { dueCharge.map { RentStatus(due: $0, today: today) } }
+
+  /// Whether an unpaid month in "Pagos" opens the "Cobrar ahora" or "Pagar" sheet.
+  public func canRequest(_ charge: LeaseCharge) -> Bool { isActive && charge.status != .paid }
+
+  /// The sheet's subject: the tenant and their celular when collecting, the landlord and your own
+  /// celular when paying.
+  public func paymentTarget(for charge: LeaseCharge, ownPhone: String? = nil) -> PaymentTarget? {
+    guard canRequest(charge) else { return nil }
+    if let lease { return PaymentTarget(charge: charge, name: lease.tenantName, phone: lease.tenantPhone) }
+    if let paidRental { return PaymentTarget(charge: charge, name: paidRental.landlordName, phone: ownPhone ?? "") }
+    return nil
+  }
+
+  /// The paid month whose receipt is being fetched.
+  public private(set) var receiptLoadingId: String?
+
+  /// Fetches a paid month's receipt once, for the PDF; nil (with `errorMessage` set) when it fails.
+  public func receipt(for charge: LeaseCharge) async -> Receipt? {
+    guard charge.status == .paid, receiptLoadingId == nil else { return nil }
+    receiptLoadingId = charge.id
+    errorMessage = nil
+    defer { receiptLoadingId = nil }
+    do {
+      for try await receipt in session.api.receipt(token: session.token, chargeId: charge.id) { return receipt }
+      errorMessage = Messages.generic
+    } catch {
+      errorMessage = session.onError(error)
+    }
+    return nil
+  }
+
   /// "5 de 6 meses pagados", or nil before the first charge.
   public var summary: String? {
     let counted = months.filter { $0.state != .none }

@@ -4,6 +4,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { setState } from "./lib/appState";
 import { ensureCharge, leaseCoversPeriod } from "./lib/charges";
 import { revokeLeaseLinks } from "./lib/links";
+import { openAttempt, requestPayment } from "./lib/payments";
 import { GRACE_DAYS, addDays, mexicoDate, periodOf } from "./lib/time";
 
 const STUCK_CREATED_MS = 5 * 60_000;
@@ -104,30 +105,63 @@ export const midnight = internalMutation({
   },
 });
 
-/** Placeholder until automatic pushes ship: records the run and counts candidates, sends nothing. */
+/**
+ * 08:07: the due-day push and the end-of-grace reminder, each at most once per charge. The claim
+ * marker is written in the same transaction that inserts the attempt and schedules the send, so a
+ * re-run or an overlapping run cannot send twice. A guard refusal is stored as a failed attempt.
+ */
 export const morningPushes = internalMutation({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
     const today = mexicoDate(now);
-    const due = await ctx.db
-      .query("charges")
-      .withIndex("by_due", (q) => q.eq("dueDate", today))
-      .collect();
-    const reminders = await ctx.db
-      .query("charges")
-      .withIndex("by_due", (q) => q.eq("dueDate", addDays(today, -GRACE_DAYS)))
-      .collect();
+    const due = (
+      await ctx.db
+        .query("charges")
+        .withIndex("by_due", (q) => q.eq("dueDate", today))
+        .collect()
+    ).filter((c) => (c.status === "scheduled" || c.status === "expired") && c.autoDuePushAt === undefined);
+    const reminders = (
+      await ctx.db
+        .query("charges")
+        .withIndex("by_due", (q) => q.eq("dueDate", addDays(today, -GRACE_DAYS)))
+        .collect()
+    ).filter((c) => c.status !== "paid" && c.autoReminderPushAt === undefined);
+
+    let sent = 0;
+    let refused = 0;
+    let skipped = 0;
+    const candidates = [
+      ...due.map((charge) => ({ charge, initiatedBy: "cron_due" as const })),
+      ...reminders.map((charge) => ({ charge, initiatedBy: "cron_reminder" as const })),
+    ];
+    for (const { charge, initiatedBy } of candidates) {
+      const claim = initiatedBy === "cron_due" ? { autoDuePushAt: now } : { autoReminderPushAt: now };
+      const lease = await payableLease(ctx, charge.leaseId);
+      // Not claimed: once the account is ACTIVE again a later run the same day may still send.
+      if (!lease) {
+        skipped++;
+        continue;
+      }
+      if (await openAttempt(ctx, charge._id, "push", now)) {
+        await ctx.db.patch(charge._id, claim);
+        skipped++;
+        continue;
+      }
+      const [account, tenant] = await Promise.all([ctx.db.get(lease.bankAccountId), ctx.db.get(charge.tenantId)]);
+      await ctx.db.patch(charge._id, claim);
+      const result = await requestPayment(
+        ctx,
+        { charge, lease, account: account!, kind: "push", phone: tenant?.phone, initiatedBy },
+        "record",
+      );
+      if (result.refused) refused++;
+      else sent++;
+    }
     await setState(ctx, "lastMorningRun", String(now));
-    return {
-      today,
-      dueCandidates: due.filter((c) => c.status === "scheduled" || c.status === "expired").length,
-      reminderCandidates: reminders.filter((c) => c.status !== "paid").length,
-      sent: 0,
-    };
+    return { today, dueCandidates: due.length, reminderCandidates: reminders.length, sent, refused, skipped };
   },
 });
-
 export const expireAttempt = internalMutation({
   args: { attemptId: v.id("payment_attempts") },
   handler: async (ctx, { attemptId }) => {
