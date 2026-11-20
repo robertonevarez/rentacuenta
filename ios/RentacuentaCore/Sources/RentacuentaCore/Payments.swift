@@ -25,11 +25,13 @@ public struct PaymentAttempt: Decodable, Sendable, Equatable, Identifiable {
   public let chargeStatus: ChargeStatus?
   public let tenantName: String
   public let unitLabel: String
+  /// When CoDi confirmed the payment; older backends don't send it.
+  public let paidAt: Date?
 
   public init(
     id: String, kind: AttemptKind, status: AttemptStatus, qrString: String? = nil, expiresAt: Date? = nil,
     failureCode: String? = nil, amountCentavos: Int, chargeId: String, chargeStatus: ChargeStatus? = nil,
-    tenantName: String = "", unitLabel: String = ""
+    tenantName: String = "", unitLabel: String = "", paidAt: Date? = nil
   ) {
     self.id = id
     self.kind = kind
@@ -42,11 +44,12 @@ public struct PaymentAttempt: Decodable, Sendable, Equatable, Identifiable {
     self.chargeStatus = chargeStatus
     self.tenantName = tenantName
     self.unitLabel = unitLabel
+    self.paidAt = paidAt
   }
 
   enum CodingKeys: String, CodingKey {
     case id = "_id", kind, status, qrString, expiresAt, failureCode, amountCentavos, chargeId, chargeStatus,
-      tenantName, unitLabel
+      tenantName, unitLabel, paidAt
   }
 
   public init(from decoder: Decoder) throws {
@@ -63,6 +66,7 @@ public struct PaymentAttempt: Decodable, Sendable, Equatable, Identifiable {
     chargeStatus = try c.decodeIfPresent(String.self, forKey: .chargeStatus).flatMap(ChargeStatus.init)
     tenantName = try c.decodeIfPresent(String.self, forKey: .tenantName) ?? ""
     unitLabel = try c.decodeIfPresent(String.self, forKey: .unitLabel) ?? ""
+    paidAt = try c.wireDateIfPresent(.paidAt)
   }
 
   /// Paid as soon as either the attempt or its charge says so (a webhook may mark the charge first).
@@ -83,12 +87,14 @@ public struct PaymentTarget: Sendable, Equatable, Identifiable {
   public let name: String
   /// The tenant's celular when collecting; your own when paying.
   public let phone: String
+  /// The rented property ("Depto 3").
+  public let unitLabel: String
   public let latestAttempt: AttemptSummary?
 
   public var id: String { chargeId }
 
   public init(
-    chargeId: String, amountCentavos: Int, period: String, name: String, phone: String = "",
+    chargeId: String, amountCentavos: Int, period: String, name: String, phone: String = "", unitLabel: String = "",
     latestAttempt: AttemptSummary? = nil
   ) {
     self.chargeId = chargeId
@@ -96,13 +102,14 @@ public struct PaymentTarget: Sendable, Equatable, Identifiable {
     self.period = period
     self.name = name
     self.phone = phone
+    self.unitLabel = unitLabel
     self.latestAttempt = latestAttempt
   }
 
-  public init(charge: LeaseCharge, name: String, phone: String = "") {
+  public init(charge: LeaseCharge, name: String, phone: String = "", unitLabel: String = "") {
     self.init(
       chargeId: charge.id, amountCentavos: charge.amountCentavos, period: charge.period, name: name, phone: phone,
-      latestAttempt: charge.latestAttempt)
+      unitLabel: unitLabel, latestAttempt: charge.latestAttempt)
   }
 }
 

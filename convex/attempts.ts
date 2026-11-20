@@ -28,6 +28,7 @@ export const get = query({
       amountCentavos: attempt.amountCentavos,
       chargeId: charge._id,
       chargeStatus: charge.status,
+      paidAt: attempt.paidAt ?? charge.paidAt,
       tenantName: tenant?.name ?? "",
       unitLabel: unit?.label ?? "",
     };

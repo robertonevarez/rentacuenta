@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 /// The "Cobrar ahora" sheet (landlord: CoDi request to the tenant's celular, or a QR code to show)
-/// and the "Pagar" sheet (tenant: CoDi request to your own celular). After sending, it watches the
-/// attempt live until it is paid, expires or fails.
+/// and the "Pagar renta" sheet (tenant: CoDi request to your own celular). After sending, it watches
+/// the attempt live until it is paid, expires or fails. The header (month, property, amount and the
+/// other person) stays the same in every phase; only the middle and the actions change.
 @MainActor
 @Observable
 public final class PaymentSheetViewModel {
@@ -24,14 +25,17 @@ public final class PaymentSheetViewModel {
 
   public let role: Role
   public let target: PaymentTarget
-  /// The backend runs fake Pey: "Simular pago" is offered while a request is pending.
+  /// The backend runs fake Pey: "Simular pago (prueba)" is offered while a request is pending.
   public let fakePey: Bool
   public private(set) var method: AttemptKind?
   public private(set) var attempt: PaymentAttempt?
   public private(set) var isSending = false
   public private(set) var isSimulating = false
-  /// A mutation or subscription error ("Esta renta ya está pagada."), shown under the actions.
+  public private(set) var isLoadingReceipt = false
+  /// A mutation or subscription error ("Esta renta ya está pagada."), shown under the middle area.
   public private(set) var errorMessage: String?
+  /// When this sheet first saw the request paid, for backends that don't send `paidAt`.
+  private var seenPaidAt: Date?
   private var attemptId: String?
 
   private let session: SessionContext
@@ -86,7 +90,50 @@ public final class PaymentSheetViewModel {
     String(format: "%d:%02d", seconds / 60, seconds % 60)
   }
 
-  public var amountText: String { Money.format(centavos: attempt?.amountCentavos ?? target.amountCentavos) }
+  /// The QR to show the payer, once Pey has made it.
+  public var qrString: String? { attempt?.kind == .qr ? attempt?.qrString : nil }
+
+  /// When the request was paid: CoDi's time when the backend sends it, otherwise when this sheet saw it.
+  public var paidAt: Date? { attempt?.paidAt ?? seenPaidAt }
+
+  // MARK: Header (the same in every phase)
+
+  /// The inline navigation title.
+  public var title: String { role == .collect ? "Cobrar ahora" : "Pagar renta" }
+
+  public var amountText: String { Money.format(centavos: amountCentavos) }
+
+  private var amountCentavos: Int { attempt?.amountCentavos ?? target.amountCentavos }
+
+  private var unitLabel: String {
+    target.unitLabel.isEmpty ? attempt?.unitLabel ?? "" : target.unitLabel
+  }
+
+  /// "Renta de noviembre · Depto 3"
+  public var contextLine: String {
+    let month = "Renta de \(MXDate.monthName(target.period))"
+    return unitLabel.isEmpty ? month : "\(month) · \(unitLabel)"
+  }
+
+  /// The other person: "De Ana López" (who pays the landlord) or "Para Carlos Ramírez" (who receives it).
+  public var counterpartLine: String? {
+    guard !counterpartName.isEmpty else { return nil }
+    return role == .collect ? "De \(counterpartName)" : "Para \(counterpartName)"
+  }
+
+  /// The header read as one sentence: "Renta de noviembre, Depto 3, 12,500 pesos, de Ana López".
+  public var headerAccessibilityLabel: String {
+    var parts = ["Renta de \(MXDate.monthName(target.period))"]
+    if !unitLabel.isEmpty { parts.append(unitLabel) }
+    parts.append(Money.spoken(centavos: amountCentavos))
+    if !counterpartName.isEmpty { parts.append((role == .collect ? "de " : "para ") + counterpartName) }
+    return parts.joined(separator: ", ")
+  }
+
+  private var counterpartName: String {
+    if role == .collect, let name = attempt?.tenantName, !name.isEmpty { return name }
+    return target.name
+  }
 
   /// "Ana" from "Ana López", for the sentences of the sheet.
   public var firstName: String {
@@ -94,48 +141,93 @@ public final class PaymentSheetViewModel {
     return name.split(separator: " ").first.map(String.init) ?? name
   }
 
-  /// The QR to show the payer, once Pey has made it.
-  public var qrString: String? { attempt?.kind == .qr ? attempt?.qrString : nil }
+  // MARK: Middle area
 
-  /// The question at the top while choosing; status phases speak through their own heading.
-  public var question: String {
-    role == .collect ? "¿Cómo quieres cobrar?" : "¿Te enviamos la solicitud?"
+  /// The label over the landlord's two choices; the tenant has no choice to make.
+  public var question: String? { role == .collect ? "¿Cómo quieres cobrar?" : nil }
+
+  /// Under "Enviar a su celular".
+  public var pushChoiceDetail: String {
+    target.phone.isEmpty
+      ? "Le llega una solicitud de CoDi a su celular."
+      : "Le llega una solicitud de CoDi al \(Phone.display(target.phone))."
+  }
+
+  /// Under "Mostrar código QR".
+  public let qrChoiceDetail = "Lo escanea aquí con la app de su banco."
+
+  /// What the tenant confirms before sending.
+  public var payPrompt: String {
+    target.phone.isEmpty
+      ? "Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco."
+      : "Te llega una solicitud de CoDi al \(Phone.display(target.phone)) y la apruebas en la app de tu banco."
   }
 
   /// The main line of each phase.
   public func headline(for phase: Phase) -> String {
     switch phase {
-    case .ready: return question
+    case .ready: return question ?? payPrompt
     case .sending: return method == .qr ? "Preparando el código…" : "Enviando la solicitud…"
-    case .pending:
-      switch (role, method) {
-      case (.collect, .qr?): return "Muéstrale este código. Lo escanea con la app de su banco."
-      case (.collect, _): return "Le enviamos la solicitud a \(firstName)."
-      case (.pay, _): return "Abre la app de tu banco para aprobar el pago."
-      }
+    case .pending: return method == .qr ? "Muéstrale este código." : "Esperando el pago…"
     case .paid: return "Pagado"
     case .expired: return "La solicitud venció."
     case .failed(let message): return message
     }
   }
 
-  /// One quiet line under a finished request.
+  /// The quiet line under the headline: the next step while waiting, who paid and when, why it expired.
   public func detail(for phase: Phase) -> String? {
     switch phase {
-    case .paid: return role == .collect ? "\(firstName) pagó \(amountText)." : "Tu renta de \(amountText) quedó pagada."
+    case .pending:
+      switch (role, method) {
+      case (.collect, .qr?): return "Lo escanea con la app de su banco."
+      case (.collect, _): return "Pídele a \(firstName) que la apruebe en la app de su banco."
+      case (.pay, _): return "Abre la app de tu banco para aprobar el pago."
+      }
+    case .paid:
+      let who = role == .collect ? "\(firstName) pagó" : "Pagaste"
+      return paidAt.map { "\(who) · \(MXDate.dayAndTime($0))" } ?? who
     case .expired:
-      return role == .collect && method != .qr
-        ? "\(firstName) no la aprobó a tiempo." : nil
+      return role == .collect && method != .qr ? "\(firstName) no la aprobó a tiempo." : nil
     default: return nil
     }
   }
 
-  /// The button that tries again after an expired or failed request.
-  public var retryTitle: String {
-    switch (role, method) {
-    case (.collect, .qr?): return "Mostrar otro código"
-    default: return "Enviar de nuevo"
+  /// The reassurance under a pending request.
+  public var waitingNote: String {
+    role == .collect ? "Puedes cerrar. La renta se marca pagada sola." : "Puedes cerrar. Se marca pagada sola."
+  }
+
+  /// What VoiceOver announces when the sheet reaches a phase; nil for the ones the person started.
+  public func announcement(for phase: Phase) -> String? {
+    switch phase {
+    case .ready, .sending: return nil
+    case .pending, .paid, .expired:
+      return [headline(for: phase), detail(for: phase)].compactMap { $0 }.joined(separator: " ")
+    case .failed(let message): return message
     }
+  }
+
+  // MARK: Actions after a request ends
+
+  /// The primary button after an expired or failed request: the same way again.
+  public func retryTitle(for phase: Phase) -> String {
+    if case .failed = phase { return "Intentar de nuevo" }
+    return role == .collect && method == .qr ? "Mostrar otro código" : "Enviar de nuevo"
+  }
+
+  /// The landlord's other way to collect after an expired or failed request; the tenant has only one.
+  public func alternative(for phase: Phase) -> AttemptKind? {
+    guard role == .collect, let method else { return nil }
+    switch phase {
+    case .expired, .failed: return method == .qr ? .push : .qr
+    default: return nil
+    }
+  }
+
+  /// "Mostrar código QR" or "Enviar a su celular".
+  public func title(for kind: AttemptKind) -> String {
+    kind == .qr ? "Mostrar código QR" : "Enviar a su celular"
   }
 
   public func canSimulate(at date: Date) -> Bool { fakePey && phase(at: date) == .pending }
@@ -155,10 +247,11 @@ public final class PaymentSheetViewModel {
 
   public func stop() { queries.cancel() }
 
-  /// Sends the request: \`push\` or \`qr\` when collecting; the tenant's sheet always sends a push.
+  /// Sends the request: `push` or `qr` when collecting; the tenant's sheet always sends a push.
   public func send(_ kind: AttemptKind = .push) async {
     guard !isSending else { return }
     let kind: AttemptKind = role == .pay ? .push : kind
+    let previous = method
     isSending = true
     errorMessage = nil
     method = kind
@@ -171,7 +264,8 @@ public final class PaymentSheetViewModel {
       watch(id)
     } catch {
       errorMessage = session.onError(error)
-      if role == .collect { method = nil }
+      // The request on screen (if any) is still the one the sheet shows.
+      method = previous
     }
   }
 
@@ -180,12 +274,19 @@ public final class PaymentSheetViewModel {
     await send(method ?? .push)
   }
 
+  /// After an expired or failed request: the landlord's other way.
+  public func switchMethod() async {
+    guard let other = alternative(for: phase) else { return }
+    await send(other)
+  }
+
   /// Back to the choice of push or QR.
   public func reset() {
     queries.cancel()
     attemptId = nil
     attempt = nil
     method = nil
+    seenPaidAt = nil
     errorMessage = nil
   }
 
@@ -201,16 +302,36 @@ public final class PaymentSheetViewModel {
     }
   }
 
+  /// The paid charge's receipt, for "Ver recibo"; nil (with `errorMessage` set) when it fails.
+  public func receipt() async -> Receipt? {
+    guard phase == .paid, !isLoadingReceipt else { return nil }
+    isLoadingReceipt = true
+    errorMessage = nil
+    defer { isLoadingReceipt = false }
+    do {
+      for try await receipt in session.api.receipt(token: session.token, chargeId: target.chargeId) {
+        return receipt
+      }
+      errorMessage = Messages.generic
+    } catch {
+      errorMessage = session.onError(error)
+    }
+    return nil
+  }
+
   private func watch(_ id: String) {
     queries.cancel()
     attemptId = id
     attempt = nil
+    seenPaidAt = nil
     queries.add(
       session.api.attempt(token: session.token, attemptId: id),
       onValue: { [weak self] value in
         guard let self, self.attemptId == value.id else { return }
+        if value.isPaid && self.seenPaidAt == nil { self.seenPaidAt = self.now() }
         self.attempt = value
-        self.method = value.kind
+        // A late update from the request being replaced must not undo the method just chosen.
+        if !self.isSending { self.method = value.kind }
       },
       onError: { [weak self] in self?.errorMessage = self?.session.onError($0) })
   }

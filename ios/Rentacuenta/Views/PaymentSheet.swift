@@ -1,11 +1,14 @@
+import QuickLook
 import RentacuentaCore
 import SwiftUI
 
 /// "Cobrar ahora" (landlord: a CoDi request to the tenant's celular, or a QR code to show) and
-/// "Pagar" (tenant: a CoDi request to your own celular). A full sheet. The request is watched live
-/// until it is paid, expires or fails.
+/// "Pagar renta" (tenant: a CoDi request to your own celular). A full sheet with a centered layout:
+/// the same header in every phase (month, property, amount, the other person) and the phase's content
+/// under it. The request is watched live until it is paid, expires or fails.
 struct PaymentSheet: View {
   @State private var vm: PaymentSheetViewModel
+  @State private var receiptURL: URL?
   @Environment(\.dismiss) private var dismiss
 
   init(session: SessionContext, role: PaymentSheetViewModel.Role, target: PaymentTarget, fakePey: Bool) {
@@ -17,96 +20,92 @@ struct PaymentSheet: View {
       TimelineView(.periodic(from: .now, by: 1)) { context in
         screen(vm.phase(at: context.date), now: context.date)
       }
+      .navigationTitle(vm.title)
+      .navigationBarTitleDisplayMode(.inline)
       .toolbar { CloseButton(identifier: "payment.close") { dismiss() } }
     }
     .tint(Palette.ink)
     .sensoryFeedback(trigger: vm.attempt?.isPaid == true) { old, new in new && !old ? .success : nil }
+    .quickLookPreview($receiptURL)
     .task { vm.start() }
     .onDisappear { vm.stop() }
     .accessibilityIdentifier("payment.sheet")
   }
 
-  private var monthLine: String {
-    "\(vm.target.name) · \(MXDate.monthTitle(vm.target.period))"
-  }
-
   private func screen(_ phase: PaymentSheetViewModel.Phase, now: Date) -> some View {
-    List {
-      switch phase {
-      case .ready:
-        Section { PaymentStatusBlock(amount: vm.amountText, detail: monthLine).canvasBlock() }
-        if vm.role == .collect { choices } else { payHelp }
-      case .sending:
-        Section { ProgressLine(text: vm.headline(for: phase)).canvasBlock() }
-      case .pending:
-        if let qr = vm.qrString {
-          Section { QRCodeImage(payload: qr).canvasBlock() }
+    PaymentLayout {
+      PaymentHeader(
+        context: vm.contextLine, amount: vm.amountText, counterpart: vm.counterpartLine,
+        accessibilityText: vm.headerAccessibilityLabel)
+    } middle: {
+      VStack(spacing: Spacing.sectionGap) {
+        middle(phase, now: now)
+        if let message = vm.errorMessage {
+          ErrorText(message: message)
         }
-        Section {
-          PaymentStatusBlock(
-            amount: vm.amountText, title: vm.headline(for: phase), detail: vm.countdownText(at: now),
-            compact: vm.qrString != nil
-          )
-          .accessibilityIdentifier("payment.pending")
-          .canvasBlock()
-        }
-      case .paid:
-        Section {
-          PaymentStatusBlock(amount: vm.amountText, detail: vm.detail(for: phase), isPaid: true)
-            .accessibilityIdentifier("payment.paid")
-            .canvasBlock()
-        }
-      case .expired:
-        Section {
-          PaymentStatusBlock(amount: vm.amountText, title: vm.headline(for: phase), detail: vm.detail(for: phase))
-            .accessibilityIdentifier("payment.expired")
-            .canvasBlock()
-        }
-      case .failed(let message):
-        Section { ErrorText(message: message, identifier: "payment.failed").canvasBlock() }
       }
-      if let message = vm.errorMessage {
-        Section { ErrorText(message: message).canvasBlock() }
-      }
+      .animation(.smooth, value: phase)
     }
-    .canvasList()
-    .navigationTitle(phase == .ready ? vm.question : "")
-    .navigationBarTitleDisplayMode(.inline)
-    .bottomAction { actions(phase, now: now) }
-    .animation(.smooth, value: phase)
-  }
-
-  private var choices: some View {
-    Section {
-      ChoiceButton(
-        icon: .smartphone, title: "Enviar a su celular", detail: pushDetail, identifier: "payment.push"
-      ) { Task { await vm.send(.push) } }
-      ChoiceButton(
-        icon: .qrCode, title: "Mostrar código QR", detail: "Lo escanea aquí con la app de su banco.",
-        identifier: "payment.qr.choice"
-      ) { Task { await vm.send(.qr) } }
-    }
-  }
-
-  private var pushDetail: String {
-    vm.target.phone.isEmpty
-      ? "Le llega una solicitud de CoDi a su celular."
-      : "Le llega una solicitud de CoDi al \(Phone.display(vm.target.phone))."
-  }
-
-  private var payHelp: some View {
-    Section {
-      HelpText(
-        vm.target.phone.isEmpty
-          ? "Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco."
-          : "Te llega una solicitud de CoDi al \(Phone.display(vm.target.phone)) y la apruebas en la app de tu banco."
-      )
-      .canvasBlock()
+    .bottomAction { actions(phase) }
+    .onChange(of: phase) { _, new in
+      if let text = vm.announcement(for: new) { AccessibilityNotification.Announcement(text).post() }
     }
   }
 
   @ViewBuilder
-  private func actions(_ phase: PaymentSheetViewModel.Phase, now: Date) -> some View {
+  private func middle(_ phase: PaymentSheetViewModel.Phase, now: Date) -> some View {
+    switch phase {
+    case .ready:
+      if let question = vm.question {
+        PaymentChoices(label: question) {
+          PaymentChoice(
+            icon: .smartphone, title: vm.title(for: .push), detail: vm.pushChoiceDetail, identifier: "payment.push"
+          ) { Task { await vm.send(.push) } }
+          PaymentChoice(
+            icon: .qrCode, title: vm.title(for: .qr), detail: vm.qrChoiceDetail, identifier: "payment.qr.choice"
+          ) { Task { await vm.send(.qr) } }
+        }
+      } else {
+        PaymentMessage(title: vm.payPrompt)
+      }
+    case .sending:
+      ProgressLine(text: vm.headline(for: phase))
+    case .pending:
+      VStack(spacing: Spacing.sectionGap) {
+        if let qr = vm.qrString {
+          QRCodeImage(payload: qr)
+        } else {
+          PaymentMark(kind: .waiting(vm.method == .qr ? .qrCode : .smartphone))
+        }
+        PaymentMessage(title: vm.headline(for: phase), detail: vm.detail(for: phase))
+          .accessibilityIdentifier("payment.pending")
+        VStack(spacing: Spacing.stackRegular) {
+          PaymentWaitingNote(countdown: vm.countdownText(at: now), note: vm.waitingNote)
+          if vm.canSimulate(at: now) {
+            Button("Simular pago (prueba)") { Task { await vm.simulate() } }
+              .font(Typography.eyebrow)
+              .foregroundStyle(Palette.inkSecondary)
+              .disabled(vm.isSimulating)
+              .accessibilityIdentifier("payment.simulate")
+          }
+        }
+      }
+    case .paid:
+      VStack(spacing: Spacing.sectionGap) {
+        PaymentMark(kind: .paid)
+        PaymentMessage(title: vm.headline(for: phase), detail: vm.detail(for: phase), isSerif: true)
+          .accessibilityIdentifier("payment.paid")
+      }
+    case .expired:
+      PaymentMessage(title: vm.headline(for: phase), detail: vm.detail(for: phase), isSerif: true)
+        .accessibilityIdentifier("payment.expired")
+    case .failed(let message):
+      ErrorText(message: message, identifier: "payment.failed")
+    }
+  }
+
+  @ViewBuilder
+  private func actions(_ phase: PaymentSheetViewModel.Phase) -> some View {
     switch phase {
     case .ready where vm.role == .pay:
       Button { Task { await vm.send() } } label: {
@@ -114,29 +113,40 @@ struct PaymentSheet: View {
       }
       .primaryActionStyle()
       .accessibilityIdentifier("payment.send")
-    case .pending where vm.canSimulate(at: now):
-      Button("Simular pago") { Task { await vm.simulate() } }
-        .secondaryActionStyle()
-        .disabled(vm.isSimulating)
-        .accessibilityIdentifier("payment.simulate")
     case .paid:
-      Button { dismiss() } label: { Text("Listo").foregroundStyle(Palette.onInk) }
-        .primaryActionStyle()
-        .accessibilityIdentifier("payment.done")
-    case .expired:
-      Button { Task { await vm.retry() } } label: { Text(vm.retryTitle).foregroundStyle(Palette.onInk) }
+      VStack(spacing: Spacing.buttonStackGap) {
+        Button { dismiss() } label: { Text("Listo").foregroundStyle(Palette.onInk) }
+          .primaryActionStyle()
+          .accessibilityIdentifier("payment.done")
+        Button(vm.isLoadingReceipt ? "Preparando recibo…" : "Ver recibo") { showReceipt() }
+          .secondaryActionStyle()
+          .disabled(vm.isLoadingReceipt)
+          .accessibilityIdentifier("payment.receipt")
+      }
+    case .expired, .failed:
+      VStack(spacing: Spacing.buttonStackGap) {
+        Button { Task { await vm.retry() } } label: {
+          Text(vm.retryTitle(for: phase)).foregroundStyle(Palette.onInk)
+        }
         .primaryActionStyle()
         .accessibilityIdentifier("payment.retry")
-    case .failed:
-      Button {
-        if vm.role == .collect { vm.reset() } else { Task { await vm.retry() } }
-      } label: {
-        Text("Intentar de nuevo").foregroundStyle(Palette.onInk)
+        if let other = vm.alternative(for: phase) {
+          Button(vm.title(for: other)) { Task { await vm.switchMethod() } }
+            .secondaryActionStyle()
+            .accessibilityIdentifier("payment.switch")
+        }
       }
-      .primaryActionStyle()
-      .accessibilityIdentifier("payment.retry")
+      .disabled(vm.isSending)
     default:
       EmptyView()
+    }
+  }
+
+  /// The same receipt PDF as a paid month in the rental, previewed with Quick Look over the sheet.
+  private func showReceipt() {
+    Task {
+      guard let receipt = await vm.receipt() else { return }
+      receiptURL = try? ReceiptPDF.write(receipt)
     }
   }
 }

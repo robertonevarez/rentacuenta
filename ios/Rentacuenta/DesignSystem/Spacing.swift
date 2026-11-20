@@ -36,8 +36,12 @@ enum Spacing {
   static let ringWidth: CGFloat = 1.5
   /// Height of the segmented bar under the Cobros total.
   static let barHeight = space2
-  /// The side of a CoDi QR code: large enough to scan across a table.
-  static let qrCodeSize: CGFloat = 240
+  /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
+  /// across a table.
+  static let qrCodeSize: CGFloat = 280
+  /// The circle above a payment phase's message (waiting, paid), and the icon inside it.
+  static let paymentMarkSize: CGFloat = 88
+  static let paymentMarkIcon: CGFloat = 40
 
   // The printed receipt, in PDF points on a US Letter page (the "carta" size used in Mexico).
   static let receiptPageWidth: CGFloat = 612

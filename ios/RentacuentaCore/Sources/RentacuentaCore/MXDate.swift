@@ -75,6 +75,12 @@ public enum MXDate {
     return "\(parts[2]) \(months[parts[1] - 1])"
   }
 
+  /// A moment in Mexico City time -> "20 nov, 11:42" (24-hour clock).
+  public static func dayAndTime(_ date: Date) -> String {
+    let parts = calendar.dateComponents([.hour, .minute], from: date)
+    return "\(short(string(from: date))), \(parts.hour ?? 0):\(String(format: "%02d", parts.minute ?? 0))"
+  }
+
   /// "2026-11-20" -> "20 de noviembre de 2026"
   public static func long(_ dateString: String) -> String {
     let parts = dateString.split(separator: "-").compactMap { Int($0) }

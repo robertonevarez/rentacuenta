@@ -59,6 +59,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var qrString: String? = nil
     var expiresAt: Date? = nil
     var failureCode: String? = nil
+    var paidAt: Date? = nil
   }
 
   struct State {
@@ -516,12 +517,13 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         failureCode: a.failureCode, amountCentavos: charge.amountCentavos, chargeId: charge.id,
         chargeStatus: charge.status,
         tenantName: state.tenants.first { $0.item.id == lease?.tenantId }?.item.name ?? "",
-        unitLabel: state.units.first { $0.item.id == lease?.unitId }?.item.label ?? "")
+        unitLabel: state.units.first { $0.item.id == lease?.unitId }?.item.label ?? "", paidAt: a.paidAt)
     }
   }
 
   public func simulatePayment(token: String, attemptId: String) async throws {
     let today = today()
+    let paidAt = now()
     let fakePey = self.fakePey
     try await mutate { state in
       let user = try Self.requireUser(token, state)
@@ -531,6 +533,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       else { throw APIError.app(code: "NO_ENCONTRADO") }
       _ = try Self.party(user, charge: state.charges[c], in: state)
       state.attempts[i].status = .paid
+      state.attempts[i].paidAt = paidAt
       state.charges[c].status = .paid
       state.charges[c].paidDate = today
       state.charges[c].paidVia = "codi"

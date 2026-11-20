@@ -143,8 +143,13 @@ public final class RentalDetailViewModel {
   /// celular when paying.
   public func paymentTarget(for charge: LeaseCharge, ownPhone: String? = nil) -> PaymentTarget? {
     guard canRequest(charge) else { return nil }
-    if let lease { return PaymentTarget(charge: charge, name: lease.tenantName, phone: lease.tenantPhone) }
-    if let paidRental { return PaymentTarget(charge: charge, name: paidRental.landlordName, phone: ownPhone ?? "") }
+    if let lease {
+      return PaymentTarget(charge: charge, name: lease.tenantName, phone: lease.tenantPhone, unitLabel: lease.unitLabel)
+    }
+    if let paidRental {
+      return PaymentTarget(
+        charge: charge, name: paidRental.landlordName, phone: ownPhone ?? "", unitLabel: paidRental.unitLabel)
+    }
     return nil
   }
 

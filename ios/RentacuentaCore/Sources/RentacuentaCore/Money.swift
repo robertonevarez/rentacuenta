@@ -28,6 +28,20 @@ public enum Money {
     return formatter(fractionDigits: 0).string(from: value as NSDecimalNumber) ?? "$0"
   }
 
+  /// How VoiceOver should say an amount: 1_250_000 -> "12,500 pesos", 1_250_050 -> "12,500 pesos con
+  /// 50 centavos", 1 -> "1 centavo".
+  public static func spoken(centavos: Int) -> String {
+    let pesos = centavos / 100, cents = centavos % 100
+    let grouped = NumberFormatter()
+    grouped.locale = locale
+    grouped.numberStyle = .decimal
+    let pesoText = "\(grouped.string(from: pesos as NSNumber) ?? String(pesos)) \(pesos == 1 ? "peso" : "pesos")"
+    let centText = "\(cents) \(cents == 1 ? "centavo" : "centavos")"
+    if cents == 0 { return pesoText }
+    if pesos == 0 { return centText }
+    return "\(pesoText) con \(centText)"
+  }
+
   /// Parses what a person types for an amount in pesos ("12500", "12,500.50", "$12 500") into centavos.
   /// Returns nil for empty, negative, malformed or more-than-2-decimal input.
   public static func parsePesos(_ text: String) -> Int? {

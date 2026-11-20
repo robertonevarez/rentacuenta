@@ -144,7 +144,9 @@ struct InicioView: View {
         .navigationLinkIndicatorVisibility(.hidden)
         .canvasBlock()
         if let due = rental.dueCharge {
-          payButton(PaymentTarget(charge: due, name: rental.landlordName, phone: model.me?.user.phone ?? ""))
+          payButton(
+            PaymentTarget(
+              charge: due, name: rental.landlordName, phone: model.me?.user.phone ?? "", unitLabel: rental.unitLabel))
         }
       }
     }
