@@ -37,12 +37,15 @@ struct RentasView: View {
         .navigationDestination(for: RentalRoute.self) { route in
           RentalDetailView(session: session, route: route)
         }
+        .navigationDestination(for: ChargeRoute.self) { route in
+          ChargeDetailView(session: session, route: route)
+        }
         .sheet(item: $sheet) { sheet in
           switch sheet {
           case .rental(let unitId): NewRentalView(session: session, ownPhone: model.me?.user.phone, unitId: unitId)
           case .unit: AddUnitView(session: session)
           case .tenant: AddTenantView(session: session, ownPhone: model.me?.user.phone)
-          case .paying: PayingHelpView(phone: model.me?.user.phone ?? "")
+          case .paying: InviteLandlordView(session: session, ownPhone: model.me?.user.phone)
           }
         }
     }
@@ -155,6 +158,8 @@ struct RentalDetailView: View {
   @State private var vm: RentalDetailViewModel
   @State private var paymentTarget: PaymentTarget?
   @State private var receiptURL: URL?
+  @State private var editTenant: LeaseItem?
+  @State private var confirmNewLink = false
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
   private let route: RentalRoute
@@ -187,6 +192,10 @@ struct RentalDetailView: View {
             LabeledContent("Llega a", value: lease.bankAccountAlias).canvasRows()
           }
           LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
+          Button("Editar inquilino") { editTenant = lease }
+            .buttonFont()
+            .accessibilityIdentifier("rental.editTenant")
+            .canvasRows()
         }
       } else if let rental = vm.paidRental {
         detail {
@@ -215,6 +224,9 @@ struct RentalDetailView: View {
     .sheet(item: $paymentTarget) { target in
       PaymentSheet(
         session: session, role: vm.isPaying ? .pay : .collect, target: target, fakePey: model.me?.fakePey ?? false)
+    }
+    .sheet(item: $editTenant) { lease in
+      EditTenantView(session: session, lease: lease, ownPhone: model.me?.user.phone)
     }
     .quickLookPreview($receiptURL)
     .task { vm.start() }
@@ -252,7 +264,8 @@ struct RentalDetailView: View {
     }
   }
 
-  /// A month in "Pagos": a paid one opens its receipt, an unpaid one the "Cobrar ahora" or "Pagar" sheet.
+  /// A month in "Pagos": for the landlord every month opens the charge detail; for the tenant a
+  /// paid one opens its receipt and an unpaid one the "Pagar" sheet.
   @ViewBuilder private func paymentRow(_ charge: LeaseCharge) -> some View {
     let isPaid = charge.status == .paid
     let row = LedgerRow(
@@ -261,18 +274,53 @@ struct RentalDetailView: View {
       amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
       isPaid: isPaid, showsAvatar: false
     )
-    if isPaid {
+    if !vm.isPaying {
+      NavigationLink(
+        value: ChargeRoute(
+          chargeId: charge.id, title: MXDate.monthTitle(charge.period).capitalized(with: Money.locale),
+          subtitle: "\(vm.lease?.tenantName ?? "") · \(vm.lease?.unitLabel ?? "")")
+      ) { row }
+      .navigationLinkIndicatorVisibility(.hidden)
+      .accessibilityHint("Abre el detalle del mes")
+      .accessibilityIdentifier("rental.payment.detail")
+      .canvasRows()
+    } else if isPaid {
       Button { showReceipt(charge) } label: { row }
         .accessibilityHint("Abre el recibo")
         .accessibilityIdentifier("rental.payment.paid")
         .canvasRows()
     } else if vm.canRequest(charge) {
       Button { request(charge) } label: { row }
-        .accessibilityHint(vm.isPaying ? "Paga este mes" : "Cobra este mes")
+        .accessibilityHint("Paga este mes")
         .accessibilityIdentifier("rental.payment.due")
         .canvasRows()
     } else {
       row.canvasRows()
+    }
+  }
+
+  /// The tenant page link: the tenant sees their rent and pays with CoDi without the app.
+  @ViewBuilder private var tenantLinkSection: some View {
+    if !vm.isPaying, vm.tenantLinkLoaded {
+      Section {
+        if let link = vm.tenantLink {
+          LinkText(url: link.url).canvasRows()
+          ShareLink(item: link.url) { Text("Compartir enlace") }
+            .buttonFont()
+            .accessibilityIdentifier("rental.link.share")
+            .canvasRows()
+          CopyLinkButton(url: link.url, identifier: "rental.link.copy").buttonFont().canvasRows()
+        }
+        Button(vm.tenantLink == nil ? "Generar enlace" : "Generar nuevo enlace") { confirmNewLink = true }
+          .buttonFont()
+          .disabled(vm.isRegeneratingLink)
+          .accessibilityIdentifier("rental.link.regenerate")
+          .canvasRows()
+      } header: {
+        SectionLabel("Enlace para tu inquilino")
+      } footer: {
+        HelpText("Con este enlace tu inquilino ve su renta y paga con CoDi, sin descargar la app.")
+      }
     }
   }
 
@@ -289,13 +337,14 @@ struct RentalDetailView: View {
       } header: {
         SectionLabel("Detalles")
       }
+      tenantLinkSection
       if let charges = vm.charges, !charges.isEmpty {
         Section {
           ForEach(charges) { charge in paymentRow(charge) }
         } header: {
           SectionLabel("Pagos")
         } footer: {
-          if charges.contains(where: { $0.status == .paid }) {
+          if vm.isPaying, charges.contains(where: { $0.status == .paid }) {
             HelpText("Toca un mes pagado para ver su recibo.")
           }
         }
@@ -305,5 +354,19 @@ struct RentalDetailView: View {
       }
     }
     .canvasList()
+    .confirmationDialog(
+      vm.tenantLink == nil ? "¿Generar el enlace para tu inquilino?" : "¿Generar un nuevo enlace?",
+      isPresented: $confirmNewLink, titleVisibility: .visible
+    ) {
+      Button(vm.tenantLink == nil ? "Generar enlace" : "Generar nuevo enlace") {
+        Task { _ = await vm.regenerateTenantLink() }
+      }
+      .accessibilityIdentifier("rental.link.regenerate.confirm")
+      Button("Cancelar", role: .cancel) {}
+    } message: {
+      if vm.tenantLink != nil {
+        Text("El enlace anterior deja de funcionar.")
+      }
+    }
   }
 }

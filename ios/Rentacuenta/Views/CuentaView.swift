@@ -23,6 +23,20 @@ struct CuentaView: View {
               .canvasRows()
           }
         }
+        if model.me?.isTenant == true {
+          Section {
+            NavigationLink {
+              SentInvitesView(session: session)
+            } label: {
+              LedgerRow(
+                name: "Invitaciones enviadas", detail: "Las invitaciones que mandaste a tu arrendador", amount: "",
+                showsAvatar: false)
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("cuenta.invites")
+            .canvasRows()
+          }
+        }
         if model.me?.isLandlord == true { bankSection }
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }

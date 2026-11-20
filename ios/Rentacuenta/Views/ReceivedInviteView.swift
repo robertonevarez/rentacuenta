@@ -1,0 +1,131 @@
+import RentacuentaCore
+import SwiftUI
+
+/// One invite to collect a tenant's rent: who sent it, the terms, "Aceptar" with the CLABE the
+/// rent goes to, and "Rechazar".
+struct ReceivedInviteView: View {
+  @Environment(AppModel.self) private var model
+  @State private var vm: ReceivedInviteViewModel
+  @State private var confirmDecline = false
+  @State private var addsClabe = false
+  @Environment(\.dismiss) private var dismiss
+  private let session: SessionContext
+
+  init(session: SessionContext, inviteId: String) {
+    self.session = session
+    _vm = State(initialValue: ReceivedInviteViewModel(session: session, inviteId: inviteId))
+  }
+
+  var body: some View {
+    Group {
+      if let invite = vm.invite {
+        detail(invite)
+      } else if vm.isGone {
+        EmptyState(
+          title: "Esta invitación ya no está disponible",
+          message: "Quizá la cancelaron o ya venció.",
+          identifier: "invite.gone"
+        ) {
+          ChoiceButton(
+            icon: .house, title: "Volver a Inicio", detail: "Regresa a tu pantalla de inicio.",
+            identifier: "invite.gone.back"
+          ) { dismiss() }
+        }
+      } else {
+        LoadingState()
+      }
+    }
+    .navigationTitle("Invitación")
+    .navigationBarTitleDisplayMode(.inline)
+    .background(Palette.canvas)
+    .sheet(isPresented: $addsClabe) {
+      AddClabeView(session: session, holderName: model.me?.user.name ?? "")
+    }
+    .onChange(of: vm.acceptedLeaseId != nil) { _, accepted in
+      if accepted { dismiss() }
+    }
+    .onChange(of: vm.didDecline) { _, declined in
+      if declined { dismiss() }
+    }
+    .task { vm.start() }
+    .onDisappear { vm.stop() }
+  }
+
+  private func detail(_ invite: ReceivedInvite) -> some View {
+    List {
+      Section {
+        LeadingHeader(
+          title: "\(invite.fromName) te invita a cobrar su renta",
+          message: "Al aceptar se crea la renta y tu inquilino puede pagarte con CoDi.")
+        .canvasBlock()
+      }
+      Section {
+        LabeledContent("Propiedad", value: invite.unitLabel).canvasRows()
+        LabeledContent("Renta", value: Money.short(centavos: invite.rentCentavos)).canvasRows()
+        LabeledContent("Día de pago", value: "Día \(invite.dueDay)").canvasRows()
+        LabeledContent("Empieza", value: vm.startText(today: MXDate.string(from: Date()))).canvasRows()
+      } header: {
+        SectionLabel("La renta")
+      }
+      accountSection
+      Section {
+        Button("Rechazar", role: .destructive) { confirmDecline = true }
+          .buttonFont()
+          .disabled(vm.isBusy)
+          .accessibilityIdentifier("invite.decline")
+          .canvasRows()
+      }
+      if let message = vm.errorMessage {
+        Section { ErrorText(message: message).canvasBlock() }
+      }
+    }
+    .canvasList()
+    .confirmationDialog("¿Rechazar esta invitación?", isPresented: $confirmDecline, titleVisibility: .visible) {
+      Button("Rechazar", role: .destructive) {
+        Task { _ = await vm.decline() }
+      }
+      .accessibilityIdentifier("invite.decline.confirm")
+      Button("Cancelar", role: .cancel) {}
+    }
+    .bottomAction {
+      if !vm.needsAccount {
+        Button { Task { _ = await vm.accept() } } label: {
+          Text("Aceptar").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .disabled(!vm.canAccept)
+        .accessibilityIdentifier("invite.accept")
+      }
+    }
+  }
+
+  @ViewBuilder private var accountSection: some View {
+    Section {
+      ForEach(vm.usableAccounts) { account in
+        Button { vm.bankAccountId = account.id } label: {
+          HStack(spacing: Spacing.inlineGap) {
+            BankAccountRow(account: account)
+            if vm.bankAccountId == account.id {
+              IconImage(.check, size: Spacing.iconSmall)
+                .foregroundStyle(Palette.ink)
+            }
+          }
+        }
+        .accessibilityIdentifier("invite.account")
+        .canvasRows()
+      }
+      if vm.needsAccount {
+        Button("Agregar CLABE") { addsClabe = true }
+          .buttonFont()
+          .accessibilityIdentifier("invite.addClabe")
+          .canvasRows()
+      }
+    } header: {
+      SectionLabel("Cuenta para cobrar")
+    } footer: {
+      if vm.needsAccount {
+        HelpText("Para aceptar, agrega la CLABE donde quieres recibir la renta.")
+      }
+    }
+  }
+}

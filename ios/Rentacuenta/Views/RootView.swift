@@ -49,3 +49,8 @@ struct RentalRoute: Hashable {
   var title = ""
   var subtitle = ""
 }
+
+/// A pending invite to collect a tenant's rent, shown as a sheet from Inicio.
+struct InviteRoute: Identifiable, Hashable {
+  let id: String
+}

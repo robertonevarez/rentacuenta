@@ -9,6 +9,7 @@ struct InicioView: View {
   @State private var vm: InicioViewModel
   @State private var sheet: Sheet?
   @State private var payTarget: PaymentTarget?
+  @State private var openInvite: InviteRoute?
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -39,11 +40,14 @@ struct InicioView: View {
         .navigationDestination(for: RentalRoute.self) { route in
           RentalDetailView(session: session, route: route)
         }
+        .navigationDestination(for: ChargeRoute.self) { route in
+          ChargeDetailView(session: session, route: route)
+        }
         .sheet(item: $sheet) { sheet in
           switch sheet {
           case .clabe: AddClabeView(session: session, holderName: model.me?.user.name ?? "")
           case .rental: NewRentalView(session: session, ownPhone: model.me?.user.phone)
-          case .paying: PayingHelpView(phone: model.me?.user.phone ?? "")
+          case .paying: InviteLandlordView(session: session, ownPhone: model.me?.user.phone)
           }
         }
     }
@@ -104,7 +108,9 @@ struct InicioView: View {
   private var home: some View {
     List {
       if vm.collects, let problem = cobros.accountProblemMessage { accountAlert(problem) }
+      if !vm.pendingInvites.isEmpty { invitesSection }
       if vm.pays { payingSection }
+      if vm.showsScore { scoreSection }
       if vm.collects {
         switch cobros.content {
         case .setup(let steps): setup(steps)
@@ -117,6 +123,13 @@ struct InicioView: View {
     .canvasList()
     .sheet(item: $payTarget) { target in
       PaymentSheet(session: session, role: .pay, target: target, fakePey: model.me?.fakePey ?? false)
+    }
+    .sheet(item: $openInvite) { invite in
+      NavigationStack {
+        ReceivedInviteView(session: session, inviteId: invite.id)
+          .toolbar { CloseButton { openInvite = nil } }
+      }
+      .tint(Palette.ink)
     }
     .animation(.smooth, value: cobros.paidRows.map(\.id))
     .animation(.smooth, value: vm.payingRentals.map { $0.dueCharge?.id })
@@ -249,7 +262,11 @@ struct InicioView: View {
 
   private func chargeRow(_ row: ChargeRow) -> some View {
     let detail = cobros.detail(for: row)
-    return NavigationLink(value: RentalRoute(leaseId: row.leaseId, title: row.tenantName, subtitle: row.unitLabel)) {
+    return NavigationLink(
+      value: ChargeRoute(
+        chargeId: row.id, title: MXDate.monthTitle(row.period).capitalized(with: Money.locale),
+        subtitle: "\(row.tenantName) · \(row.unitLabel)")
+    ) {
       LedgerRow(
         name: row.tenantName, detail: detail.text, amount: Money.short(centavos: row.amountCentavos),
         isLate: detail.isLate, isPaid: row.status == .paid)
@@ -257,6 +274,40 @@ struct InicioView: View {
     .navigationLinkIndicatorVisibility(.hidden)
     .accessibilityIdentifier("charge.row")
     .canvasRows()
+  }
+
+  /// Pending invites to collect a tenant's rent; answering one creates the rental.
+  private var invitesSection: some View {
+    Section {
+      ForEach(vm.pendingInvites) { invite in
+        Button { openInvite = InviteRoute(id: invite.id) } label: {
+          LedgerRow(
+            name: invite.fromName,
+            detail: "\(invite.unitLabel) · \(Money.short(centavos: invite.rentCentavos)) · día \(invite.dueDay)",
+            amount: "")
+        }
+        .accessibilityIdentifier("inicio.invite")
+        .canvasRows()
+      }
+    } header: {
+      SectionLabel(vm.pendingInvites.count == 1 ? "1 invitación" : "\(vm.pendingInvites.count) invitaciones")
+    }
+  }
+
+  /// "Mi puntaje" leads to the score detail, for anyone a landlord has added as a tenant.
+  private var scoreSection: some View {
+    Section {
+      NavigationLink {
+        ScoreView(session: session)
+      } label: {
+        LedgerRow(
+          name: "Mi puntaje", detail: vm.scoreSummary.isEmpty ? "Tu historial de renta verificado" : vm.scoreSummary,
+          amount: "", showsAvatar: false)
+      }
+      .navigationLinkIndicatorVisibility(.hidden)
+      .accessibilityIdentifier("inicio.score")
+      .canvasRows()
+    }
   }
 
   /// Shown only when CoDi rejected the CLABE an active rental pays into (`CobrosViewModel.accountProblem`).
@@ -293,42 +344,4 @@ struct InicioView: View {
   }
 }
 
-/// "Pago una renta" for someone no landlord has added yet: the landlord adds the rental with this
-/// person's celular, and it appears in Inicio on its own.
-struct PayingHelpView: View {
-  let phone: String
-  @Environment(\.dismiss) private var dismiss
 
-  private var invite: String {
-    "Hola, quiero pagarte la renta con CoDi en rentacuenta. Agrégame con mi celular \(Phone.display(phone)): https://rentacuenta.com"
-  }
-
-  var body: some View {
-    NavigationStack {
-      List {
-        Section {
-          LeadingHeader(
-            title: "Tu arrendador te agrega",
-            message: "Pídele que agregue tu renta en rentacuenta con tu celular. En cuanto lo haga, la verás en Inicio.")
-            .canvasBlock()
-        }
-        if !phone.isEmpty {
-          Section {
-            LabeledContent("Tu celular", value: Phone.display(phone)).canvasRows()
-          }
-        }
-      }
-      .canvasList()
-      .bottomAction {
-        ShareLink(item: invite) {
-          Text("Invitar a mi arrendador").foregroundStyle(Palette.onInk)
-        }
-        .primaryActionStyle()
-        .accessibilityIdentifier("paying.invite")
-      }
-      .toolbar { CloseButton(identifier: "paying.close") { dismiss() } }
-    }
-    .tint(Palette.ink)
-    .accessibilityIdentifier("paying.help")
-  }
-}

@@ -16,6 +16,7 @@ public final class InicioViewModel {
   public let cobros: CobrosViewModel
   public internal(set) var me: MeInfo?
   public internal(set) var paying: [TenantRental]?
+  public internal(set) var score: MyScore?
   public private(set) var errorMessage: String?
 
   private let session: SessionContext
@@ -31,10 +32,23 @@ public final class InicioViewModel {
   public var payingRentals: [TenantRental] { paying ?? [] }
   public var pays: Bool { !payingRentals.isEmpty }
 
+  /// Invites to collect a tenant's rent, waiting for an answer; their count is the Inicio badge.
+  public var pendingInvites: [PendingInvite] { me?.pendingInvites ?? [] }
+
+  /// "Mi puntaje" shows for anyone a landlord has added as a tenant, even once those rentals ended.
+  public var showsScore: Bool { pays || score?.hasRentals == true }
+
+  /// "79.8 · Bueno", or "En construcción" before the first counted month.
+  public var scoreSummary: String {
+    guard let score else { return "" }
+    guard let text = score.scoreText else { return score.tier }
+    return "\(text) · \(score.tier)"
+  }
+
   public var content: Content {
     guard let me, paying != nil else { return .loading }
     if me.isLandlord { return cobros.content == .loading ? .loading : .home }
-    return pays ? .home : .choices
+    return pays || !me.pendingInvites.isEmpty || score?.hasRentals == true ? .home : .choices
   }
 
   /// The backend's date (the demo can move it), or the phone's before it arrives.
@@ -50,6 +64,7 @@ public final class InicioViewModel {
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
     queries.add(api.me(token: token), onValue: { [weak self] in self?.me = $0 }, onError: fail)
     queries.add(api.tenantRentals(token: token), onValue: { [weak self] in self?.paying = $0 }, onError: fail)
+    queries.add(api.myScore(token: token), onValue: { [weak self] in self?.score = $0 }, onError: fail)
   }
 
   public func stop() {

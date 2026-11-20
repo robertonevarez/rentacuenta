@@ -38,6 +38,41 @@ public protocol RentacuentaAPI: Sendable {
   /// Only works while the backend runs fake Pey (`MeInfo.fakePey`).
   func simulatePayment(token: String, attemptId: String) async throws
   func receipt(token: String, chargeId: String) -> AsyncThrowingStream<Receipt, Error>
+
+  // MARK: Milestone 3
+
+  /// The signed-in person's rent score across every rental they pay.
+  func myScore(token: String) -> AsyncThrowingStream<MyScore, Error>
+  /// The consent text to show before creating a lender link. Needs no session.
+  func shareConsent() -> AsyncThrowingStream<ShareConsent, Error>
+  /// Creates a lender link; only call after the person accepted `shareConsent`.
+  func createShareLink(token: String, label: String?) async throws -> ShareLinkCreated
+  func shareLinks(token: String) -> AsyncThrowingStream<[ShareLinkItem], Error>
+  func revokeShareLink(token: String, shareLinkId: String) async throws
+
+  /// Tenant: invites their landlord to collect the rent in the app.
+  func createInvite(token: String, invite: NewInvite) async throws -> InviteCreated
+  func sentInvites(token: String) -> AsyncThrowingStream<[SentInvite], Error>
+  func revokeInvite(token: String, inviteId: String) async throws
+  /// Landlord: pending invites to the signed-in person's celular.
+  func receivedInvites(token: String) -> AsyncThrowingStream<[ReceivedInvite], Error>
+  /// Returns the new lease id.
+  func acceptInvite(token: String, inviteId: String, bankAccountId: String) async throws -> String
+  func declineInvite(token: String, inviteId: String) async throws
+
+  func chargeDetail(token: String, chargeId: String) -> AsyncThrowingStream<ChargeDetail, Error>
+  /// Marks an unpaid charge "Pagado sin CoDi". Returns the declaration id.
+  func declarePayment(token: String, chargeId: String, paidDate: String, method: DeclaredMethod, note: String?)
+    async throws -> String
+  /// Undoes the declaration and returns the charge's restored status.
+  func undoDeclaredPayment(token: String, chargeId: String) async throws -> ChargeStatus
+
+  /// The lease's tenant page link; nil once the lease has no open link (for example after it ended).
+  func tenantLink(token: String, leaseId: String) -> AsyncThrowingStream<TenantLink?, Error>
+  /// Revokes the open tenant link and makes a new one.
+  func regenerateTenantLink(token: String, leaseId: String) async throws -> TenantLink
+  /// Changes the name and/or celular of a tenant; nil leaves the field as it is.
+  func updateTenant(token: String, tenantId: String, name: String?, phone: String?) async throws
 }
 
 /// Convex function names, from docs/architecture.md section 8.
@@ -64,6 +99,23 @@ public enum ConvexFunction {
   public static let attemptsGet = "attempts:get"
   public static let simulatePayment = "devtools:simulatePayment"
   public static let receiptsGet = "receipts:get"
+  public static let scoreMine = "score:mine"
+  public static let shareLinksConsent = "shareLinks:consent"
+  public static let shareLinksCreate = "shareLinks:create"
+  public static let shareLinksListMine = "shareLinks:listMine"
+  public static let shareLinksRevoke = "shareLinks:revoke"
+  public static let invitesCreate = "invites:create"
+  public static let invitesListMine = "invites:listMine"
+  public static let invitesRevoke = "invites:revoke"
+  public static let invitesListForMe = "invites:listForMe"
+  public static let invitesAccept = "invites:accept"
+  public static let invitesDecline = "invites:decline"
+  public static let chargesGetForLandlord = "charges:getForLandlord"
+  public static let declaredDeclare = "declared:declare"
+  public static let declaredUndo = "declared:undo"
+  public static let tenantLinksGetForLease = "tenantLinks:getForLease"
+  public static let tenantLinksRegenerate = "tenantLinks:regenerate"
+  public static let tenantsUpdate = "tenants:update"
 }
 
 public struct ConvexAPI: RentacuentaAPI {
@@ -201,5 +253,108 @@ public struct ConvexAPI: RentacuentaAPI {
   public func receipt(token: String, chargeId: String) -> AsyncThrowingStream<Receipt, Error> {
     transport.subscribe(
       ConvexFunction.receiptsGet, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
+  }
+
+  // MARK: Milestone 3
+
+  public func myScore(token: String) -> AsyncThrowingStream<MyScore, Error> {
+    transport.subscribe(ConvexFunction.scoreMine, args: ["sessionToken": .string(token)])
+  }
+
+  public func shareConsent() -> AsyncThrowingStream<ShareConsent, Error> {
+    transport.subscribe(ConvexFunction.shareLinksConsent, args: [:])
+  }
+
+  public func createShareLink(token: String, label: String?) async throws -> ShareLinkCreated {
+    var args: WireArgs = ["sessionToken": .string(token), "consent": .bool(true)]
+    if let label, !label.isEmpty { args["label"] = .string(label) }
+    return try await transport.mutation(ConvexFunction.shareLinksCreate, args: args)
+  }
+
+  public func shareLinks(token: String) -> AsyncThrowingStream<[ShareLinkItem], Error> {
+    transport.subscribe(ConvexFunction.shareLinksListMine, args: ["sessionToken": .string(token)])
+  }
+
+  public func revokeShareLink(token: String, shareLinkId: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.shareLinksRevoke, args: ["sessionToken": .string(token), "shareLinkId": .string(shareLinkId)])
+  }
+
+  public func createInvite(token: String, invite: NewInvite) async throws -> InviteCreated {
+    var args: WireArgs = [
+      "sessionToken": .string(token),
+      "landlordPhone": .string(invite.landlordPhone),
+      "unitLabel": .string(invite.unitLabel),
+      "rentCentavos": .number(Double(invite.rentCentavos)),
+      "dueDay": .number(Double(invite.dueDay)),
+      "startDate": .string(invite.startDate),
+    ]
+    if let name = invite.landlordName, !name.isEmpty { args["landlordName"] = .string(name) }
+    return try await transport.mutation(ConvexFunction.invitesCreate, args: args)
+  }
+
+  public func sentInvites(token: String) -> AsyncThrowingStream<[SentInvite], Error> {
+    transport.subscribe(ConvexFunction.invitesListMine, args: ["sessionToken": .string(token)])
+  }
+
+  public func revokeInvite(token: String, inviteId: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.invitesRevoke, args: ["sessionToken": .string(token), "inviteId": .string(inviteId)])
+  }
+
+  public func receivedInvites(token: String) -> AsyncThrowingStream<[ReceivedInvite], Error> {
+    transport.subscribe(ConvexFunction.invitesListForMe, args: ["sessionToken": .string(token)])
+  }
+
+  public func acceptInvite(token: String, inviteId: String, bankAccountId: String) async throws -> String {
+    let accepted: InviteAccepted = try await transport.mutation(
+      ConvexFunction.invitesAccept,
+      args: ["sessionToken": .string(token), "inviteId": .string(inviteId), "bankAccountId": .string(bankAccountId)])
+    return accepted.leaseId
+  }
+
+  public func declineInvite(token: String, inviteId: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.invitesDecline, args: ["sessionToken": .string(token), "inviteId": .string(inviteId)])
+  }
+
+  public func chargeDetail(token: String, chargeId: String) -> AsyncThrowingStream<ChargeDetail, Error> {
+    transport.subscribe(
+      ConvexFunction.chargesGetForLandlord, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
+  }
+
+  public func declarePayment(
+    token: String, chargeId: String, paidDate: String, method: DeclaredMethod, note: String?
+  ) async throws -> String {
+    var args: WireArgs = [
+      "sessionToken": .string(token), "chargeId": .string(chargeId), "paidDate": .string(paidDate),
+      "method": .string(method.rawValue),
+    ]
+    if let note, !note.isEmpty { args["note"] = .string(note) }
+    let created: DeclaredCreated = try await transport.mutation(ConvexFunction.declaredDeclare, args: args)
+    return created.declaredPaymentId
+  }
+
+  public func undoDeclaredPayment(token: String, chargeId: String) async throws -> ChargeStatus {
+    let result: UndoResult = try await transport.mutation(
+      ConvexFunction.declaredUndo, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
+    return result.status
+  }
+
+  public func tenantLink(token: String, leaseId: String) -> AsyncThrowingStream<TenantLink?, Error> {
+    transport.subscribe(
+      ConvexFunction.tenantLinksGetForLease, args: ["sessionToken": .string(token), "leaseId": .string(leaseId)])
+  }
+
+  public func regenerateTenantLink(token: String, leaseId: String) async throws -> TenantLink {
+    try await transport.mutation(
+      ConvexFunction.tenantLinksRegenerate, args: ["sessionToken": .string(token), "leaseId": .string(leaseId)])
+  }
+
+  public func updateTenant(token: String, tenantId: String, name: String?, phone: String?) async throws {
+    var args: WireArgs = ["sessionToken": .string(token), "tenantId": .string(tenantId)]
+    if let name { args["name"] = .string(name) }
+    if let phone { args["phone"] = .string(phone) }
+    let _: WireNull? = try await transport.mutation(ConvexFunction.tenantsUpdate, args: args)
   }
 }

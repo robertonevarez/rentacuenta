@@ -62,6 +62,33 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var paidAt: Date? = nil
   }
 
+  struct ShareLinkRow {
+    var id: String
+    var userId: String
+    var label: String?
+    var token: String
+    var createdAt: Date
+    var expiresAt: Date
+    var revokedAt: Date? = nil
+    var viewCount = 0
+  }
+
+  struct InviteRow {
+    var id: String
+    var fromUserId: String
+    var landlordPhone: String
+    var landlordName: String?
+    var unitLabel: String
+    var rentCentavos: Int
+    var dueDay: Int
+    var startDate: String
+    var token: String
+    var status: InviteStatus
+    var createdAt: Date
+    var expiresAt: Date
+    var respondedAt: Date? = nil
+  }
+
   struct State {
     var users: [User] = []
     var sessions: [String: String] = [:]
@@ -75,6 +102,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var leases: [Lease] = []
     var charges: [Charge] = []
     var attempts: [Attempt] = []
+    var shareLinks: [ShareLinkRow] = []
+    var invites: [InviteRow] = []
+    var declarations: [String: Declaration] = [:]
+    var tenantLinks: [String: TenantLink] = [:]
     var nextId = 1
 
     mutating func newId(_ prefix: String) -> String {
@@ -242,8 +273,19 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         state.units.contains { $0.landlordId == user.id } || state.accounts.contains { $0.landlordId == user.id }
         || state.leases.contains { $0.landlordId == user.id }
       let isTenant = state.tenants.contains { $0.item.phone == user.phone }
+      let now = self.now()
+      let invites = state.invites
+        .filter { $0.landlordPhone == user.phone && Self.status(of: $0, now: now) == .pending }
+        .reversed()
+        .map { invite in
+          PendingInvite(
+            id: invite.id, fromName: state.users.first { $0.id == invite.fromUserId }?.name ?? "",
+            unitLabel: invite.unitLabel, rentCentavos: invite.rentCentavos, dueDay: invite.dueDay,
+            startDate: invite.startDate)
+        }
       return MeInfo(
-        user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant, fakePey: self.fakePey)
+        user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant, pendingInvites: Array(invites),
+        fakePey: self.fakePey)
     }
   }
 
@@ -348,6 +390,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
 
   public func createLease(token: String, lease input: NewLease) async throws -> String {
     let today = today()
+    let now = now()
     return try await mutate { state in
       let user = try Self.requireUser(token, state)
       guard let unitIndex = state.units.firstIndex(where: { $0.item.id == input.unitId && $0.landlordId == user.id }),
@@ -364,6 +407,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         bankAccountId: input.bankAccountId, rentCentavos: input.rentCentavos, dueDay: input.dueDay,
         startDate: input.startDate)
       state.leases.append(lease)
+      state.tenantLinks[lease.id] = Self.newTenantLink(now: now)
       let unit = state.units[unitIndex].item
       state.units[unitIndex].item = UnitItem(id: unit.id, label: unit.label, address: unit.address, activeLeaseId: lease.id)
       let tenant = state.tenants[tenantIndex].item
@@ -638,6 +682,463 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
+  // MARK: - Milestone 3
+
+  private static let webBase = "https://rentacuenta.com"
+
+  /// 22 base64url characters, like the backend's 128-bit link tokens.
+  private static func linkToken() -> String {
+    let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+    return String((0..<22).map { _ in alphabet.randomElement()! })
+  }
+
+  private static func newTenantLink(now: Date) -> TenantLink {
+    let token = linkToken()
+    return TenantLink(token: token, url: "\(webBase)/t/\(token)", createdAt: now)
+  }
+
+  /// The charges of every rental the user pays, with every landlord.
+  private static func paidCharges(of user: User, in state: State) -> (hasRentals: Bool, charges: [Charge]) {
+    let tenantIds = Set(state.tenants.filter { $0.item.phone == user.phone }.map(\.item.id))
+    let leaseIds = Set(state.leases.filter { tenantIds.contains($0.tenantId) }.map(\.id))
+    return (!tenantIds.isEmpty, state.charges.filter { leaseIds.contains($0.leaseId) })
+  }
+
+  /// `computeScore` from convex/lib/score.ts.
+  static func computeScore(_ charges: [Charge], today: String, hasRentals: Bool) -> MyScore {
+    let months: [ScoreMonth] = charges.compactMap { charge in
+      let grace = MXDate.adding(days: 3, to: charge.dueDate)
+      if charge.status == .paid {
+        guard (charge.paidVia ?? "codi") == "codi", let paidDate = charge.paidDate else { return nil }
+        let late = min(15, max(0, MXDate.days(from: charge.dueDate, to: paidDate)))
+        return ScoreMonth(
+          period: charge.period, dueDate: charge.dueDate, paidDate: paidDate, paid: true, onTime: paidDate <= grace,
+          daysLate: late, amountCentavos: charge.amountCentavos)
+      }
+      guard today > grace else { return nil }
+      return ScoreMonth(
+        period: charge.period, dueDate: charge.dueDate, paid: false, onTime: false, daysLate: 15,
+        amountCentavos: charge.amountCentavos)
+    }
+    .sorted { ($0.dueDate, $0.period) > ($1.dueDate, $1.period) }
+    let n = months.count
+    let o = months.filter(\.onTime).count
+    let s = months.firstIndex { !$0.onTime } ?? n
+    let l = months.reduce(0) { $0 + $1.daysLate }
+    guard n > 0 else {
+      return MyScore(
+        today: today, hasRentals: hasRentals, score: nil, tier: "En construcción", streakMonths: s, totalDaysLate: l,
+        months: months)
+    }
+    func round(_ num: Int, _ den: Int) -> Double { Double((20 * num + den) / (2 * den)) / 10 }
+    let den = 360 * n
+    let onTime = 40 * o * 360
+    let history = 30 * min(n, 24) * 15 * n
+    let streak = 20 * min(s, 12) * 30 * n
+    let avgLate = 10 * (15 * n - l) * 24
+    let score = round(onTime + history + streak + avgLate, den)
+    let tier = n < 3 || score < 60 ? "En construcción" : score >= 80 ? "Excelente" : "Bueno"
+    func plural(_ k: Int, _ one: String, _ many: String) -> String { "\(k) \(k == 1 ? one : many)" }
+    let average = Double(l) / Double(n)
+    let averageText = ScoreFormat.points(average)
+    let components = [
+      ScoreComponent(
+        key: "onTime", label: "Pagos a tiempo", points: round(onTime, den), maxPoints: 40,
+        explanation:
+          "\(o) de \(plural(n, "mes pagado", "meses pagados")) a tiempo, a más tardar 3 días después de la fecha de pago."),
+      ScoreComponent(
+        key: "history", label: "Historial", points: round(history, den), maxPoints: 30,
+        explanation: "\(plural(n, "mes", "meses")) de historial; cuentan hasta 24."),
+      ScoreComponent(
+        key: "streak", label: "Racha actual", points: round(streak, den), maxPoints: 20,
+        explanation: "\(plural(s, "mes seguido", "meses seguidos")) a tiempo; cuentan hasta 12."),
+      ScoreComponent(
+        key: "avgLate", label: "Días de atraso", points: round(avgLate, den), maxPoints: 10,
+        explanation:
+          "En promedio, \(averageText) \(average == 1 ? "día" : "días") de atraso por mes. Con 0 días son 10 puntos; con 15 o más, 0."),
+    ]
+    return MyScore(
+      today: today, hasRentals: hasRentals, score: score, tier: tier, monthsCounted: n, onTimeMonths: o,
+      streakMonths: s, totalDaysLate: l, components: components, months: months)
+  }
+
+  public func myScore(token: String) -> AsyncThrowingStream<MyScore, Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      let (hasRentals, charges) = Self.paidCharges(of: user, in: state)
+      return Self.computeScore(charges, today: today, hasRentals: hasRentals)
+    }
+  }
+
+  public static let consentText =
+    "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. Puedo desactivar el enlace cuando quiera."
+
+  public func shareConsent() -> AsyncThrowingStream<ShareConsent, Error> {
+    AsyncThrowingStream { continuation in
+      continuation.yield(ShareConsent(version: "2026-11-21", text: Self.consentText))
+      continuation.finish()
+    }
+  }
+
+  public func createShareLink(token: String, label: String?) async throws -> ShareLinkCreated {
+    let today = today()
+    let now = now()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      let (hasRentals, charges) = Self.paidCharges(of: user, in: state)
+      guard Self.computeScore(charges, today: today, hasRentals: hasRentals).score != nil else {
+        throw APIError.app(code: "SIN_HISTORIAL")
+      }
+      let label = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard (label?.count ?? 0) <= 60 else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      let link = ShareLinkRow(
+        id: state.newId("share_links"), userId: user.id, label: label?.isEmpty == false ? label : nil,
+        token: Self.linkToken(), createdAt: now, expiresAt: now.addingTimeInterval(30 * 86_400))
+      state.shareLinks.append(link)
+      return ShareLinkCreated(
+        shareLinkId: link.id, token: link.token, url: "\(Self.webBase)/r/\(link.token)", expiresAt: link.expiresAt)
+    }
+  }
+
+  public func shareLinks(token: String) -> AsyncThrowingStream<[ShareLinkItem], Error> {
+    stream(token: token) { [now] state, user in
+      let now = now()
+      return state.shareLinks.filter { $0.userId == user.id }.reversed().map { link in
+        let status: ShareLinkStatus = link.revokedAt != nil ? .revoked : link.expiresAt <= now ? .expired : .active
+        return ShareLinkItem(
+          id: link.id, label: link.label, token: link.token, url: "\(Self.webBase)/r/\(link.token)", status: status,
+          createdAt: link.createdAt, expiresAt: link.expiresAt, revokedAt: link.revokedAt, viewCount: link.viewCount)
+      }
+    }
+  }
+
+  public func revokeShareLink(token: String, shareLinkId: String) async throws {
+    let now = now()
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let i = state.shareLinks.firstIndex(where: { $0.id == shareLinkId && $0.userId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      if state.shareLinks[i].revokedAt == nil { state.shareLinks[i].revokedAt = now }
+    }
+  }
+
+  static func status(of invite: InviteRow, now: Date) -> InviteStatus {
+    invite.status == .pending && invite.expiresAt <= now ? .expired : invite.status
+  }
+
+  public func createInvite(token: String, invite input: NewInvite) async throws -> InviteCreated {
+    let today = today()
+    let now = now()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      let phone = Phone.normalize(input.landlordPhone)
+      guard phone.count == Phone.length, Phone.isValid(phone) else { throw APIError.app(code: "TELEFONO_INVALIDO") }
+      guard phone != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
+      let unitLabel = input.unitLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+      let name = input.landlordName?.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !unitLabel.isEmpty, unitLabel.count <= 80, (name?.count ?? 0) <= 120, input.rentCentavos > 0,
+        (1...31).contains(input.dueDay), MXDate.date(from: input.startDate) != nil,
+        input.startDate >= MXDate.earliestStart(today: today, dueDay: input.dueDay),
+        input.startDate <= MXDate.adding(days: 366, to: today)
+      else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      let invite = InviteRow(
+        id: state.newId("invites"), fromUserId: user.id, landlordPhone: phone,
+        landlordName: name?.isEmpty == false ? name : nil, unitLabel: unitLabel, rentCentavos: input.rentCentavos,
+        dueDay: input.dueDay, startDate: input.startDate, token: Self.linkToken(), status: .pending, createdAt: now,
+        expiresAt: now.addingTimeInterval(14 * 86_400))
+      state.invites.append(invite)
+      return InviteCreated(
+        inviteId: invite.id, token: invite.token, url: "\(Self.webBase)/i/\(invite.token)", expiresAt: invite.expiresAt)
+    }
+  }
+
+  public func sentInvites(token: String) -> AsyncThrowingStream<[SentInvite], Error> {
+    stream(token: token) { [now] state, user in
+      let now = now()
+      return state.invites.filter { $0.fromUserId == user.id }.reversed().map { i in
+        SentInvite(
+          id: i.id, landlordPhone: i.landlordPhone, landlordName: i.landlordName, unitLabel: i.unitLabel,
+          rentCentavos: i.rentCentavos, dueDay: i.dueDay, startDate: i.startDate, status: Self.status(of: i, now: now),
+          token: i.token, url: "\(Self.webBase)/i/\(i.token)", createdAt: i.createdAt, expiresAt: i.expiresAt,
+          respondedAt: i.respondedAt)
+      }
+    }
+  }
+
+  public func revokeInvite(token: String, inviteId: String) async throws {
+    let now = now()
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let i = state.invites.firstIndex(where: { $0.id == inviteId && $0.fromUserId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      let status = Self.status(of: state.invites[i], now: now)
+      if status == .revoked { return }
+      guard status == .pending else { throw APIError.app(code: "INVITACION_NO_DISPONIBLE") }
+      state.invites[i].status = .revoked
+      state.invites[i].respondedAt = now
+    }
+  }
+
+  public func receivedInvites(token: String) -> AsyncThrowingStream<[ReceivedInvite], Error> {
+    stream(token: token) { [now] state, user in
+      let now = now()
+      return state.invites
+        .filter { $0.landlordPhone == user.phone && Self.status(of: $0, now: now) == .pending }
+        .reversed()
+        .map { i in
+          let from = state.users.first { $0.id == i.fromUserId }
+          return ReceivedInvite(
+            id: i.id, fromName: from?.name ?? "", fromPhone: from?.phone ?? "", unitLabel: i.unitLabel,
+            rentCentavos: i.rentCentavos, dueDay: i.dueDay, startDate: i.startDate, createdAt: i.createdAt,
+            expiresAt: i.expiresAt)
+        }
+    }
+  }
+
+  /// The invite addressed to the user, still pending.
+  private static func openInvite(_ inviteId: String, for user: User, in state: State, now: Date) throws -> Int {
+    guard let i = state.invites.firstIndex(where: { $0.id == inviteId && $0.landlordPhone == user.phone }) else {
+      throw APIError.app(code: "NO_ENCONTRADO")
+    }
+    guard status(of: state.invites[i], now: now) == .pending else {
+      throw APIError.app(code: "INVITACION_NO_DISPONIBLE")
+    }
+    return i
+  }
+
+  public func acceptInvite(token: String, inviteId: String, bankAccountId: String) async throws -> String {
+    let today = today()
+    let now = now()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      let i = try Self.openInvite(inviteId, for: user, in: state, now: now)
+      guard let account = state.accounts.first(where: { $0.item.id == bankAccountId && $0.landlordId == user.id })
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      guard account.item.status.isUsable else { throw APIError.app(code: "CUENTA_NO_VALIDA") }
+      let invite = state.invites[i]
+      guard let from = state.users.first(where: { $0.id == invite.fromUserId }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      guard from.phone != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
+      let leaseId = state.newId("leases")
+      let unit = UnitItem(id: state.newId("units"), label: invite.unitLabel, activeLeaseId: leaseId)
+      state.units.append((user.id, unit))
+      let tenantId: String
+      if let t = state.tenants.firstIndex(where: { $0.landlordId == user.id && $0.item.phone == from.phone }) {
+        let item = state.tenants[t].item
+        tenantId = item.id
+        state.tenants[t].item = TenantItem(
+          id: item.id, name: item.name, phone: item.phone, hasAccount: true, activeLeaseIds: item.activeLeaseIds + [leaseId])
+      } else {
+        tenantId = state.newId("tenants")
+        state.tenants.append(
+          (user.id, TenantItem(id: tenantId, name: from.name, phone: from.phone, hasAccount: true, activeLeaseIds: [leaseId])))
+      }
+      let startDate = max(invite.startDate, MXDate.earliestStart(today: today, dueDay: invite.dueDay))
+      state.leases.append(
+        Lease(
+          id: leaseId, landlordId: user.id, unitId: unit.id, tenantId: tenantId, bankAccountId: bankAccountId,
+          rentCentavos: invite.rentCentavos, dueDay: invite.dueDay, startDate: startDate))
+      state.tenantLinks[leaseId] = Self.newTenantLink(now: now)
+      let period = MXDate.period(of: today)
+      if MXDate.period(of: startDate) <= period {
+        state.charges.append(
+          Charge(
+            id: state.newId("charges"), leaseId: leaseId, landlordId: user.id, period: period,
+            dueDate: MXDate.dueDate(period: period, dueDay: invite.dueDay), amountCentavos: invite.rentCentavos,
+            status: .scheduled))
+      }
+      state.invites[i].status = .accepted
+      state.invites[i].respondedAt = now
+      return leaseId
+    }
+  }
+
+  public func declineInvite(token: String, inviteId: String) async throws {
+    let now = now()
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      let i = try Self.openInvite(inviteId, for: user, in: state, now: now)
+      state.invites[i].status = .declined
+      state.invites[i].respondedAt = now
+    }
+  }
+
+  public func chargeDetail(token: String, chargeId: String) -> AsyncThrowingStream<ChargeDetail, Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      guard let charge = state.charges.first(where: { $0.id == chargeId && $0.landlordId == user.id }),
+        let lease = state.leases.first(where: { $0.id == charge.leaseId })
+      else { throw APIError.app(code: "NO_ENCONTRADO") }
+      let status = Self.effectiveStatus(charge, today: today)
+      let row = ChargeRow(
+        id: charge.id, leaseId: lease.id,
+        unitLabel: state.units.first { $0.item.id == lease.unitId }?.item.label ?? "",
+        tenantName: state.tenants.first { $0.item.id == lease.tenantId }?.item.name ?? "", period: charge.period,
+        dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
+        paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
+        latestAttempt: Self.latestAttempt(of: charge.id, in: state))
+      let late = MXDate.days(from: charge.dueDate, to: charge.paidDate ?? today)
+      return ChargeDetail(
+        row: row, leaseActive: true, graceEndDate: MXDate.adding(days: 3, to: charge.dueDate),
+        daysLate: late > 0 ? late : nil,
+        declared: charge.paidVia == "declared" ? state.declarations[charge.id] : nil)
+    }
+  }
+
+  public func declarePayment(
+    token: String, chargeId: String, paidDate: String, method: DeclaredMethod, note: String?
+  ) async throws -> String {
+    let today = today()
+    let now = now()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let c = state.charges.firstIndex(where: { $0.id == chargeId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      let note = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard MXDate.date(from: paidDate) != nil, paidDate <= today, (note?.count ?? 0) <= 200 else {
+        throw APIError.app(code: "DATOS_INVALIDOS")
+      }
+      guard state.charges[c].status != .paid else { throw APIError.app(code: "YA_PAGADO") }
+      guard !state.attempts.contains(where: { $0.chargeId == chargeId && isOpen($0) }) else {
+        throw APIError.app(code: "SOLICITUD_PENDIENTE")
+      }
+      state.charges[c].status = .paid
+      state.charges[c].paidVia = "declared"
+      state.charges[c].paidDate = paidDate
+      state.declarations[chargeId] = Declaration(
+        paidDate: paidDate, method: method, note: note?.isEmpty == false ? note : nil, declaredAt: now)
+      return state.newId("declared_payments")
+    }
+  }
+
+  public func undoDeclaredPayment(token: String, chargeId: String) async throws -> ChargeStatus {
+    let today = today()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let c = state.charges.firstIndex(where: { $0.id == chargeId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      guard state.charges[c].status == .paid, state.charges[c].paidVia == "declared" else {
+        throw APIError.app(code: "NO_DECLARADO")
+      }
+      state.charges[c].status = .scheduled
+      state.charges[c].paidVia = nil
+      state.charges[c].paidDate = nil
+      state.declarations.removeValue(forKey: chargeId)
+      return Self.effectiveStatus(state.charges[c], today: today)
+    }
+  }
+
+  public func tenantLink(token: String, leaseId: String) -> AsyncThrowingStream<TenantLink?, Error> {
+    stream(token: token) { state, user in
+      guard state.leases.contains(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      return state.tenantLinks[leaseId]
+    }
+  }
+
+  public func regenerateTenantLink(token: String, leaseId: String) async throws -> TenantLink {
+    let now = now()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard state.leases.contains(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      let link = Self.newTenantLink(now: now)
+      state.tenantLinks[leaseId] = link
+      return link
+    }
+  }
+
+  public func updateTenant(token: String, tenantId: String, name: String?, phone: String?) async throws {
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let t = state.tenants.firstIndex(where: { $0.item.id == tenantId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      let current = state.tenants[t].item
+      var newName = current.name
+      if let name {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 120 else { throw APIError.app(code: "DATOS_INVALIDOS") }
+        newName = trimmed
+      }
+      var newPhone = current.phone
+      if let phone {
+        let normalized = Phone.normalize(phone)
+        guard normalized.count == Phone.length, Phone.isValid(normalized) else {
+          throw APIError.app(code: "TELEFONO_INVALIDO")
+        }
+        guard normalized != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
+        guard
+          !state.tenants.contains(where: {
+            $0.landlordId == user.id && $0.item.id != tenantId && $0.item.phone == normalized
+          })
+        else { throw APIError.app(code: "INQUILINO_EXISTE") }
+        newPhone = normalized
+      }
+      state.tenants[t].item = TenantItem(
+        id: current.id, name: newName, phone: newPhone, hasAccount: state.users.contains { $0.phone == newPhone },
+        activeLeaseIds: current.activeLeaseIds)
+    }
+  }
+
+  /// Test hook: someone with `fromPhone` (created when missing) invites `toPhone` to collect their rent.
+  @discardableResult
+  public func addInvite(
+    fromPhone: String, fromName: String = "Ana López", toPhone: String = FakeAPI.demoPhone, unitLabel: String = "Depto 4",
+    rentCentavos: Int = 1_100_000, dueDay: Int = 5, landlordName: String? = nil
+  ) -> String {
+    let now = now()
+    let today = today()
+    let id: String = locked { state in
+      let from: User
+      if let existing = state.users.first(where: { $0.phone == fromPhone }) {
+        from = existing
+      } else {
+        from = User(id: state.newId("users"), phone: fromPhone, name: fromName)
+        state.users.append(from)
+      }
+      let invite = InviteRow(
+        id: state.newId("invites"), fromUserId: from.id, landlordPhone: toPhone, landlordName: landlordName,
+        unitLabel: unitLabel, rentCentavos: rentCentavos, dueDay: dueDay,
+        startDate: MXDate.earliestStart(today: today, dueDay: dueDay), token: Self.linkToken(), status: .pending,
+        createdAt: now, expiresAt: now.addingTimeInterval(14 * 86_400))
+      state.invites.append(invite)
+      return invite.id
+    }
+    notify()
+    return id
+  }
+
+  /// Test hook: an open CoDi request on a charge, without the activation delay.
+  @discardableResult
+  public func addAttempt(chargeId: String, kind: AttemptKind = .push) -> String {
+    let expiresAt = now().addingTimeInterval(Self.attemptLifetime)
+    let id: String = locked { state in
+      let attempt = Attempt(
+        id: state.newId("payment_attempts"), chargeId: chargeId, kind: kind, status: .pending, expiresAt: expiresAt)
+      state.attempts.append(attempt)
+      return attempt.id
+    }
+    notify()
+    return id
+  }
+
+  /// Test hook: a lender opened a share link.
+  public func recordShareView(shareLinkId: String) {
+    locked { state in
+      guard let i = state.shareLinks.firstIndex(where: { $0.id == shareLinkId }) else { return }
+      state.shareLinks[i].viewCount += 1
+    }
+    notify()
+  }
+
   // MARK: - Seed
 
   private func applySeed(_ seed: Seed) {
@@ -684,6 +1185,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       Lease(
         id: leaseId, landlordId: landlord.id, unitId: unit.id, tenantId: tenant.id, bankAccountId: account.id,
         rentCentavos: rentCentavos, dueDay: dueDay, startDate: MXDate.adding(days: -365, to: today)))
+    state.tenantLinks[leaseId] = newTenantLink(now: MXDate.date(from: today) ?? Date())
     let period = MXDate.period(of: today)
     for back in (1...5).reversed() {
       let past = MXDate.addingMonths(-back, to: period)

@@ -89,6 +89,10 @@ public final class RentalDetailViewModel {
   public internal(set) var charges: [LeaseCharge]?
   public private(set) var leasesLoaded = false
   public private(set) var errorMessage: String?
+  /// The tenant page link of a collected rental; nil while loading or when the lease has none.
+  public internal(set) var tenantLink: TenantLink?
+  public private(set) var tenantLinkLoaded = false
+  public private(set) var isRegeneratingLink = false
 
   /// The backend's date, or `today` from init until it arrives.
   public internal(set) var today: String
@@ -203,6 +207,27 @@ public final class RentalDetailViewModel {
         self?.leasesLoaded = true
       }, onError: fail)
     queries.add(api.leaseCharges(token: token, leaseId: id), onValue: { [weak self] in self?.charges = $0 }, onError: fail)
+    queries.add(
+      api.tenantLink(token: token, leaseId: id),
+      onValue: { [weak self] link in
+        self?.tenantLink = link
+        self?.tenantLinkLoaded = true
+      }, onError: fail)
+  }
+
+  /// "Generar nuevo enlace": the old tenant page link stops working. Returns whether it worked.
+  public func regenerateTenantLink() async -> Bool {
+    guard !isPaying, !isRegeneratingLink else { return false }
+    isRegeneratingLink = true
+    errorMessage = nil
+    defer { isRegeneratingLink = false }
+    do {
+      tenantLink = try await session.api.regenerateTenantLink(token: session.token, leaseId: leaseId)
+      return true
+    } catch {
+      errorMessage = session.onError(error)
+      return false
+    }
   }
 
   public func stop() { queries.cancel() }

@@ -23,6 +23,28 @@ public enum MXDate {
 
   public static func day(of date: Date) -> Int { calendar.component(.day, from: date) }
 
+  /// The day as a date picker shows it: noon of that calendar day in `calendar` (the phone's), so a
+  /// picker in any time zone selects the same day the string names.
+  public static func pickerDate(from string: String, calendar: Calendar = .current) -> Date? {
+    let parts = string.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+  }
+
+  /// The calendar day a date picker selected, read in `calendar` (the phone's).
+  public static func string(fromPicker date: Date, calendar: Calendar = .current) -> String {
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+  }
+
+  /// The first day a new rental can start: today, or the 1st of next month when this month's pay
+  /// day has passed, so it never opens with an overdue charge (`leaseStartDateFor` in the backend).
+  public static func earliestStart(today: String, dueDay: Int) -> String {
+    let period = period(of: today)
+    if dueDate(period: period, dueDay: dueDay) >= today { return today }
+    return addingMonths(1, to: period) + "-01"
+  }
+
   public static func period(of dateString: String) -> String { String(dateString.prefix(7)) }
 
   /// Due date for a period, with day 29-31 clamped to the month's last day.
