@@ -11,6 +11,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 
 ## Hackathon
 - Submission is a public working demo link.
+- The demo is a recorded video (VOD) sent with the submission, not a live stage presentation (decided 2026-11-20). Script and recording checklist in docs/demo.md.
 - Judging weights: use of CoDi and the API 30%, impact 25%, technical execution 15%, design 15%, originality 15%.
 - Registration closes 2026-12-10.
 - Rule 6.3 requires a working production demo.

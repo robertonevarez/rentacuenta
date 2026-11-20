@@ -120,13 +120,15 @@ export const morningPushes = internalMutation({
         .query("charges")
         .withIndex("by_due", (q) => q.eq("dueDate", today))
         .collect()
-    ).filter((c) => (c.status === "scheduled" || c.status === "expired") && c.autoDuePushAt === undefined);
+    ).filter(
+      (c) => !c.demoLive && (c.status === "scheduled" || c.status === "expired") && c.autoDuePushAt === undefined,
+    );
     const reminders = (
       await ctx.db
         .query("charges")
         .withIndex("by_due", (q) => q.eq("dueDate", addDays(today, -GRACE_DAYS)))
         .collect()
-    ).filter((c) => c.status !== "paid" && c.autoReminderPushAt === undefined);
+    ).filter((c) => !c.demoLive && c.status !== "paid" && c.autoReminderPushAt === undefined);
 
     let sent = 0;
     let refused = 0;

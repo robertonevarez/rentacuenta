@@ -38,7 +38,7 @@ Conventions:
 - Dates are `YYYY-MM-DD` strings in Mexico City time. Instants are `number` milliseconds since the epoch.
 - Money fields end in `Centavos` and are always `v.number()` holding an integer. Do not use `v.int64()`: Swift and JSON clients cannot send BigInt easily.
 - Phones are 10-digit strings with no country code. This is the format Pey's `phoneNumber` uses (`^[0-9]{10}$`). A valid number never starts with 0 or 1 (Mexico's numbering plan since August 2019). The backend (`normalizePhone` in `convex/lib/validation.ts`) and the app (`Phone` in RentacuentaCore) accept any common written form and reduce it to the 10 digits: spaces, dashes, dots and parentheses are ignored, and the prefixes `+52`, `+52 1`, `00 52`, `044`, `045` and `01` are removed when a 10-digit national number follows. The app shows numbers grouped by area code: "55 1234 5678" for the 2-digit codes (55, 56, 33, 81) and "664 123 4567" for the rest.
-- `seeded: v.optional(v.boolean())` appears on every table the demo seed writes.
+- `seeded: v.optional(v.boolean())` appears on every table the demo seed writes. `sessions` does not have it; the demo reset deletes sessions through their seeded users.
 
 ### users
 One row per person. A user is a landlord, a tenant or both, depending on the data linked to them.
@@ -458,6 +458,7 @@ If the number of leases ever exceeds what fits in one mutation, step 2 fans out 
 **`jobs.morningPushes`** sends each push at most once per charge and kind:
 
 - Due push: charges with `dueDate == today`, status in scheduled or expired, and no `autoDuePushAt`.
+- The demo live charge (`demoLive`) is never pushed by this job, so a pending request can't take the payment before the demo is recorded.
 - Reminder push: charges with `dueDate == today − 3 days` (the last day of grace), status not paid, and no `autoReminderPushAt`.
 - Skipped without a claim: the lease is not active or its bank account is not ACTIVE (a run later the same day can still send once the account is ACTIVE again).
 - Skipped with a claim: a push is already open for the charge (`created`, or `pending` and unexpired).
@@ -576,14 +577,14 @@ tier    = N < 3 or score < 60 → "En construcción"; score ≥ 80 → "Excelent
 ```
 When N = 0, the score is null and the tier is "En construcción". The function returns each component, so the app and the report can explain the score ("40 puntos por pagar a tiempo…").
 
-### Demo seed (Ana López, landlord Roberto, rent $12,500 MXN)
+### Demo seed (Ana López, landlord Carlos Ramírez, rent $12,500 MXN)
 Demo month M with due date = demo day. The reset takes `demoDate` and sets `dueDay` to its day of the month.
 
 | Months | Seeded data |
 | --- | --- |
 | M-12 | paid via CoDi (seeded) **4 days after the due date**. That is past grace, so it is late, with days late = 4. |
 | M-11 … M-1 (11 months) | paid via CoDi (seeded) **on the due date**: on time, days late = 0 |
-| M (live) | `scheduled`, amount 1 centavo (`demoLive`), due today. It is not counted before payment because grace has not ended. |
+| M (live) | `scheduled`, amount 1 centavo (`demoLive`), due today. It is not counted before payment because grace has not ended. In fake mode (dev) it carries the full rent instead (see "Demo data as built" below). |
 
 Before the live payment: N = 12, O = 11, S = 11, L = 4.
 - onTime = 40 × 11/12 = 36.6667
@@ -605,6 +606,35 @@ These numbers were checked with a throwaway calculation using exact fractions. T
 - The rounding step is required. No seed under these rules produces exactly 79.8 and exactly 83.0 without rounding.
 
 `/r/ejemplo` shows the post-payment state (13 months, 83.0) through `reports.sample`, which builds the same fixture in memory and runs `computeScore`. A test asserts 79.8 and 83.0.
+
+#### Demo data as built (`convex/demo.ts`, 2026-11-20)
+`internal.demo.seed({ demoDate?, anaPhone? })` and `internal.demo.reset({ demoDate?, anaPhone? })` are internal mutations (run them with `npx convex run demo:seed '{}'`). `anaPhone` puts the tenant iPhone's real CoDi-registered celular on Ana's user and tenant rows, so a live push reaches a real bank app; it must not belong to a non-demo account. The demo date D defaults to the stored today; when `demoDate` is passed it is also written to `app_state.today`. Every account signs in with any SMS code accepted by static mode (`123456`).
+
+| Role | Name | Celular | Unit | Rent | Pay day (dueDay) |
+| --- | --- | --- | --- | --- | --- |
+| Landlord | Carlos Ramírez | 5511110001 | | | |
+| Tenant (star) | Ana López | 5522220002 | Depto 3 | $12,500 | d (the day of D) |
+| Tenant | Luis Hernández | 5533330003 | Depto 1 | $9,800 | max(1, d − 5) |
+| Tenant | María Fernández | 5533330004 | Depto 2 | $11,000 | min(d + 5, last day of D's month) |
+| Tenant | Jorge Ruiz | 5533330005 | Casa Coyoacán | $15,000 | max(1, d − 6); 1 when d ≤ 4 |
+| Tenant | Sofía Torres | 5533330006 | Local 2 | $8,500 | min(d + 2, last day of D's month) |
+
+- Every tenant also has a user account, linked to the tenant row by phone, so each sees "Tu renta". Carlos has one bank account: alias "Cuenta de rentas", holder "Carlos Ramírez", CLABE `012180001234567899`, `status: ACTIVE`, `mode: "fake"`, and a `fake_` ULID id stamped a minute before the seed, so the fake client's poll keeps answering ACTIVE.
+- All five leases are active, created by the landlord, and start on the 1st of the month 13 months before D, so every seeded charge falls inside its lease. Each lease gets a tenant link, as lease creation does.
+- Scenarios on D:
+  - Ana: as in the table above (M-12 paid 4 days late, M-11 … M-1 paid on the due date, M due today, `scheduled`, `demoLive`).
+  - Luis: M-8 … M paid on time (on the due date or 1-2 days early); this month already "Pagado".
+  - María: M-6 … M-1 paid, one of them 5 days late; this month "Pendiente", due later this month.
+  - Jorge: 10 months paid, three of them past grace (6, 9 and 5 days late); this month past grace and unpaid, `late` ("Atrasado").
+  - Sofía: M-7 … M-2 paid; M-1 unpaid and `late` (it is the row under "overdue" in Cobros); this month `scheduled`, not yet due.
+- Nearest equivalents when D's day makes a scenario impossible: on the 1st Luis's pay day is today, paid today. On the last day of the month María and Sofía are due today. On the 1st-4th Jorge's pay day is the 1st, still inside grace this month, and his M-1 charge is the `late` one instead (so Cobros "overdue" lists both Jorge and Sofía).
+- A status is computed from D: an unpaid charge is `late` when its graceEndDate is before D, otherwise `scheduled`.
+- The demo live charge (`demoLive: true`) is 1 centavo when `PEY_MODE=live`, shown as "$0.01 (demo)", because the guards allow only 0.01 on live requests. In fake mode (dev) it is the full rent, $12,500, so the dev demo looks real; fake Pey moves no money and the live-only guards do not apply.
+- Every paid seeded charge has `paidVia: "codi"`, `paidAt` (between 08:00 and 21:00 Mexico City time on `paidDate`), `paidDate`, `daysLate` and `paidPaymentId`, and a matching `payments` row with `type: "seed"`, `matchedBy: "none"`, `peyTransactionId` `seed_<ULID>`, a SPEI-style `trackingKey` (`MBAN0100` + paid date + 6 digits) and the account's `bankAccountPeyId`, so `receipts.get` works for them. There are no seeded attempts, so those receipts have no `codiFolio`. numRefs come from `nextNumRef`.
+- Every row the seed writes has `seeded: true`. `sessions` has no `seeded` field: the reset finds them through the seeded users.
+- The bank account is fake even on a live deployment. For a real stage payment, Carlos registers a real CLABE and the lease is moved to it with `leases.update` (or the seed is changed to use that account).
+- `seed` is idempotent: when the demo phones already belong to seeded users it returns `{ alreadySeeded: true }` and writes nothing. It refuses (throws) when a non-seeded account holds one of the demo phones. `reset` is the way to re-run it.
+- `reset` deletes, in one transaction: every `seeded` row; the demo live charge; every charge of a seeded landlord, with its attempts, payments and declared payments (including ones made during the demo); the rows a seeded user created during the demo (units, tenants, leases, tenant links, bank accounts, share links, invites); the seeded users' sessions and SMS codes; and the seeded users. Tenant rows of other landlords linked to a seeded user are unlinked (`userId` cleared), not deleted. `webhook_events` are kept as a log. It then seeds again.
 
 ---
 
@@ -689,7 +719,7 @@ Errors thrown by the two mutations: `NO_AUTORIZADO`, `NO_ENCONTRADO`, `RENTA_TER
 - Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.loadForSend`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`, `devtools.autopay` (fake mode, `FAKE_PEY_AUTOPAY_SECONDS`).
 - Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.expireAttempt`.
 - Bank accounts: `bankAccounts.pollPending`, `bankAccounts.applyStatus`.
-- Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.seed({ demoDate })`, `demo.reset({ demoDate })` (deletes only `seeded` rows plus the demo live charge and its attempts and payments, then seeds again), `appState.setToday` (tests and demo only).
+- Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.seed({ demoDate, anaPhone? })`, `demo.reset({ demoDate, anaPhone? })` (deletes the `seeded` rows, the demo live charge and everything hanging off them or created by the seeded users, then seeds again; see "Demo data as built" in section 7), `appState.setToday` (tests and demo only).
 
 ---
 
@@ -826,7 +856,7 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 ## 13. Assumptions to confirm and open risks
 
 ### Assumptions (chosen defaults)
-1. **Charge amount on stage**: Ana's lease is $12,500, but the guard caps requests at $100 and one-centavo mode is on. So the demo live charge is stored as 1 centavo (`demoLive`) and shown as "$0.01 (demo)". Seeded history charges are $12,500. In general, real rent above $100 cannot be charged until the cap is lifted after the hackathon.
+1. **Charge amount on stage**: Ana's lease is $12,500, but the guard caps requests at $100 and one-centavo mode is on. So on a live deployment the demo live charge is stored as 1 centavo (`demoLive`) and shown as "$0.01 (demo)". In fake mode (dev) it keeps the full rent, because fake Pey moves no money. Seeded history charges are $12,500. In general, real rent above $100 cannot be charged until the cap is lifted after the hackathon.
 2. **Seeded payments count in the score**: they count as CoDi-confirmed, and are flagged `seeded`. The flag is visible in the admin and dev views, not on the lender report.
 3. **Late** (confirmed 2026-11-17) means unpaid after due + 3 days of grace, matching the score's on-time rule. It does not mean unpaid after the due day.
 4. **Declared months**: they are excluded from the score entirely, neither helping nor hurting it, even if the month had already counted as unpaid. The landlord can undo a declaration.

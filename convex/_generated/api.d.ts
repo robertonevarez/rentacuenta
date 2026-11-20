@@ -15,6 +15,7 @@ import type * as auth from "../auth.js";
 import type * as bankAccounts from "../bankAccounts.js";
 import type * as charges from "../charges.js";
 import type * as crons from "../crons.js";
+import type * as demo from "../demo.js";
 import type * as devtools from "../devtools.js";
 import type * as diagnostics from "../diagnostics.js";
 import type * as http from "../http.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   bankAccounts: typeof bankAccounts;
   charges: typeof charges;
   crons: typeof crons;
+  demo: typeof demo;
   devtools: typeof devtools;
   diagnostics: typeof diagnostics;
   http: typeof http;
