@@ -114,8 +114,8 @@ public final class RentalDetailViewModel {
     guard let charge else { return .none }
     switch charge.status {
     case .paid: return .paid
-    case .late, .expired: return .late
-    case .scheduled, .sent: return .pending
+    case .late: return .late
+    case .scheduled, .sent, .expired: return .pending
     }
   }
 
@@ -199,15 +199,32 @@ public final class NewRentalViewModel {
   /// True once units, tenants and accounts have each arrived, so an empty list means "none yet".
   public var isLoaded: Bool { loaded.count == 3 }
 
-  public var unitChoice: Choice?
-  public var unitLabel = ""
-  public var tenantChoice: Choice?
-  public var tenantName = ""
-  public var tenantPhone = "" {
-    didSet { if tenantPhone != Phone.input(tenantPhone) { tenantPhone = Phone.input(tenantPhone) } }
+  public var unitChoice: Choice? { didSet { if unitChoice != oldValue { answerChanged() } } }
+  public var unitLabel = "" {
+    didSet {
+      guard unitLabel != oldValue else { return }
+      createdUnitId = nil
+      answerChanged()
+    }
   }
-  public var rentText = ""
-  public var dueDay: Int
+  public var tenantChoice: Choice? { didSet { if tenantChoice != oldValue { answerChanged() } } }
+  public var tenantName = "" {
+    didSet {
+      guard tenantName != oldValue else { return }
+      createdTenantId = nil
+      answerChanged()
+    }
+  }
+  public var tenantPhone = "" {
+    didSet {
+      if tenantPhone != Phone.input(tenantPhone) { tenantPhone = Phone.input(tenantPhone) }
+      guard tenantPhone != oldValue else { return }
+      createdTenantId = nil
+      answerChanged()
+    }
+  }
+  public var rentText = "" { didSet { if rentText != oldValue { answerChanged() } } }
+  public var dueDay: Int { didSet { if dueDay != oldValue { answerChanged() } } }
   public var bankAccountId: String?
 
   public private(set) var isSaving = false
@@ -215,16 +232,19 @@ public final class NewRentalViewModel {
 
   public static let maxRentCentavos = 100_000_000
 
-  /// Kept after a partial failure so a retry doesn't create the unit or the tenant twice.
+  /// Kept after a partial failure so a retry doesn't create the unit or the tenant twice; editing
+  /// that answer drops it, so the retry creates what the form now says.
   private var createdUnitId: String?
   private var createdTenantId: String?
 
   private let session: SessionContext
+  private let ownPhone: String?
   private let today: Date
   @ObservationIgnored private let queries = LiveQueries()
 
-  public init(session: SessionContext, today: Date = Date()) {
+  public init(session: SessionContext, ownPhone: String? = nil, today: Date = Date()) {
     self.session = session
+    self.ownPhone = ownPhone
     self.today = today
     self.dueDay = min(MXDate.day(of: today), 28)
   }
@@ -260,7 +280,7 @@ public final class NewRentalViewModel {
     case .unitLabel: return isUnitLabelValid
     case .tenant: return tenantChoice != nil
     case .tenantName: return isTenantNameValid
-    case .tenantPhone: return Phone.isValid(tenantPhone) && duplicateTenant == nil
+    case .tenantPhone: return isTenantPhoneUsable
     case .rent: return rentCentavos != nil
     case .dueDay: return (1...31).contains(dueDay) && (!isLast(step) || canSave)
     case .account: return canSave
@@ -271,27 +291,31 @@ public final class NewRentalViewModel {
 
   public var isUnitLabelValid: Bool {
     let l = unitLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.count <= 80
+    return !l.isEmpty && l.utf16.count <= 80
   }
 
   public var isTenantNameValid: Bool {
     let n = tenantName.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !n.isEmpty && n.count <= 120
+    return !n.isEmpty && n.utf16.count <= 120
   }
 
   /// An existing tenant with the phone typed for a new one; the landlord should pick them instead.
+  /// The tenant this form already created on a failed save is not a duplicate.
   public var duplicateTenant: TenantItem? {
     guard Phone.isValid(tenantPhone) else { return nil }
-    return tenants.first { $0.phone == Phone.normalize(tenantPhone) }
+    return tenants.first { $0.phone == Phone.normalize(tenantPhone) && $0.id != createdTenantId }
   }
 
+  public var isOwnPhone: Bool { Phone.isValid(tenantPhone) && Phone.normalize(tenantPhone) == ownPhone }
+
+  private var isTenantPhoneUsable: Bool { Phone.isValid(tenantPhone) && duplicateTenant == nil && !isOwnPhone }
+
   public var phoneHint: String? {
+    if isOwnPhone { return Messages.ownPhone }
     if let duplicate = duplicateTenant {
       return "Ya tienes a \(duplicate.name) con ese celular. Regresa y elígelo de la lista."
     }
-    guard !tenantPhone.isEmpty, !Phone.isValid(tenantPhone) else { return nil }
-    if tenantPhone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
-    return "El celular lleva 10 dígitos. Llevas \(tenantPhone.count)."
+    return Messages.phoneHint(for: tenantPhone)
   }
 
   public var rentCentavos: Int? {
@@ -331,7 +355,7 @@ public final class NewRentalViewModel {
     switch tenantChoice {
     case .existing(let id)?: tenantReady = tenants.contains { $0.id == id }
     case .new?, nil:
-      tenantReady = createdTenantId != nil || (isTenantNameValid && Phone.isValid(tenantPhone) && duplicateTenant == nil)
+      tenantReady = createdTenantId != nil || (isTenantNameValid && isTenantPhoneUsable)
     }
     return unitReady && tenantReady
   }
@@ -362,6 +386,11 @@ public final class NewRentalViewModel {
   }
 
   public func stop() { queries.cancel() }
+
+  /// The error from the last save describes answers that are no longer there.
+  private func answerChanged() {
+    if !isSaving { errorMessage = nil }
+  }
 
   /// Creates what is new, then the lease. Returns the lease id.
   public func save() async -> String? {

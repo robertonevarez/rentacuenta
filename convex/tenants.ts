@@ -37,7 +37,7 @@ export const create = mutation({
     const phone = normalizePhone(args.phone);
     if (!name || name.length > 120) throw appError("DATOS_INVALIDOS");
     if (!isValidPhone(phone)) throw appError("TELEFONO_INVALIDO");
-    if (phone === user.phone) throw appError("DATOS_INVALIDOS");
+    if (phone === user.phone) throw appError("TELEFONO_PROPIO");
     const samePhone = await ctx.db
       .query("tenants")
       .withIndex("by_phone", (q) => q.eq("phone", phone))

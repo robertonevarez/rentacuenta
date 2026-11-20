@@ -479,6 +479,7 @@ Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`
 | `CLABE_INVALIDA` | not 18 digits or wrong check digit (checked before anything is stored) |
 | `CUENTA_NO_VALIDA` | a lease points at a bank account in `REGISTER_FAILED` or `ERROR` |
 | `INQUILINO_EXISTE` | the landlord already has a tenant with that phone |
+| `TELEFONO_PROPIO` | the landlord adds their own phone as a tenant (the app catches it on the celular step) |
 | `UNIDAD_OCUPADA` | the unit already has an active lease (create lease, archive unit) |
 | `SOLO_MODO_FAKE` | a `devtools.*` call outside fake mode |
 - `auth.logOut` deletes the session row.

@@ -38,9 +38,9 @@ struct RentasView: View {
         }
         .sheet(item: $sheet) { sheet in
           switch sheet {
-          case .rental(let unitId): NewRentalView(session: session, unitId: unitId)
+          case .rental(let unitId): NewRentalView(session: session, ownPhone: model.me?.user.phone, unitId: unitId)
           case .unit: AddUnitView(session: session)
-          case .tenant: AddTenantView(session: session)
+          case .tenant: AddTenantView(session: session, ownPhone: model.me?.user.phone)
           case .paying: PayingHelpView(phone: model.me?.user.phone ?? "")
           }
         }
@@ -74,10 +74,10 @@ struct RentasView: View {
       ) {
         ChoiceButton(
           icon: .banknote, title: "Cobro una renta",
-          detail: "Agrega la propiedad, a tu inquilino y la renta en un solo paso.", identifier: "rentas.empty.add"
+          detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.", identifier: "rentas.empty.add"
         ) { sheet = .rental(unitId: nil) }
         ChoiceButton(
-          icon: .house, title: "Pago una renta", detail: "Tu arrendador te agrega con tu celular.",
+          icon: .house, title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
           identifier: "rentas.empty.pay"
         ) { sheet = .paying }
         if let message = vm.errorMessage {

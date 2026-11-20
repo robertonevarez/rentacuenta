@@ -28,7 +28,7 @@ public final class AddUnitViewModel {
 
   public var isLabelValid: Bool {
     let l = label.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.count <= 80
+    return !l.isEmpty && l.utf16.count <= 80
   }
 
   public var canSave: Bool { isLabelValid && !isSaving }
@@ -61,18 +61,26 @@ public final class AddTenantViewModel {
   public private(set) var errorMessage: String?
 
   private let session: SessionContext
+  private let ownPhone: String?
 
-  public init(session: SessionContext) { self.session = session }
-
-  public var phoneHint: String? {
-    guard !phone.isEmpty, !Phone.isValid(phone) else { return nil }
-    if phone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
-    return "El celular lleva 10 dígitos. Llevas \(phone.count)."
+  public init(session: SessionContext, ownPhone: String? = nil) {
+    self.session = session
+    self.ownPhone = ownPhone
   }
 
-  public var isNameValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  public var isOwnPhone: Bool { Phone.isValid(phone) && Phone.normalize(phone) == ownPhone }
 
-  public var canSave: Bool { isNameValid && Phone.isValid(phone) && !isSaving }
+  public var phoneHint: String? {
+    if isOwnPhone { return Messages.ownPhone }
+    return Messages.phoneHint(for: phone)
+  }
+
+  public var isNameValid: Bool {
+    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !n.isEmpty && n.utf16.count <= 120
+  }
+
+  public var canSave: Bool { isNameValid && Phone.isValid(phone) && !isOwnPhone && !isSaving }
 
   public func save() async -> String? {
     guard canSave else { return nil }

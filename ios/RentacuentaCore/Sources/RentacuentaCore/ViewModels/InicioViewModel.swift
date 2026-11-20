@@ -71,7 +71,7 @@ extension TenantRental {
   public func status(today: String) -> RentStatus {
     if let due = charges.filter({ $0.status != .paid }).min(by: { $0.dueDate < $1.dueDate }) {
       let days = MXDate.days(from: due.dueDate, to: today)
-      let isLate = due.status == .late || due.status == .expired
+      let isLate = due.status == .late
       let text: String
       if isLate {
         text = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"

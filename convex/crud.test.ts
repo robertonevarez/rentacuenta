@@ -71,7 +71,7 @@ describe("units, tenants and leases", () => {
       t.mutation(api.tenants.create, { ...tok, name: "Ana otra vez", phone: a.tenantPhone }),
     ).rejects.toThrow("INQUILINO_EXISTE");
     await expect(t.mutation(api.tenants.create, { ...tok, name: "Yo", phone: a.landlord.phone })).rejects.toThrow(
-      "DATOS_INVALIDOS",
+      "TELEFONO_PROPIO",
     );
 
     const unit2 = await t.mutation(api.units.create, { ...tok, label: "Depto 4", address: "Calle 1" });

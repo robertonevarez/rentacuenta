@@ -173,7 +173,7 @@ import Testing
 
   @Test func bankAccountStatus() {
     #expect(BankAccountStatus.active.label == "Activa")
-    #expect(BankAccountStatus.processing.label == "En proceso")
+    #expect(BankAccountStatus.processing.label == "En validación")
     #expect(!BankAccountStatus.registerFailed.isUsable)
     #expect(BankAccountStatus.pending.isUsable)
   }
@@ -189,7 +189,7 @@ import Testing
   }
 
   @Test func errorCodes() {
-    #expect(Messages.forError(APIError.app(code: "UNIDAD_OCUPADA")) == "Esa propiedad ya tiene un contrato activo.")
+    #expect(Messages.forError(APIError.app(code: "UNIDAD_OCUPADA")) == "Esa propiedad ya tiene una renta activa.")
     #expect(Messages.forError(APIError.server(message: "boom")) == Messages.generic)
     #expect(APIError.app(code: "NO_AUTORIZADO").isUnauthorized)
   }

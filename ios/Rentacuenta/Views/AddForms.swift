@@ -18,7 +18,7 @@ struct AddUnitView: View {
         switch step {
         case .label:
           QuestionStep(
-            title: "Nombre de la propiedad", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", actionTitle: "Continuar",
+            title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", actionTitle: "Continuar",
             canContinue: vm.isLabelValid, identifier: "unit.label.next", action: next
           ) { focus in
             TextField("Nombre", text: $vm.label, prompt: Text("Nombre de la propiedad"))
@@ -28,7 +28,7 @@ struct AddUnitView: View {
           }
         case .address:
           QuestionStep(
-            title: "Dirección", message: "Opcional. Solo tú la ves.", actionTitle: "Guardar",
+            title: "¿Cuál es la dirección?", message: "Opcional. Solo tú la ves.", actionTitle: "Guardar",
             isLoading: vm.isSaving, canContinue: vm.canSave, identifier: "unit.save", action: save
           ) { focus in
             TextField("Dirección", text: $vm.address, prompt: Text("Calle, número y colonia"), axis: .vertical)
@@ -54,8 +54,8 @@ struct AddTenantView: View {
 
   enum Step: CaseIterable { case name, phone }
 
-  init(session: SessionContext) {
-    _vm = State(initialValue: AddTenantViewModel(session: session))
+  init(session: SessionContext, ownPhone: String?) {
+    _vm = State(initialValue: AddTenantViewModel(session: session, ownPhone: ownPhone))
   }
 
   var body: some View {
@@ -65,7 +65,7 @@ struct AddTenantView: View {
         switch step {
         case .name:
           QuestionStep(
-            title: "Nombre del inquilino", message: "Nombre y apellidos.", actionTitle: "Continuar",
+            title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", actionTitle: "Continuar",
             canContinue: vm.isNameValid, identifier: "tenant.name.next", action: next
           ) { focus in
             TextField("Nombre", text: $vm.name, prompt: Text("Nombre y apellidos"))
@@ -118,7 +118,7 @@ struct AddClabeView: View {
         switch step {
         case .clabe:
           QuestionStep(
-            title: "Tu CLABE", message: "La renta llega directo a esta cuenta. Nunca tocamos tu dinero.",
+            title: "¿Cuál es tu CLABE?", message: "La renta llega directo a esta cuenta. Nunca tocamos tu dinero.",
             actionTitle: "Continuar", canContinue: CLABE.isValid(vm.clabe), identifier: "clabe.number.next",
             action: next
           ) { focus in
@@ -135,7 +135,7 @@ struct AddClabeView: View {
           }
         case .holder:
           QuestionStep(
-            title: "Titular de la cuenta", message: "Como aparece en tu estado de cuenta.", actionTitle: "Continuar",
+            title: "¿A nombre de quién está la cuenta?", message: "Como aparece en tu estado de cuenta.", actionTitle: "Continuar",
             canContinue: vm.isHolderValid, identifier: "clabe.holder.next", action: next
           ) { focus in
             TextField("Titular", text: $vm.holderName, prompt: Text("Nombre del titular"))
@@ -159,7 +159,7 @@ struct AddClabeView: View {
           }
         case .alias:
           QuestionStep(
-            title: "Alias", message: "Para reconocer la cuenta.", actionTitle: "Registrar",
+            title: "¿Cómo quieres llamarla?", message: "Para reconocer la cuenta.", actionTitle: "Guardar",
             isLoading: vm.isSaving, canContinue: vm.canSave, identifier: "clabe.save", action: save
           ) { focus in
             TextField("Alias", text: $vm.alias, prompt: Text("Por ejemplo, Cuenta de rentas"))
@@ -169,7 +169,7 @@ struct AddClabeView: View {
           } footer: {
             FooterStack {
               ErrorText(message: vm.errorMessage)
-              HelpText("CoDi valida tu cuenta en hasta 5 días hábiles.")
+              HelpText(Messages.clabeValidation)
             }
           }
         }
@@ -192,8 +192,8 @@ struct NewRentalView: View {
   @State private var addsClabe = false
   @Environment(\.dismiss) private var dismiss
 
-  init(session: SessionContext, unitId: String? = nil) {
-    let vm = NewRentalViewModel(session: session)
+  init(session: SessionContext, ownPhone: String?, unitId: String? = nil) {
+    let vm = NewRentalViewModel(session: session, ownPhone: ownPhone)
     if let unitId { vm.unitChoice = .existing(unitId) }
     _vm = State(initialValue: vm)
     self.session = session
@@ -223,11 +223,11 @@ struct NewRentalView: View {
   private var needsAccount: some View {
     EmptyState(
       title: "Primero, tu CLABE",
-      message: "La renta llega directo a tu cuenta. Agrégala y sigue con la renta.",
+      message: "La renta llega directo a tu cuenta. Agrégala y sigues donde te quedaste.",
       identifier: "rental.needsAccount"
     ) {
       ChoiceButton(
-        icon: .landmark, title: "Agregar CLABE", detail: "CoDi la valida en hasta 5 días hábiles.",
+        icon: .landmark, title: "Agregar CLABE", detail: Messages.clabeValidation,
         identifier: "rental.addClabe"
       ) { addsClabe = true }
     }
@@ -291,7 +291,7 @@ struct NewRentalView: View {
       ) { _ in
         Picker("Inquilino", selection: $vm.tenantChoice) {
           ForEach(vm.tenants) { Text($0.name).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
-          Text("Alguien nuevo").tag(NewRentalViewModel.Choice?.some(.new))
+          Text("Otro inquilino").tag(NewRentalViewModel.Choice?.some(.new))
         }
         .pickerStyle(.inline)
         .labelsHidden()

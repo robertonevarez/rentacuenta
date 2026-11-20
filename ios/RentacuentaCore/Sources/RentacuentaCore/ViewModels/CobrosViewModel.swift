@@ -46,7 +46,7 @@ public final class CobrosViewModel {
       return .setup([
         SetupStep(
           kind: .clabe, title: "Agrega tu CLABE",
-          detail: clabeInProgress && !clabeActive ? "CoDi la valida en hasta 5 días hábiles." : nil,
+          detail: clabeInProgress && !clabeActive ? Messages.clabeValidation : nil,
           done: clabeInProgress),
         SetupStep(kind: .rental, title: "Agrega tu primera renta", detail: nil, done: false),
       ])
@@ -105,7 +105,8 @@ public final class CobrosViewModel {
       return RowDetail(text: "\(row.unitLabel) · \(row.paidVia == "declared" ? "pagado sin CoDi" : when)", isLate: false)
     }
     let days = MXDate.days(from: row.dueDate, to: today)
-    if row.status == .late || row.status == .expired {
+    // An expired CoDi request is still inside the grace period; only "late" is overdue.
+    if row.status == .late {
       let late = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
       return RowDetail(text: "\(row.unitLabel) · \(late)", isLate: true)
     }

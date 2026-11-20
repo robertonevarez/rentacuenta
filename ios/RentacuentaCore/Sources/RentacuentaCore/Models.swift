@@ -271,19 +271,18 @@ public enum BankAccountStatus: String, Decodable, Sendable {
   public var label: String {
     switch self {
     case .registering: return "Registrando"
-    case .pending: return "Pendiente"
-    case .processing: return "En proceso"
+    case .pending, .processing: return "En validación"
     case .active: return "Activa"
-    case .registerFailed, .error: return "Error"
+    case .registerFailed, .error: return "No válida"
     }
   }
 
   public var explanation: String {
     switch self {
     case .registering: return "Estamos registrando tu CLABE con CoDi."
-    case .pending, .processing: return "CoDi está validando tu cuenta. Puede tardar hasta 5 días hábiles."
+    case .pending, .processing: return Messages.clabeValidation
     case .active: return "Lista para recibir pagos con CoDi."
-    case .registerFailed, .error: return "No se pudo registrar. Revisa la CLABE y vuelve a intentarlo."
+    case .registerFailed, .error: return "CoDi no aceptó esta CLABE. Agrega otra."
     }
   }
 

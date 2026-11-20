@@ -122,7 +122,7 @@ struct PhoneSignInView: View {
         }
       case .name:
         QuestionStep(
-          title: "¿Cómo te llamas?", message: "Así aparecerá en tus contratos y recibos.",
+          title: "¿Cómo te llamas?", message: "Así aparecerá en tus recibos.",
           actionTitle: "Crear cuenta", isLoading: vm.isWorking, canContinue: vm.canCompleteSignUp,
           identifier: "signin.submit", action: completeSignUp
         ) { focus in

@@ -25,7 +25,7 @@ import Testing
       token: session.token,
       account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
     #expect(await eventually { vm.content == .home && vm.collects })
-    #expect(vm.cobros.nextStep?.kind == .rental)
+    #expect(await eventually { vm.cobros.nextStep?.kind == .rental })
   }
 
   @Test func landlordOnlySeesCobros() async {
@@ -82,6 +82,8 @@ import Testing
     #expect(rental([charge("2026-11", .sent), october]).status(today: "2026-11-07").text == "Venció el 5 nov")
     let late = rental([charge("2026-11", .late), october]).status(today: "2026-11-09")
     #expect(late.text == "4 días tarde" && late.isLate && !late.isPaid)
+    let expired = rental([charge("2026-11", .expired), october]).status(today: "2026-11-07")
+    #expect(expired.text == "Venció el 5 nov" && !expired.isLate)
 
     let paid = rental([charge("2026-11", .paid, paid: "2026-11-03"), october]).status(today: "2026-11-19")
     #expect(paid.text == "Pagada el 3 nov · la próxima vence el 5 dic")

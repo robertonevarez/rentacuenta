@@ -58,7 +58,7 @@ struct CuentaView: View {
           .accessibilityIdentifier("account.status")
           .canvasRows()
       }
-      Button(list.isEmpty ? "Agregar CLABE" : "Registrar otra CLABE") { addsClabe = true }
+      Button(list.isEmpty ? "Agregar CLABE" : "Agregar otra CLABE") { addsClabe = true }
         .buttonFont()
         .accessibilityIdentifier("cuenta.addClabe")
         .canvasRows()

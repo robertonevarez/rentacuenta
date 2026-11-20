@@ -41,7 +41,7 @@ struct InicioView: View {
         .sheet(item: $sheet) { sheet in
           switch sheet {
           case .clabe: AddClabeView(session: session, holderName: model.me?.user.name ?? "")
-          case .rental: NewRentalView(session: session)
+          case .rental: NewRentalView(session: session, ownPhone: model.me?.user.phone)
           case .paying: PayingHelpView(phone: model.me?.user.phone ?? "")
           }
         }
@@ -217,7 +217,7 @@ struct InicioView: View {
     Section {
       VStack(alignment: .leading, spacing: Spacing.stackRegular) {
         ErrorText(message: account.status.explanation)
-        Button("Registrar otra CLABE") { sheet = .clabe }
+        Button("Agregar otra CLABE") { sheet = .clabe }
           .buttonFont()
           .accessibilityIdentifier("account.retry")
       }

@@ -27,7 +27,7 @@ import Testing
     #expect(await eventually { vm.nextStep?.kind == .rental })
     if case .setup(let s) = vm.content {
       #expect(s[0].done)
-      #expect(s[0].detail == "CoDi la valida en hasta 5 días hábiles.")
+      #expect(s[0].detail == Messages.clabeValidation)
     }
   }
 
@@ -81,6 +81,7 @@ import Testing
     #expect(detail(row(.scheduled), "2026-11-02") == .init(text: "Depto 3 · vence el 5 nov", isLate: false))
     #expect(detail(row(.sent), "2026-11-05") == .init(text: "Depto 3 · vence hoy", isLate: false))
     #expect(detail(row(.sent), "2026-11-07") == .init(text: "Depto 3 · venció el 5 nov", isLate: false))
+    #expect(detail(row(.expired), "2026-11-07") == .init(text: "Depto 3 · venció el 5 nov", isLate: false))
     #expect(detail(row(.late), "2026-11-09") == .init(text: "Depto 3 · 4 días tarde", isLate: true))
     #expect(detail(row(.late, due: "2026-11-08"), "2026-11-09") == .init(text: "Depto 3 · 1 día tarde", isLate: true))
     #expect(detail(row(.paid, paid: "2026-11-04", via: "codi"), "2026-11-09").text == "Depto 3 · pagó el 4 nov")
@@ -149,7 +150,7 @@ import Testing
     }
     #expect(RentalDetailViewModel.state(of: nil) == .none)
     #expect(RentalDetailViewModel.state(of: charge(.paid)) == .paid)
-    #expect(RentalDetailViewModel.state(of: charge(.expired)) == .late)
+    #expect(RentalDetailViewModel.state(of: charge(.expired)) == .pending)
     #expect(RentalDetailViewModel.state(of: charge(.late)) == .late)
     #expect(RentalDetailViewModel.state(of: charge(.sent)) == .pending)
   }
@@ -255,6 +256,92 @@ import Testing
     #expect(await eventually { vm.isLoaded })
     #expect(vm.needsAccount)
   }
+
+  @Test func newRentalRejectsTheLandlordsOwnPhone() async {
+    let vm = NewRentalViewModel(session: makeSession(FakeAPI()), ownPhone: FakeAPI.demoPhone)
+    vm.tenantChoice = .new
+    vm.tenantName = "Yo"
+    vm.tenantPhone = "+52 55 1234 5678"
+    #expect(vm.isOwnPhone)
+    #expect(vm.phoneHint == Messages.ownPhone)
+    #expect(!vm.canContinue(.tenantPhone))
+    vm.tenantPhone = "5598765432"
+    #expect(vm.phoneHint == nil)
+    #expect(vm.canContinue(.tenantPhone))
+  }
+
+  @Test func newRentalRetriesAfterAPartialFailureWithoutDuplicates() async throws {
+    let api = FakeAPI(bankActivationDelay: nil)
+    let session = makeSession(api)
+    let accountId = try await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    api.setAccountStatus(id: accountId, status: .active)
+    let vm = NewRentalViewModel(session: session)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded && vm.bankAccountId == accountId && vm.account?.status == .active })
+    vm.unitLabel = "Depto 3"
+    vm.tenantName = "Ana López"
+    vm.tenantPhone = "5598765432"
+    vm.rentText = "9000"
+    #expect(vm.canSave)
+
+    // The account fails between choosing it and saving: the unit and tenant exist, the lease doesn't.
+    api.setAccountStatus(id: accountId, status: .error)
+    #expect(await vm.save() == nil)
+    #expect(vm.errorMessage == Messages.forCode("CUENTA_NO_VALIDA"))
+    #expect(await eventually { vm.tenants.count == 1 && vm.units.count == 1 })
+    #expect(vm.duplicateTenant == nil)
+    #expect(vm.phoneHint == nil)
+
+    api.setAccountStatus(id: accountId, status: .active)
+    #expect(await eventually { vm.canSave })
+    #expect(await vm.save() != nil)
+    #expect(await eventually { vm.tenants.count == 1 && vm.units.count == 1 })
+  }
+
+  @Test func newRentalCreatesWhatTheFormSaysAfterAnEdit() async throws {
+    let api = FakeAPI(bankActivationDelay: nil)
+    let session = makeSession(api)
+    let accountId = try await api.registerBankAccount(
+      token: session.token,
+      account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+    api.setAccountStatus(id: accountId, status: .active)
+    let vm = NewRentalViewModel(session: session)
+    vm.start()
+    defer { vm.stop() }
+    #expect(await eventually { vm.isLoaded && vm.account?.status == .active })
+    vm.unitLabel = "Depto 3"
+    vm.tenantName = "Ana López"
+    vm.tenantPhone = "5598765432"
+    vm.rentText = "9000"
+    api.setAccountStatus(id: accountId, status: .error)
+    #expect(await vm.save() == nil)
+    #expect(vm.errorMessage != nil)
+
+    vm.tenantPhone = "5511112222"
+    #expect(vm.errorMessage == nil)
+    api.setAccountStatus(id: accountId, status: .active)
+    #expect(await eventually { vm.canSave })
+    #expect(await vm.save() != nil)
+
+    let rentas = RentasViewModel(session: session)
+    rentas.start()
+    defer { rentas.stop() }
+    #expect(await eventually { rentas.rentals.count == 1 })
+    #expect(rentas.rentals[0].tenantPhone == "5511112222")
+  }
+
+  @Test func newRentalMeasuresLengthsLikeTheServer() {
+    let vm = NewRentalViewModel(session: makeSession(FakeAPI()))
+    vm.tenantName = String(repeating: "🏠", count: 61)
+    #expect(!vm.isTenantNameValid)
+    vm.tenantName = String(repeating: "🏠", count: 60)
+    #expect(vm.isTenantNameValid)
+    vm.unitLabel = String(repeating: "🏠", count: 41)
+    #expect(!vm.isUnitLabelValid)
+  }
 }
 
 @MainActor
@@ -284,6 +371,21 @@ import Testing
     #expect(await vm.save() != nil)
     #expect(await vm.save() == nil)
     #expect(vm.errorMessage == "Ya tienes un inquilino con ese celular.")
+  }
+
+  @Test func addTenantRejectsTheLandlordsOwnPhone() async {
+    let api = FakeAPI()
+    let vm = AddTenantViewModel(session: makeSession(api), ownPhone: FakeAPI.demoPhone)
+    vm.name = "Yo"
+    vm.phone = FakeAPI.demoPhone
+    #expect(vm.phoneHint == Messages.ownPhone)
+    #expect(!vm.canSave)
+
+    let unaware = AddTenantViewModel(session: makeSession(api))
+    unaware.name = "Yo"
+    unaware.phone = FakeAPI.demoPhone
+    #expect(await unaware.save() == nil)
+    #expect(unaware.errorMessage == Messages.ownPhone)
   }
 
   @Test func addClabe() async {

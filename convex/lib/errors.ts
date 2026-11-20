@@ -17,6 +17,7 @@ export type ErrorCode =
   | "CLABE_INVALIDA"
   | "CUENTA_NO_VALIDA"
   | "INQUILINO_EXISTE"
+  | "TELEFONO_PROPIO"
   | "UNIDAD_OCUPADA"
   | "SOLO_MODO_FAKE";
 

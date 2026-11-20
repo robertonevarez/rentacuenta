@@ -372,7 +372,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let phone = Phone.normalize(phone)
       guard !name.isEmpty, name.count <= 120 else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard phone.count == Phone.length else { throw APIError.app(code: "TELEFONO_INVALIDO") }
-      guard phone != user.phone else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard phone != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
       guard !state.tenants.contains(where: { $0.landlordId == user.id && $0.item.phone == phone }) else {
         throw APIError.app(code: "INQUILINO_EXISTE")
       }

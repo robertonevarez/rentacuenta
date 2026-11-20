@@ -14,9 +14,10 @@ public enum Messages {
     case "DEMASIADOS_CODIGOS": return "Pediste demasiados códigos. Espera una hora e intenta de nuevo."
     case "SMS_NO_DISPONIBLE": return "Por ahora no podemos enviar SMS. Intenta más tarde."
     case "CLABE_INVALIDA": return "La CLABE no es válida. Revisa los 18 dígitos."
-    case "CUENTA_NO_VALIDA": return "Esa cuenta CLABE no se puede usar. Registra otra."
+    case "CUENTA_NO_VALIDA": return "Esa CLABE no se puede usar. Agrega otra."
     case "INQUILINO_EXISTE": return "Ya tienes un inquilino con ese celular."
-    case "UNIDAD_OCUPADA": return "Esa propiedad ya tiene un contrato activo."
+    case "TELEFONO_PROPIO": return ownPhone
+    case "UNIDAD_OCUPADA": return "Esa propiedad ya tiene una renta activa."
     default: return generic
     }
   }
@@ -31,6 +32,15 @@ public enum Messages {
   }
 
   public static let codeExpired = "El código venció. Pide uno nuevo."
+  public static let ownPhone = "Ese es tu celular. Escribe el de tu inquilino."
+  public static let clabeValidation = "CoDi valida tu CLABE en hasta 5 días hábiles."
+
+  /// Under a celular field while it is incomplete or impossible; nil when it is fine or empty.
+  public static func phoneHint(for phone: String) -> String? {
+    guard !phone.isEmpty, !Phone.isValid(phone) else { return nil }
+    if phone.count == Phone.length { return "Los números de México no empiezan con 0 ni 1." }
+    return "El celular lleva 10 dígitos. Llevas \(phone.count)."
+  }
 
   public static func verify(_ outcome: VerifyOutcome) -> String? {
     switch outcome {
