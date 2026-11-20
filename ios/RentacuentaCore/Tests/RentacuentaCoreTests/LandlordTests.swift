@@ -18,6 +18,8 @@ import Testing
       return
     }
     #expect(steps.map(\.kind) == [.clabe, .rental])
+    #expect(steps.map(\.title) == ["Tu CLABE", "Tu primera renta"])
+    #expect(steps.map(\.actionTitle) == ["Agregar CLABE", "Nueva renta"])
     #expect(steps.allSatisfy { !$0.done })
     #expect(vm.nextStep?.kind == .clabe)
 

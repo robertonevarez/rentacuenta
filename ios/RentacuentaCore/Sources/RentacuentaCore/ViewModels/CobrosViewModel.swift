@@ -15,11 +15,20 @@ public final class CobrosViewModel {
   public struct SetupStep: Equatable, Identifiable, Sendable {
     public enum Kind: String, Sendable { case clabe, rental }
     public let kind: Kind
+    /// The checklist item, a noun ("Tu CLABE").
     public let title: String
     /// One quiet line under the title, for example while CoDi validates the CLABE.
     public let detail: String?
     public let done: Bool
     public var id: String { kind.rawValue }
+
+    /// The primary button for this step, a verb, so it never repeats the row above it.
+    public var actionTitle: String {
+      switch kind {
+      case .clabe: return "Agregar CLABE"
+      case .rental: return "Nueva renta"
+      }
+    }
   }
 
   /// The secondary line of a charge row and whether it is the one place the app uses color.
@@ -45,10 +54,10 @@ public final class CobrosViewModel {
       let clabeActive = accounts.contains { $0.status == .active }
       return .setup([
         SetupStep(
-          kind: .clabe, title: "Agrega tu CLABE",
+          kind: .clabe, title: "Tu CLABE",
           detail: clabeInProgress && !clabeActive ? Messages.clabeValidation : nil,
           done: clabeInProgress),
-        SetupStep(kind: .rental, title: "Agrega tu primera renta", detail: nil, done: false),
+        SetupStep(kind: .rental, title: "Tu primera renta", detail: nil, done: false),
       ])
     }
     return .list

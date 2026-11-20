@@ -147,7 +147,7 @@ struct InicioView: View {
           Button {
             sheet = sheetFor(next.kind)
           } label: {
-            Text(next.title).foregroundStyle(Palette.onInk)
+            Text(next.actionTitle).foregroundStyle(Palette.onInk)
           }
           .primaryActionStyle()
           .accessibilityIdentifier("setup.next")
