@@ -39,7 +39,7 @@ struct WelcomeView: View {
       .frame(maxWidth: .infinity)
       .scenePadding()
       .background(alignment: .top) { WelcomeBackdrop().ignoresSafeArea() }
-      .paletteBackground()
+      .canvasBackground()
     }
   }
 

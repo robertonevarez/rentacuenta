@@ -33,26 +33,19 @@ struct QuestionStep<Field: View, Footer: View>: View {
       } footer: {
         footer()
       }
-      .paletteRows()
+      .fieldRows()
     }
-    .paletteGroupedBackground()
+    .canvasForm()
     .scrollDismissesKeyboard(.interactively)
     // The centered header names the screen; the title stays for VoiceOver and the back menu.
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(removing: .title)
     .toolbar {
-      if let closeSheet {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close, action: closeSheet)
-            .buttonFont()
-            .accessibilityLabel("Cancelar")
-            .accessibilityIdentifier("form.cancel")
-        }
-      }
+      if let closeSheet { CloseButton(action: closeSheet) }
     }
     .onSubmit(submit)
-    .safeAreaBar(edge: .bottom) {
+    .bottomAction {
       Button(action: submit) {
         // The spinner sits in an overlay so the label alone sizes the button: the large button's
         // control size would otherwise give the spinner a taller frame than the text and the
@@ -69,7 +62,6 @@ struct QuestionStep<Field: View, Footer: View>: View {
       .primaryActionStyle()
       .disabled(!canContinue || isLoading)
       .accessibilityIdentifier(identifier)
-      .scenePadding()
     }
     .onAppear { isFocused = true }
   }

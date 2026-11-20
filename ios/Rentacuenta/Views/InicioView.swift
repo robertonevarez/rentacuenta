@@ -53,9 +53,7 @@ struct InicioView: View {
   @ViewBuilder private var content: some View {
     switch vm.content {
     case .loading:
-      ProgressView("Cargando…")
-        .foregroundStyle(Palette.inkSecondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      LoadingState()
     case .choices:
       choices
     case .home:
@@ -272,24 +270,16 @@ struct PayingHelpView: View {
             LabeledContent("Tu celular", value: Phone.display(phone)).canvasRows()
           }
         }
-        Section {
-          ShareLink(item: invite) {
-            Text("Invitar a mi arrendador").foregroundStyle(Palette.onInk)
-          }
-          .primaryActionStyle()
-          .accessibilityIdentifier("paying.invite")
-          .canvasBlock()
-        }
       }
       .canvasList()
-      .background(Palette.canvas)
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close) { dismiss() }
-            .buttonFont()
-            .accessibilityIdentifier("paying.close")
+      .bottomAction {
+        ShareLink(item: invite) {
+          Text("Invitar a mi arrendador").foregroundStyle(Palette.onInk)
         }
+        .primaryActionStyle()
+        .accessibilityIdentifier("paying.invite")
       }
+      .toolbar { CloseButton(identifier: "paying.close") { dismiss() } }
     }
     .tint(Palette.ink)
     .accessibilityIdentifier("paying.help")

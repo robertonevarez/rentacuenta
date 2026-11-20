@@ -44,13 +44,15 @@ struct LedgerRow: View {
   let amount: String
   var isLate = false
   var isPaid = false
+  /// Off for rows that are not a person, such as a month in a rental's payments.
+  var showsAvatar = true
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @ScaledMetric(relativeTo: .subheadline) private var dot = Spacing.dotSize
 
   var body: some View {
     HStack(alignment: .center, spacing: Spacing.inlineGap) {
-      Avatar(content: .initials(Avatar.initials(of: name)))
+      if showsAvatar { Avatar(content: .initials(Avatar.initials(of: name))) }
       let layout =
         dynamicTypeSize.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.stackRegular))
@@ -76,6 +78,6 @@ struct LedgerRow: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel([name, detail, amount, isPaid ? "Pagado" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    .accessibilityLabel([name, detail, amount, isPaid && !detail.localizedCaseInsensitiveContains("pagad") ? "Pagado" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
   }
 }

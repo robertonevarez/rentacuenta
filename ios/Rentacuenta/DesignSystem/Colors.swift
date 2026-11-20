@@ -5,12 +5,8 @@ import SwiftUI
 /// with no hue outside status. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
-  /// Screen background: neutral light gray in light mode, near-black in dark mode.
-  static let background = Color("Background")
-  /// The flat canvas of the main tabs: white in light mode, near-black in dark mode.
+  /// The one surface of every screen: white in light mode, near-black in dark mode.
   static let canvas = Color("Canvas")
-  /// List and form rows on top of `background`.
-  static let rowBackground = Color("SecondaryBackground")
   /// Primary text and the app tint (same values as the AccentColor asset).
   static let ink = Color("Ink")
   static let inkSecondary = Color("InkSecondary")
@@ -19,8 +15,9 @@ enum Palette {
   /// Text and symbols on an ink fill, such as the label of a prominent button.
   static let onInk = Color("OnInk")
   static let separator = Color("Separator")
+  /// The quiet fill: a question's field, avatar circles, unpaid bar segments and month dots.
   static let fill = Color("Fill")
-  /// Validation and server errors. Always paired with a symbol and a message.
+  /// Validation and server errors. Always paired with an icon and a message.
   static let danger = Color("Danger")
 }
 

@@ -86,7 +86,7 @@ struct AddTenantView: View {
               .focused(focus)
               .accessibilityIdentifier("tenant.phone")
           } footer: {
-            VStack(alignment: .leading) {
+            FooterStack {
               ErrorText(message: vm.phoneHint, identifier: "tenant.phoneHint")
               ErrorText(message: vm.errorMessage)
             }
@@ -128,9 +128,9 @@ struct AddClabeView: View {
               .focused(focus)
               .accessibilityIdentifier("clabe.number")
           } footer: {
-            VStack(alignment: .leading) {
+            FooterStack {
               ErrorText(message: vm.clabeHint, identifier: "clabe.hint")
-              if vm.isTestClabe { Text("Esta es la CLABE de prueba de Pey. Solo acepta cobros de $0.01.") }
+              if vm.isTestClabe { HelpText("Esta es la CLABE de prueba de Pey. Solo acepta cobros de $0.01.") }
             }
           }
         case .holder:
@@ -167,9 +167,9 @@ struct AddClabeView: View {
               .focused(focus)
               .accessibilityIdentifier("clabe.alias")
           } footer: {
-            VStack(alignment: .leading) {
+            FooterStack {
               ErrorText(message: vm.errorMessage)
-              Text("CoDi valida tu cuenta en hasta 5 días hábiles.")
+              HelpText("CoDi valida tu cuenta en hasta 5 días hábiles.")
             }
           }
         }
@@ -208,9 +208,7 @@ struct NewRentalView: View {
       } else if vm.needsAccount {
         needsAccount
       } else {
-        ProgressView("Cargando…")
-          .foregroundStyle(Palette.inkSecondary)
-          .paletteBackground()
+        LoadingState()
           .toolbar { closeButton }
       }
     }
@@ -241,11 +239,7 @@ struct NewRentalView: View {
   }
 
   private var closeButton: some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) {
-      Button(role: .close) { dismiss() }
-        .buttonFont()
-        .accessibilityIdentifier("form.cancel")
-    }
+    CloseButton { dismiss() }
   }
 
   private func flow(from first: NewRentalViewModel.Step) -> some View {
@@ -341,9 +335,9 @@ struct NewRentalView: View {
             .accessibilityIdentifier("rental.rent")
         }
       } footer: {
-        VStack(alignment: .leading) {
+        FooterStack {
           if let rent = vm.rentCentavos {
-            Text("Cobrarás \(Money.short(centavos: rent)) cada mes.").accessibilityIdentifier("rental.rentPreview")
+            HelpText("Cobrarás \(Money.short(centavos: rent)) cada mes.").accessibilityIdentifier("rental.rentPreview")
           }
           ErrorText(message: vm.rentHint, identifier: "rental.rentHint")
         }
@@ -361,10 +355,10 @@ struct NewRentalView: View {
         .labelsHidden()
         .accessibilityIdentifier("rental.dueDay")
       } footer: {
-        VStack(alignment: .leading) {
-          Text(vm.firstChargeText).accessibilityIdentifier("rental.firstCharge")
+        FooterStack {
+          HelpText(vm.firstChargeText).accessibilityIdentifier("rental.firstCharge")
           if vm.isLast(step), let account = vm.account {
-            Text("Llega a \(account.alias) \(CLABE.masked(account.clabe)).")
+            HelpText("Llega a \(account.alias) \(CLABE.masked(account.clabe)).")
           }
           if vm.isLast(step) { ErrorText(message: vm.errorMessage) }
         }

@@ -1,25 +1,27 @@
 import SwiftUI
 
+/// The app has one surface, the canvas (white, or near-black in dark mode). Every screen sits on
+/// it: the tabs, the sheets, the question flows, welcome and loading. Rows are separated by thin
+/// dividers; the only filled shapes are a question's field and the quiet circles and bars.
 extension View {
-  /// The palette background (neutral light gray, or near-black) behind a `List` or `Form`, in place
-  /// of the system grouped gray.
-  /// Insets, corner radii and the glass bars stay the system's.
-  func paletteGroupedBackground() -> some View {
-    scrollContentBackground(.hidden)
-      .background(Palette.background)
-  }
-
-  /// The palette background behind a screen that is not a list (welcome, empty states, loading).
-  func paletteBackground() -> some View {
+  /// The canvas behind a screen that is not a list (welcome, loading).
+  func canvasBackground() -> some View {
     frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Palette.background)
+      .background(Palette.canvas)
   }
 
-  /// The flat canvas of the main tabs: a plain list on one background, rows separated by thin
-  /// dividers, no grouped cards. Margins and insets stay the system's.
+  /// A plain list on the canvas, rows separated by thin dividers, no grouped cards. Margins and
+  /// insets stay the system's.
   func canvasList() -> some View {
     listStyle(.plain)
       .scrollContentBackground(.hidden)
+      .background(Palette.canvas)
+  }
+
+  /// A question step's form on the canvas. It keeps the system's inset grouped layout so the one
+  /// field sits in a rounded row (`fieldRows()`), like a filled text field.
+  func canvasForm() -> some View {
+    scrollContentBackground(.hidden)
       .background(Palette.canvas)
   }
 
@@ -35,8 +37,25 @@ extension View {
       .listRowSeparator(.hidden)
   }
 
-  /// Row background for the rows of the sections it wraps.
-  func paletteRows() -> some View {
-    listRowBackground(Palette.rowBackground)
+  /// The field of a question step: the quiet fill on the canvas.
+  func fieldRows() -> some View {
+    listRowBackground(Palette.fill)
+  }
+
+  /// The one primary action of a sheet or question step, pinned to the bottom and lifted with the
+  /// keyboard. Tabs keep their action inline, above the tab bar.
+  func bottomAction(@ViewBuilder _ action: () -> some View) -> some View {
+    safeAreaBar(edge: .bottom) {
+      action().scenePadding()
+    }
+  }
+}
+
+/// The loading state of every screen: "Cargando…" in secondary ink, centered on the canvas.
+struct LoadingState: View {
+  var body: some View {
+    ProgressView("Cargando…")
+      .foregroundStyle(Palette.inkSecondary)
+      .canvasBackground()
   }
 }

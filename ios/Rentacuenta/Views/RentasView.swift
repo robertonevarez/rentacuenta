@@ -65,9 +65,7 @@ struct RentasView: View {
 
   @ViewBuilder private var content: some View {
     if !vm.isLoaded {
-      ProgressView("Cargando…")
-        .foregroundStyle(Palette.inkSecondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      LoadingState()
     } else if vm.isEmpty {
       EmptyState(
         title: "Todavía no tienes rentas",
@@ -193,7 +191,7 @@ struct RentalDetailView: View {
           ) { dismiss() }
         }
       } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        LoadingState()
       }
     }
     .navigationBarTitleDisplayMode(.large)
@@ -217,12 +215,11 @@ struct RentalDetailView: View {
       if let charges = vm.charges, !charges.isEmpty {
         Section {
           ForEach(charges) { charge in
-            LabeledContent {
-              Text(charge.badge.label)
-            } label: {
-              Text(MXDate.monthTitle(charge.period).capitalized(with: Money.locale))
-              Text(Money.short(centavos: charge.amountCentavos)).monospacedDigit()
-            }
+            LedgerRow(
+              name: MXDate.monthTitle(charge.period).capitalized(with: Money.locale), detail: charge.badge.label,
+              amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
+              isPaid: charge.badge == .paid || charge.badge == .paidDeclared, showsAvatar: false
+            )
             .canvasRows()
           }
         } header: {

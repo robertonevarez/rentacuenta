@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Centered title and one short line at the top of a screen that has no large navigation title
-/// (login, sign-up, the account sheet). Sits on the screen background, not in a card.
+/// Centered title and one short line at the top of a question step (sign-in and every add flow),
+/// which has no visible navigation title. Sits on the canvas, not in a card.
 struct ScreenHeader: View {
   let title: String
   var message: String?

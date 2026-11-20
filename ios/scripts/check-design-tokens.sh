@@ -36,6 +36,8 @@
 #    centers the layout and draws its title in bold system type over any font set on it.
 # 8. Icons are sketchyicons (DesignSystem/Icon.swift, synced by scripts/sync-icons.sh). SF Symbols
 #    (systemImage:, systemName:) are flagged everywhere, so every icon has the same hand.
+# 9. Shared states come from DesignSystem/: screens in Views/ show loading with LoadingState (not
+#    ProgressView) and close sheets with CloseButton (not Button(role: .close)).
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -127,6 +129,11 @@ def empty_state_violations(path, text):
         for m in EMPTY_STATE_RULE.finditer(code)
     ]
 
+SHARED_STATE_RULES = [
+    ("ProgressView in a screen; use LoadingState", re.compile(r"(?<![\w.])ProgressView\s*\(")),
+    ("close button built in a screen; use CloseButton", re.compile(r"role:\s*\.close\b")),
+]
+
 SF_SYMBOL_RULE = re.compile(r"\b(?:systemImage|systemName):")
 
 BUTTON_STYLE_RULE = re.compile(r"\.buttonStyle\(\s*\.(?:glassProminent|glass)\b")
@@ -194,6 +201,11 @@ for root_arg in sys.argv[1:]:
                         )
                     if in_design_system:
                         continue
+                    for label, rule in SHARED_STATE_RULES:
+                        if rule.search(code):
+                            violations.append(
+                                f"{path}:{lineno}: error: {label} (docs/design-system.md, Components)"
+                            )
                     if BUTTON_STYLE_RULE.search(code):
                         violations.append(
                             f"{path}:{lineno}: error: glass button style set in a screen; use "

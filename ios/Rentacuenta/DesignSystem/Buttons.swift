@@ -26,3 +26,18 @@ extension View {
     font(Typography.button)
   }
 }
+
+/// The close button of every sheet and question flow, at the top trailing edge. The system draws
+/// the glyph and its localized label ("Cerrar").
+struct CloseButton: ToolbarContent {
+  var identifier = "form.cancel"
+  let action: () -> Void
+
+  var body: some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      Button(role: .close, action: action)
+        .buttonFont()
+        .accessibilityIdentifier(identifier)
+    }
+  }
+}
