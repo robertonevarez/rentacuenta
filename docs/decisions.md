@@ -41,7 +41,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 - **Fallback:** if Pey hasn't authorized third-party accounts in writing by demo day, Roberto, who owns the API key, is the demo landlord with his own CLABE. The code is the same either way.
 - Payment links are dropped, because they can't route money to a landlord. Only CoDi push and QR are used.
 - No webhook fires when a push is rejected or expires, so attempts are marked expired based on time.
-- The bank-account webhook fires only when an account becomes active. Pending accounts are checked every 3 hours to catch errors.
+- The bank-account webhook fires only when an account becomes active. Pending accounts are checked every 3 hours to catch errors, and so are live ACTIVE accounts that active leases pay into, because Pey sends nothing when a working CLABE falls to ERROR (fake accounts never fall, so they are skipped). The account is also checked with Pey right before every payment request (decided 2026-11-20), so a CLABE that fell between polls stops the request and the landlord sees "CoDi no aceptó esta CLABE." instead of the tenant getting a request that cannot be paid.
 - Amounts are sent to Pey in pesos. Convex stores whole centavos.
 - **Money safety:**
   - The backend refuses any request over $100 MXN.
@@ -63,6 +63,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
   - The tenant can tap "Pagar" to send a push to their own phone or show a QR code.
   - A QR code expires after 10 minutes.
 - **Charge statuses:** scheduled, sent, paid, late and expired. Each attempt is tracked separately.
+- **Ending a lease (decided 2026-11-20):** an end date in the future keeps the lease active until the midnight after it, so the months up to the end are still charged; untouched charges due after the end are removed. The lease's tenant link is revoked only when the lease actually ends. After it ends, the tenant can still pay charges due on or before the end date and still sees the payment history (milestone 3), and those charges are never marked late.
 - **Duplicate payments:** a QR paid twice, or a payment for a charge already paid, is recorded but not shown in the app.
 
 ## Rent score (0-100, explainable)

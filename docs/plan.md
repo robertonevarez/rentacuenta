@@ -37,7 +37,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 
 ### 2. Charging (Nov 23-28)
 - The daily jobs: midnight and 08:07, with charge creation, late marking, expiry and reminders.
-- "Cobrar ahora" (push) for landlords, and "Pagar" (push to own phone or QR) for tenants.
+- "Cobrar ahora" (push) for landlords, and "Pagar" (push to own phone or QR) for tenants. Each request first checks the CLABE with Pey and stops if it is no longer ACTIVE.
 - The webhook marks charges paid, and the landlord's row turns green live.
 - PDF receipts.
 - **Live payment #1** (0.01 pesos), if the Pey key is active.
@@ -45,6 +45,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 ### 3. Tenant and score (Nov 29-Dec 4)
 - iOS tenant side (in Inicio, Rentas and Cuenta; "Tu renta" with the next due date and history is done): "Pagar", score, share links (create and revoke).
 - Web: the tenant page `/t/[token]` with live updates, and the lender report `/r/[token]` with link previews, plus `/r/ejemplo`.
+- After a lease ends, the tenant can still pay charges due on or before the end date and keeps seeing the payment history.
 - The rent score, declared payments, "Generar nuevo enlace", and the tenant-invites-landlord flow (`/i/[token]`).
 - **Live payment #2.**
 
