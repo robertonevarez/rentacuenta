@@ -1,0 +1,180 @@
+# Flows
+
+Every flow in the app and backend as of 2026-11-20 (milestone 1 plus the main app overhaul). Screens use their on-screen Spanish names. Milestone 2 pieces (Cobrar ahora, Pagar, receipts) are not built yet and are marked as such.
+
+## 1. App map
+
+```mermaid
+flowchart TD
+  Launch([App launch]) --> Phase{Saved session?}
+  Phase -- "no / expired" --> Welcome["Welcome: rentacuenta, Empezar"]
+  Phase -- yes --> Tabs
+  Welcome --> SignIn[["Sign-in flow (2)"]]
+  SignIn --> Tabs
+
+  subgraph Tabs["Tab bar (same for everyone)"]
+    Inicio["Inicio (3)"]
+    Rentas["Rentas (6)"]
+    Cuenta["Cuenta (7)"]
+  end
+
+  Inicio -- "row tap" --> Detail["Rental detail (8)"]
+  Rentas -- "row tap" --> Detail
+  Inicio -- "Nueva renta, Cobro una renta, setup step" --> NewRental[["Nueva renta (4)"]]
+  Inicio -- "Agregar CLABE, Agregar otra CLABE" --> AddClabe[["Agregar CLABE (5)"]]
+  Inicio -- "Pago una renta" --> PayingHelp["Tu arrendador te agrega"]
+  Rentas -- "+ menu: Nueva renta, free property, Cobro una renta" --> NewRental
+  Rentas -- "+ menu: Agregar propiedad" --> AddUnit[["Agregar propiedad"]]
+  Rentas -- "+ menu: Agregar inquilino" --> AddTenant[["Agregar inquilino"]]
+  Rentas -- "Pago una renta" --> PayingHelp
+  Cuenta -- "Agregar CLABE" --> AddClabe
+  Cuenta -- "Cerrar sesión, confirm" --> Welcome
+  PayingHelp -- "Invitar a mi arrendador" --> Share([Share sheet])
+  AnyScreen([Any call returns NO_AUTORIZADO]) --> Welcome
+```
+
+## 2. Sign-in
+
+```mermaid
+flowchart TD
+  Phone["¿Cuál es tu celular?"] -- "Enviar código (10 valid digits)" --> Req{auth.requestCode}
+  Req -- "DEMASIADOS_CODIGOS / SMS_NO_DISPONIBLE" --> PhoneErr["Error under the field"] --> Phone
+  Req -- ok --> Code["Escribe el código (auto-submits at 6 digits)"]
+  Code -- "Reenviar código (after countdown)" --> Req
+  Code --> Verify{auth.verifyCode}
+  Verify -- "wrong code" --> Left["Código incorrecto. Te quedan N intentos."] --> Code
+  Verify -- "expired / 5 wrong tries" --> Expired["El código venció. Pide uno nuevo."] --> Code
+  Verify -- "known phone" --> Done([Signed in: Tabs])
+  Verify -- "new phone" --> Name["¿Cómo te llamas?"]
+  Name -- "Crear cuenta" --> Complete{auth.completeSignUp}
+  Complete -- "CODIGO_VENCIDO" --> NameErr["El código venció. Pide uno nuevo."]
+  Complete -- ok --> Link["Link tenant rows with this phone"] --> Done
+```
+
+## 3. Inicio states
+
+```mermaid
+flowchart TD
+  Load([Inicio loads me, leases, tenant rentals, charges]) --> Has{What does this person have?}
+  Has -- "nothing" --> Choices["¿Cobras o pagas una renta? (Cobro una renta / Pago una renta)"]
+  Has -- "pays only" --> TuRenta["Tu renta card(s)"]
+  Has -- "collects, no lease yet" --> Setup["Empieza a cobrar: Tu CLABE, Tu primera renta; button = next step"]
+  Has -- "collects with leases" --> Ledger["Cobros: total, Por cobrar, Pagado, Próximas; + toolbar"]
+  Has -- "both" --> Both["Tu renta above Cobros"]
+  Setup -- "CLABE in validation counts as done" --> Setup
+  Setup -- "first lease created" --> Ledger
+  Ledger -- "newest CLABE failed" --> Alert["Error line + Agregar otra CLABE"]
+  Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, haptic"]
+  TuRenta --> Status{"Earliest unpaid charge"}
+  Status -- "before due" --> S1["Vence el 5 dic"]
+  Status -- "due today" --> S2["Vence hoy"]
+  Status -- "in grace (incl. expired CoDi request)" --> S3["Venció el 5 dic"]
+  Status -- "late" --> S4["N días tarde (late color)"]
+  Status -- "none unpaid" --> S5["Pagada el 3 nov · la próxima vence el 5 dic"]
+  Status -- "no charges yet" --> S6["Tu primer pago vence el 5 dic"]
+```
+
+## 4. Nueva renta
+
+```mermaid
+flowchart TD
+  Open([Open Nueva renta]) --> Loaded{Units, tenants, accounts loaded}
+  Loaded -- "no usable CLABE" --> NeedsAccount["Primero, tu CLABE"] -- "Agregar CLABE" --> AddClabe[["Agregar CLABE (5)"]] --> Loaded
+  Loaded -- "free properties exist" --> Unit["¿Qué propiedad? (free ones + Otra propiedad)"]
+  Loaded -- "no free properties" --> UnitLabel["¿Qué propiedad rentas?"]
+  Unit -- "Otra propiedad" --> UnitLabel
+  Unit -- "existing" --> TenantEntry
+  UnitLabel --> TenantEntry{Any tenants?}
+  TenantEntry -- yes --> Tenant["¿Quién la renta? (tenants + Otro inquilino)"]
+  TenantEntry -- no --> TenantName["¿Cómo se llama tu inquilino?"]
+  Tenant -- "Otro inquilino" --> TenantName
+  Tenant -- "existing" --> Rent
+  TenantName --> TenantPhone["¿Cuál es su celular?"]
+  TenantPhone -- "own celular" --> Own["Ese es tu celular. Escribe el de tu inquilino."] --> TenantPhone
+  TenantPhone -- "existing tenant's celular" --> Dup["Ya tienes a X con ese celular. Regresa y elígelo."] --> TenantPhone
+  TenantPhone --> Rent["¿Cuánto paga al mes? (Cobrarás $X cada mes.)"]
+  Rent --> DueDay["¿Qué día paga? (El primer cobro es el ...)"]
+  DueDay -- "one usable account" --> Save
+  DueDay -- "2+ usable accounts" --> Account["¿A qué cuenta llega la renta?"] --> Save
+  Save{"Crear renta: units.create? then tenants.create? then leases.create"}
+  Save -- ok --> Created([Sheet closes; this month's charge exists if covered])
+  Save -- "fails after unit/tenant created" --> Retry["Error on last step; retry reuses them; editing an answer clears the error and recreates that one"]
+  Retry --> Save
+```
+
+## 5. Agregar CLABE and its status
+
+```mermaid
+flowchart TD
+  Clabe["¿Cuál es tu CLABE? (18 digits, check digit)"] --> Holder["¿A nombre de quién está la cuenta?"]
+  Holder --> Entity["¿La cuenta es de una persona o de una empresa?"]
+  Entity --> Alias["¿Cómo quieres llamarla? (Guardar)"]
+  Alias --> Register{bankAccounts.register}
+  Register -- "CLABE_INVALIDA" --> AliasErr["Error on last step"]
+  Register -- ok --> Registering["Registrando"]
+  Registering -- "Pey Register Bank Account ok" --> Validating["En validación (up to 5 business days)"]
+  Registering -- "Pey 4xx" --> Invalid["No válida: Agrega otra"]
+  Validating -- "poll every 3 h (fake mode: active after 30 s)" --> Active["Activa"]
+  Validating -- "poll ERROR" --> Invalid
+  Active --> Usable([Leases can charge to it])
+```
+
+## 6. Rentas
+
+```mermaid
+flowchart TD
+  RLoad([Rentas loads leases, tenant rentals, units]) --> Any{Anything?}
+  Any -- no --> Empty["Todavía no tienes rentas (Cobro una renta / Pago una renta)"]
+  Any -- yes --> List["Cobras rows, Pagas rows (labels only when both), Propiedades libres"]
+  List -- "free property" --> NewRental[["Nueva renta with that property chosen"]]
+  List -- "rental row" --> Detail["Rental detail (8)"]
+  List -- "+ menu" --> Menu["Nueva renta / Agregar propiedad / Agregar inquilino"]
+```
+
+## 7. Cuenta
+
+```mermaid
+flowchart TD
+  C([Cuenta]) --> Who["Name and celular"]
+  C --> Collects{Collects rent?}
+  Collects -- yes --> Bank["Cuenta para cobrar: each CLABE + status; footer explains the first one"] --> AddClabe[["Agregar CLABE / Agregar otra CLABE"]]
+  C --> Logout["Cerrar sesión, confirm"] --> Out([Welcome])
+  C --> Version["Versión"]
+```
+
+## 8. Rental detail
+
+```mermaid
+flowchart TD
+  D([Open from a row: title and subtitle shown at once]) --> Kind{Collect or pay?}
+  Kind -- collect --> Landlord["Tenant name / property; months strip; Contrato: renta, día, celular, llega a, desde; Pagos"]
+  Kind -- pay --> Payer["Property / arrendador; months strip; Contrato: renta, día, arrendador, desde; Pagos"]
+  Landlord -- "lease ended or removed" --> Gone["Esta renta ya no está activa (Ver mis rentas)"]
+  Payer -- "lease ended or removed" --> Gone
+  Landlord -. "milestone 2" .-> Cobrar["Cobrar ahora"]
+  Payer -. "milestone 2" .-> Pagar["Pagar"]
+```
+
+## 9. Charges and payments (backend)
+
+```mermaid
+flowchart TD
+  Midnight(["00:01 job"]) --> Ensure["Create this month's charge per active lease (scheduled)"]
+  Midnight --> Late["Unpaid after 3 días de tolerancia: late"]
+  Midnight --> Sweep["Expire stale attempts; charge expired when none pending"]
+  Morning(["08:07 job"]) --> Push["Due today: CoDi push to tenant celular (sent)"]
+  Push -- "request expires unpaid" --> Expired["expired (still Pendiente)"]
+  Expired -- "M2: Cobrar ahora / Pagar" --> Push
+  Webhook(["Pey webhook, verified"]) --> Paid["paid (codi), any prior state"]
+  Declared(["Landlord declares (M2 UI)"]) --> PaidD["paid (declared): Pagado · sin CoDi"]
+  Poll(["Every 3 h"]) --> Accounts["Pending CLABEs: Activa or No válida"]
+```
+
+## 10. Web
+
+```mermaid
+flowchart TD
+  Home["rentacuenta.com: landing"] --> Sample["/r/ejemplo: sample lender report"]
+  Home --> Privacy["/privacidad"]
+  Tenant(["Tenant shares history (milestone 3)"]) -.-> Report["/r/token: real report, expires 30 days"]
+```
