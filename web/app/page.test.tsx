@@ -24,6 +24,12 @@ describe("landing page", () => {
     expect(html).toContain("14 de diciembre de 2026");
   });
 
+  it("previews the sample report card", () => {
+    expect(html).toContain("Vista previa del reporte de ejemplo");
+    expect(html).toContain("83.0");
+    expect(html).toContain("Excelente");
+  });
+
   it("states no market statistics", () => {
     expect(html).not.toMatch(/\d+(\.\d+)?\s?%|millones/i);
   });

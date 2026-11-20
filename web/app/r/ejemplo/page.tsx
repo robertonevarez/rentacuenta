@@ -1,32 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ReportView } from "../../_components/report";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
+import { getSampleReport, reportDescription } from "@/lib/report-data";
 
-export const metadata: Metadata = {
-  title: "Reporte de ejemplo",
-  description: "Reporte de historial de renta de ejemplo, verificado con CoDi.",
-  robots: { index: false, follow: false },
-};
+export const dynamic = "force-dynamic";
 
-export default function ReporteEjemplo() {
+export async function generateMetadata(): Promise<Metadata> {
+  const description = `Ejemplo con datos ficticios. ${reportDescription(await getSampleReport())}`;
+  return {
+    title: "Reporte de ejemplo",
+    description,
+    robots: { index: false, follow: false },
+    openGraph: { title: "Reporte de ejemplo", description },
+  };
+}
+
+export default async function ReporteEjemplo() {
+  const report = await getSampleReport();
   return (
     <>
       <SiteHeader />
       <main className="simple-page">
-        <div className="wrap column centered">
-          <p>
-            <span className="soon">Próximamente</span>
-          </p>
-          <h1>Reporte de ejemplo</h1>
-          <p className="lead">
-            El reporte que recibe un banco o una financiera cuando el inquilino comparte su historial: meses pagados con CoDi,
-            fechas y el puntaje de renta explicado.
-          </p>
-          <div className="actions">
-            <Link className="button secondary" href="/">
-              Volver al inicio
-            </Link>
-          </div>
+        <div className="wrap">
+          <ReportView
+            report={report}
+            sample
+            actions={
+              <div className="actions no-print">
+                <Link className="button secondary" href="/">
+                  Volver al inicio
+                </Link>
+              </div>
+            }
+          />
         </div>
       </main>
       <SiteFooter />

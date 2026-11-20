@@ -42,6 +42,8 @@
   --column-max-width: 38rem;
   /* The sample Cobros card under the hero. */
   --sample-max-width: 26rem;
+  /* The CoDi QR on the tenant page, as wide as the column allows up to this. */
+  --qr-code-size: 280px;
 
   /* 4. Corner radius */
   --radius-sm: 8px;
@@ -130,5 +132,29 @@
     --status-late-text: #f5a8a0;
     --status-neutral-bg: #2a2a2a;
     --status-neutral-text: #c7c7c7;
+  }
+}
+
+/* Printed reports always use the light palette, whatever the screen's color scheme. */
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #171717;
+    --ink-secondary: #595959;
+    --ink-tertiary: #8f8f8f;
+    --on-ink: #ffffff;
+    --border: #e0e0e0;
+    --fill: #ebebeb;
+    --danger: #b42318;
+    --status-paid-bg: #e3f1e6;
+    --status-paid-text: #1e5e30;
+    --status-pending-bg: #fbefd5;
+    --status-pending-text: #7a4b00;
+    --status-late-bg: #fbe4e2;
+    --status-late-text: #9b2318;
+    --status-neutral-bg: #ebebeb;
+    --status-neutral-text: #404040;
   }
 }

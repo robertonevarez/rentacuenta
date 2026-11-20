@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { SAMPLE_REPORT } from "@/lib/sample-report";
 import { PITCH } from "@/lib/site";
+import { ReportPreview } from "./_components/report";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
 const sampleCharges = [
@@ -185,6 +187,7 @@ export default function Home() {
             <p className="section-intro">
               Meses pagados, fechas y puntaje, sin teléfonos ni datos del arrendador. Así lo ve un banco o una financiera.
             </p>
+            <ReportPreview report={SAMPLE_REPORT} />
             <div className="actions">
               <Link className="button primary" href="/r/ejemplo">
                 Ver el reporte de ejemplo

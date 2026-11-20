@@ -124,7 +124,7 @@ describe("design tokens", () => {
         body,
       }));
     const serif = new Set(rules.filter((r) => /font-family:\s*var\(--font-display\)/.test(r.body)).flatMap((r) => r.selectors));
-    expect([...serif].sort()).toEqual([".footer-wordmark", ".ledger-total", ".points", ".wordmark", "h1", "h2"]);
+    expect([...serif].sort()).toEqual([".footer-wordmark", ".ledger-total", ".pay-amount", ".points", ".report-score", ".wordmark", "h1", "h2"]);
     for (const selector of serif) {
       const weights = rules
         .filter((r) => r.selectors.includes(selector))
