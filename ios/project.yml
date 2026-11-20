@@ -45,7 +45,6 @@ targets:
         UIAppFonts:
           - Allo-Regular.otf
           - Allo-Medium.otf
-          - Allo-SemiBold.otf
           - Lora-Variable.ttf
         UILaunchScreen:
           UIColorName: LaunchBackground

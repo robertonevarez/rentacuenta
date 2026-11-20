@@ -30,7 +30,6 @@
 	<array>
 		<string>Allo-Regular.otf</string>
 		<string>Allo-Medium.otf</string>
-		<string>Allo-SemiBold.otf</string>
 		<string>Lora-Variable.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>

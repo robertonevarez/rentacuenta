@@ -137,6 +137,26 @@ describe("design tokens", () => {
     expect(guard?.body).toMatch(/font-weight:\s*var\(--type-heading-weight\)/);
   });
 
+  it("keeps every sans (Allo) element, bold markup included, at or below medium (500)", () => {
+    const vars = new Map([...tokens.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+    const resolve = (value: string): string => {
+      const ref = /^var\((--[\w-]+)\)$/.exec(value.trim());
+      return ref ? resolve(vars.get(ref[1]) ?? "") : value.trim();
+    };
+    const rules = [...readFileSync(join(appDir, "globals.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/@media[^{]*\{/g, "")
+      .matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({ selector: selector.trim(), body }));
+    const heavy = rules
+      .flatMap(({ selector, body }) => [...body.matchAll(/font-weight:\s*([^;]+)/g)].map(([, v]) => ({ selector, weight: Number(resolve(v)) })))
+      .filter(({ weight }) => !(weight <= 500));
+    expect(heavy).toEqual([]);
+    // Browsers draw <strong> and <b> at 700 unless the stylesheet says otherwise.
+    const bold = rules.find(({ selector }) => /^strong,\s*b$/.test(selector));
+    expect(bold?.body).toMatch(/font-weight:\s*var\(--type-headline-weight\)/);
+  });
+
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.endsWith(".module.css") && rel(f) !== "tokens.css");
 
   it("finds the stylesheets to check", () => {

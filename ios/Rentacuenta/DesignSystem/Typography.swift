@@ -4,12 +4,11 @@ import UIKit
 /// Font families bundled in `Fonts/` and registered through `UIAppFonts` (see project.yml).
 /// Allo (OFL 1.1) is the interface and reading face; Lora (OFL 1.1) is the display serif.
 /// Names were read from the font files: Allo ships static faces at roundness 50 (PostScript
-/// `Allo-Regular`, `Allo-Medium`, `Allo-SemiBold`); Lora is one variable file (family `Lora`)
+/// `Allo-Regular`, `Allo-Medium`; heavier faces are left out because no text is above 500); Lora is one variable file (family `Lora`)
 /// whose weight axis Core Text drives from the weight trait.
 enum FontFamily {
   static let alloRegular = "Allo-Regular"
   static let alloMedium = "Allo-Medium"
-  static let alloSemiBold = "Allo-SemiBold"
   static let lora = "Lora"
 }
 

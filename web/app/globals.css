@@ -110,6 +110,12 @@ a:focus-visible,
   color: var(--ink-secondary);
 }
 
+/* Browsers draw bold markup at 700, heavier than any heading. Bold sans text is Allo medium. */
+strong,
+b {
+  font-weight: var(--type-headline-weight);
+}
+
 /* Lora loads as a variable font up to 700, so bold markup inside serif text would render at 700.
    Every serif element stays at the heading weight (500). */
 :is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .points) :is(strong, b) {
