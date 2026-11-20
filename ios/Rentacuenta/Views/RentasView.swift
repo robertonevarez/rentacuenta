@@ -194,7 +194,6 @@ struct RentalDetailView: View {
         LoadingState()
       }
     }
-    .navigationBarTitleDisplayMode(.inline)
     .background(Palette.canvas)
     .task { vm.start() }
     .onDisappear { vm.stop() }
