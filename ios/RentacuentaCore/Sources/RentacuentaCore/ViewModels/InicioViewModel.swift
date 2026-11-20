@@ -44,6 +44,7 @@ public final class InicioViewModel {
 
   public func start() {
     guard !queries.isRunning else { return }
+    errorMessage = nil
     cobros.start()
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }

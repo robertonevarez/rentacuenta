@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { setState } from "./lib/appState";
 import { ensureCharge, leaseCoversPeriod } from "./lib/charges";
+import { revokeLeaseLinks } from "./lib/links";
 import { GRACE_DAYS, addDays, mexicoDate, periodOf } from "./lib/time";
 
 const STUCK_CREATED_MS = 5 * 60_000;
@@ -20,6 +21,14 @@ async function settleChargeAfterExpiry(ctx: MutationCtx, chargeId: Id<"charges">
   }
 }
 
+/** The lease if it is active and its bank account can receive payments, else null. */
+async function payableLease(ctx: MutationCtx, leaseId: Id<"leases">): Promise<Doc<"leases"> | null> {
+  const lease = await ctx.db.get(leaseId);
+  if (!lease || lease.status !== "active") return null;
+  const account = await ctx.db.get(lease.bankAccountId);
+  return account?.status === "ACTIVE" ? lease : null;
+}
+
 export const midnight = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -29,11 +38,18 @@ export const midnight = internalMutation({
     await setState(ctx, "today", today);
 
     let chargesCreated = 0;
+    let leasesEnded = 0;
     const leases = await ctx.db
       .query("leases")
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .collect();
     for (const lease of leases) {
+      if (lease.endDate && lease.endDate < today) {
+        await ctx.db.patch(lease._id, { status: "ended" });
+        await revokeLeaseLinks(ctx, lease, now);
+        leasesEnded++;
+        continue;
+      }
       if (leaseCoversPeriod(lease, period) && (await ensureCharge(ctx, lease, period))) {
         chargesCreated++;
       }
@@ -41,16 +57,20 @@ export const midnight = internalMutation({
 
     let markedLate = 0;
     const lastDueStillInGrace = addDays(today, -GRACE_DAYS);
+    const canPay = new Map<Id<"leases">, Doc<"leases"> | null>();
     for (const status of ["scheduled", "sent", "expired"] as const) {
       const overdue = await ctx.db
         .query("charges")
         .withIndex("by_status_due", (q) => q.eq("status", status).lt("dueDate", lastDueStillInGrace))
         .collect();
       for (const charge of overdue) {
-        if (charge.graceEndDate < today) {
-          await ctx.db.patch(charge._id, { status: "late" });
-          markedLate++;
-        }
+        if (charge.graceEndDate >= today) continue;
+        if (!canPay.has(charge.leaseId)) canPay.set(charge.leaseId, await payableLease(ctx, charge.leaseId));
+        const lease = canPay.get(charge.leaseId);
+        // A tenant who could not pay (lease over, or the landlord's account not ACTIVE) is never marked late.
+        if (!lease || (lease.endDate && charge.dueDate > lease.endDate)) continue;
+        await ctx.db.patch(charge._id, { status: "late" });
+        markedLate++;
       }
     }
 
@@ -80,7 +100,7 @@ export const midnight = internalMutation({
     }
 
     await setState(ctx, "lastMidnightRun", String(now));
-    return { today, chargesCreated, markedLate, attemptsExpired, invitesExpired };
+    return { today, chargesCreated, leasesEnded, markedLate, attemptsExpired, invitesExpired };
   },
 });
 

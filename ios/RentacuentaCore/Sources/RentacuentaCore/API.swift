@@ -9,6 +9,8 @@ public protocol RentacuentaAPI: Sendable {
   func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess
   func logOut(token: String) async throws
   func me(token: String) -> AsyncThrowingStream<MeInfo, Error>
+  /// The backend's Mexico City date, "YYYY-MM-DD" (the demo can move it).
+  func today(token: String) -> AsyncThrowingStream<String, Error>
 
   func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
   /// The lease's last 12 charges, newest first.
@@ -35,6 +37,7 @@ public enum ConvexFunction {
   public static let completeSignUp = "auth:completeSignUp"
   public static let logOut = "auth:logOut"
   public static let me = "auth:me"
+  public static let today = "appState:today"
   public static let chargesForLandlord = "charges:listForLandlord"
   public static let chargesForLease = "charges:listForLease"
   public static let chargesForTenant = "charges:listForTenant"
@@ -83,6 +86,10 @@ public struct ConvexAPI: RentacuentaAPI {
 
   public func me(token: String) -> AsyncThrowingStream<MeInfo, Error> {
     transport.subscribe(ConvexFunction.me, args: ["sessionToken": .string(token)])
+  }
+
+  public func today(token: String) -> AsyncThrowingStream<String, Error> {
+    transport.subscribe(ConvexFunction.today, args: ["sessionToken": .string(token)])
   }
 
   public func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error> {

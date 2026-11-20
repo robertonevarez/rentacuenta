@@ -4,6 +4,8 @@ extension EnvironmentValues {
   /// Closes the sheet that hosts a question flow. Pushed steps can't use `dismiss`, which would pop
   /// the step instead of closing the sheet.
   @Entry var closeSheet: (() -> Void)?
+  /// True while the sheet saves: its close button is disabled then, like the swipe to dismiss.
+  @Entry var sheetIsBusy = false
 }
 
 /// One screen, one input (docs/design-system.md, "One input per screen"): a centered question, the
@@ -20,6 +22,7 @@ struct QuestionStep<Field: View, Footer: View>: View {
   @ViewBuilder let field: (FocusState<Bool>.Binding) -> Field
   @ViewBuilder let footer: () -> Footer
   @Environment(\.closeSheet) private var closeSheet
+  @Environment(\.sheetIsBusy) private var sheetIsBusy
   @FocusState private var isFocused: Bool
 
   var body: some View {
@@ -42,7 +45,7 @@ struct QuestionStep<Field: View, Footer: View>: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(removing: .title)
     .toolbar {
-      if let closeSheet { CloseButton(action: closeSheet) }
+      if let closeSheet { CloseButton(isDisabled: sheetIsBusy, action: closeSheet) }
     }
     .onSubmit(submit)
     .bottomAction {
@@ -130,6 +133,7 @@ struct QuestionSheet<Content: View>: View {
       content()
     }
     .environment(\.closeSheet, { dismiss() })
+    .environment(\.sheetIsBusy, isBusy)
     .tint(Palette.ink)
     .interactiveDismissDisabled(isBusy)
   }

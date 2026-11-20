@@ -39,7 +39,7 @@ flowchart TD
 flowchart TD
   Phone["¿Cuál es tu celular?"] -- "Enviar código (10 valid digits)" --> Req{auth.requestCode}
   Req -- "DEMASIADOS_CODIGOS / SMS_NO_DISPONIBLE" --> PhoneErr["Error under the field"] --> Phone
-  Req -- ok --> Code["Escribe el código (auto-submits at 6 digits)"]
+  Req -- ok --> Code["¿Cuál es el código? (auto-submits at 6 digits)"]
   Code -- "Reenviar código (after countdown)" --> Req
   Code --> Verify{auth.verifyCode}
   Verify -- "wrong code" --> Left["Código incorrecto. Te quedan N intentos."] --> Code
@@ -81,7 +81,7 @@ flowchart TD
   Open([Open Nueva renta]) --> Loaded{Units, tenants, accounts loaded}
   Loaded -- "no usable CLABE" --> NeedsAccount["Primero, tu CLABE"] -- "Agregar CLABE" --> AddClabe[["Agregar CLABE (5)"]] --> Loaded
   Loaded -- "free properties exist" --> Unit["¿Qué propiedad? (free ones + Otra propiedad)"]
-  Loaded -- "no free properties" --> UnitLabel["¿Qué propiedad rentas?"]
+  Loaded -- "no free properties" --> UnitLabel["¿Cómo se llama la propiedad?"]
   Unit -- "Otra propiedad" --> UnitLabel
   Unit -- "existing" --> TenantEntry
   UnitLabel --> TenantEntry{Any tenants?}
@@ -113,7 +113,7 @@ flowchart TD
   Register -- "CLABE_INVALIDA" --> AliasErr["Error on last step"]
   Register -- ok --> Registering["Registrando"]
   Registering -- "Pey Register Bank Account ok" --> Validating["En validación (up to 5 business days)"]
-  Registering -- "Pey 4xx" --> Invalid["No válida: Agrega otra"]
+  Registering -- "Pey 4xx" --> Invalid["No válida: CoDi no aceptó esta CLABE."]
   Validating -- "poll every 3 h (fake mode: active after 30 s)" --> Active["Activa"]
   Validating -- "poll ERROR" --> Invalid
   Active --> Usable([Leases can charge to it])

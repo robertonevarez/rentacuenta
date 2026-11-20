@@ -53,12 +53,32 @@ struct InicioView: View {
   @ViewBuilder private var content: some View {
     switch vm.content {
     case .loading:
-      LoadingState()
+      // A query that fails before its first value would otherwise leave Inicio loading for good.
+      if let message = vm.errorMessage ?? cobros.errorMessage {
+        loadFailed(message)
+      } else {
+        LoadingState()
+      }
     case .choices:
       choices
     case .home:
       home
     }
+  }
+
+  private func loadFailed(_ message: String) -> some View {
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
+          ErrorText(message: message)
+          Button("Reintentar") { restartSubscriptions() }
+            .buttonFont()
+            .accessibilityIdentifier("inicio.retry")
+        }
+        .canvasBlock()
+      }
+    }
+    .canvasList()
   }
 
   private var choices: some View {
@@ -82,7 +102,7 @@ struct InicioView: View {
 
   private var home: some View {
     List {
-      if vm.collects, let problem = cobros.accountProblem { accountAlert(problem) }
+      if vm.collects, let problem = cobros.accountProblemMessage { accountAlert(problem) }
       if vm.pays { payingSection }
       if vm.collects {
         switch cobros.content {
@@ -190,7 +210,7 @@ struct InicioView: View {
           ForEach(cobros.upcomingLeases) { lease in
             NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
-                name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
+                name: lease.tenantName, detail: RentasViewModel.detail(for: lease, today: vm.today),
                 amount: Money.short(centavos: lease.rentCentavos))
             }
             .navigationLinkIndicatorVisibility(.hidden)
@@ -215,11 +235,11 @@ struct InicioView: View {
     .canvasRows()
   }
 
-  /// Shown only when the newest CLABE failed to register: charges can't reach the landlord.
-  private func accountAlert(_ account: BankAccount) -> some View {
+  /// Shown only when CoDi rejected the CLABE an active rental pays into (`CobrosViewModel.accountProblem`).
+  private func accountAlert(_ message: String) -> some View {
     Section {
       VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-        ErrorText(message: account.status.explanation)
+        ErrorText(message: message)
         Button("Agregar otra CLABE") { sheet = .clabe }
           .buttonFont()
           .accessibilityIdentifier("account.retry")

@@ -220,26 +220,34 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
+  public func today(token: String) -> AsyncThrowingStream<String, Error> {
+    let now = self.now
+    return stream(token: token) { _, _ in MXDate.string(from: now()) }
+  }
+
   // MARK: - Landlord
 
   public func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error> {
     let today = today()
     return stream(token: token) { state, user in
       let period = period ?? MXDate.period(of: today)
-      let rows = state.charges
-        .filter { $0.landlordId == user.id && $0.period == period }
-        .compactMap { charge -> ChargeRow? in
-          guard let lease = state.leases.first(where: { $0.id == charge.leaseId }) else { return nil }
-          let unit = state.units.first { $0.item.id == lease.unitId }?.item
-          let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
-          let status = Self.effectiveStatus(charge, today: today)
-          return ChargeRow(
-            id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
-            period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
-            paidVia: status == .paid ? "codi" : nil, paidDate: charge.paidDate)
-        }
+      func row(_ charge: Charge) -> ChargeRow? {
+        guard let lease = state.leases.first(where: { $0.id == charge.leaseId }) else { return nil }
+        let unit = state.units.first { $0.item.id == lease.unitId }?.item
+        let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
+        let status = Self.effectiveStatus(charge, today: today)
+        return ChargeRow(
+          id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
+          period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
+          paidVia: status == .paid ? "codi" : nil, paidDate: charge.paidDate)
+      }
+      let mine = state.charges.filter { $0.landlordId == user.id }
+      let rows = mine.filter { $0.period == period }.compactMap(row)
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
-      return ChargesPage(today: today, period: period, rows: rows)
+      // Every fake lease is active, so every earlier unpaid charge is overdue.
+      let overdue = mine.filter { $0.period < period && $0.status != .paid }.compactMap(row)
+        .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
+      return ChargesPage(today: today, period: period, rows: rows, overdue: overdue)
     }
   }
 
@@ -292,12 +300,13 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     stream(token: token) { state, user in
       state.leases.filter { $0.landlordId == user.id }.map { lease in
         let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
+        let account = state.accounts.first { $0.item.id == lease.bankAccountId }?.item
         return LeaseItem(
           id: lease.id, unitId: lease.unitId,
           unitLabel: state.units.first { $0.item.id == lease.unitId }?.item.label ?? "",
           tenantId: lease.tenantId, tenantName: tenant?.name ?? "", tenantPhone: tenant?.phone ?? "",
-          bankAccountId: lease.bankAccountId,
-          bankAccountAlias: state.accounts.first { $0.item.id == lease.bankAccountId }?.item.alias ?? "",
+          bankAccountId: lease.bankAccountId, bankAccountAlias: account?.alias ?? "",
+          bankAccountStatus: account?.status ?? .error,
           rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate)
       }
     }
@@ -431,6 +440,16 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       guard let i = state.charges.firstIndex(where: { $0.id == id }) else { return }
       state.charges[i].status = .paid
       state.charges[i].paidDate = today
+    }
+    notify()
+  }
+
+  /// Test hook: an unpaid charge, for example last month's rent that never arrived.
+  public func markChargeUnpaid(id: String) {
+    locked { state in
+      guard let i = state.charges.firstIndex(where: { $0.id == id }) else { return }
+      state.charges[i].status = .scheduled
+      state.charges[i].paidDate = nil
     }
     notify()
   }

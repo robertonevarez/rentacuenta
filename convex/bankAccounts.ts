@@ -9,6 +9,9 @@ import { PEY_TEST_CLABE, isValidClabe } from "./lib/validation";
 import { peyClientFor } from "./pey/client";
 import { entity, peyCodiStatus } from "./schema";
 
+const REGISTER_TIMEOUT_MS = 10 * 60_000;
+
+/** Pey's raw error text stays on the server; clients explain each status in Spanish. */
 function projectAccount(account: Doc<"bank_accounts">) {
   return {
     _id: account._id,
@@ -17,7 +20,6 @@ function projectAccount(account: Doc<"bank_accounts">) {
     entity: account.entity,
     clabe: account.clabe,
     status: account.status,
-    errorMessage: account.errorMessage,
     isPeyTestAccount: account.isPeyTestAccount,
     mode: account.mode,
     activatedAt: account.activatedAt,
@@ -107,7 +109,10 @@ export const applyRegisterResult = internalMutation({
   },
 });
 
-/** Applies a polled Pey status. ACTIVE and ERROR are terminal; only PENDING/PROCESSING rows move. */
+/**
+ * Applies a polled Pey status. PENDING/PROCESSING rows take any status; an ACTIVE row can only
+ * fall to ERROR (CoDi stopped accepting it). ERROR is terminal.
+ */
 export const applyStatus = internalMutation({
   args: {
     bankAccountId: v.id("bank_accounts"),
@@ -116,7 +121,12 @@ export const applyStatus = internalMutation({
   },
   handler: async (ctx, { bankAccountId, codiStatus, errorMessage }) => {
     const account = await ctx.db.get(bankAccountId);
-    if (!account || (account.status !== "PENDING" && account.status !== "PROCESSING")) return false;
+    if (!account) return false;
+    const movable =
+      account.status === "PENDING" ||
+      account.status === "PROCESSING" ||
+      (account.status === "ACTIVE" && codiStatus === "ERROR");
+    if (!movable) return false;
     const now = Date.now();
     await ctx.db.patch(bankAccountId, {
       status: codiStatus,
@@ -139,7 +149,18 @@ export const listPendingForPoll = internalQuery({
       .query("bank_accounts")
       .withIndex("by_status", (q) => q.eq("status", "PROCESSING"))
       .collect();
-    return [...pending, ...processing].map((a) => ({
+    // Live ACTIVE accounts that active leases pay into are rechecked, since Pey sends no webhook
+    // when one falls to ERROR. Fake accounts never fall, so they are left alone.
+    const leases = await ctx.db
+      .query("leases")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .collect();
+    const inUse = [];
+    for (const id of new Set(leases.map((l) => l.bankAccountId))) {
+      const account = await ctx.db.get(id);
+      if (account?.status === "ACTIVE" && account.mode === "live") inUse.push(account);
+    }
+    return [...pending, ...processing, ...inUse].map((a) => ({
       _id: a._id,
       peyBankAccountId: a.peyBankAccountId,
       mode: a.mode,
@@ -147,9 +168,33 @@ export const listPendingForPoll = internalQuery({
   },
 });
 
+/** A REGISTERING row whose registration action never reported back is failed so it doesn't hang. */
+export const failStuckRegistering = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const registering = await ctx.db
+      .query("bank_accounts")
+      .withIndex("by_status", (q) => q.eq("status", "REGISTERING"))
+      .collect();
+    let failed = 0;
+    for (const account of registering) {
+      if (account.peyBankAccountId || account.createdAt > now - REGISTER_TIMEOUT_MS) continue;
+      await ctx.db.patch(account._id, {
+        status: "REGISTER_FAILED",
+        errorMessage: "REGISTER_TIMEOUT: no response from the registration call",
+        lastCheckedAt: now,
+      });
+      failed++;
+    }
+    return failed;
+  },
+});
+
 export const pollPending = internalAction({
   args: {},
   handler: async (ctx): Promise<{ checked: number; total: number }> => {
+    await ctx.runMutation(internal.bankAccounts.failStuckRegistering, {});
     const accounts = await ctx.runQuery(internal.bankAccounts.listPendingForPoll, {});
     let checked = 0;
     for (const account of accounts) {

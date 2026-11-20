@@ -9,6 +9,8 @@ public final class RentasViewModel {
   public internal(set) var units: [UnitItem]?
   public internal(set) var paying: [TenantRental]?
   public private(set) var errorMessage: String?
+  /// The backend's date, or the phone's until it arrives.
+  public internal(set) var today = MXDate.string(from: Date())
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
@@ -49,9 +51,11 @@ public final class RentasViewModel {
     guard !queries.isRunning else { return }
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    errorMessage = nil
     queries.add(api.leases(token: token), onValue: { [weak self] in self?.leases = $0 }, onError: fail)
     queries.add(api.units(token: token), onValue: { [weak self] in self?.units = $0 }, onError: fail)
     queries.add(api.tenantRentals(token: token), onValue: { [weak self] in self?.paying = $0 }, onError: fail)
+    queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
   }
 
   public func stop() { queries.cancel() }
@@ -86,8 +90,10 @@ public final class RentalDetailViewModel {
   public private(set) var leasesLoaded = false
   public private(set) var errorMessage: String?
 
+  /// The backend's date, or `today` from init until it arrives.
+  public internal(set) var today: String
+
   private let session: SessionContext
-  private let today: String
   @ObservationIgnored private let queries = LiveQueries()
 
   public init(session: SessionContext, leaseId: String, isPaying: Bool = false, today: Date = Date()) {
@@ -131,6 +137,8 @@ public final class RentalDetailViewModel {
     guard !queries.isRunning else { return }
     let api = session.api, token = session.token, id = leaseId
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    errorMessage = nil
+    queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
     if isPaying {
       queries.add(
         api.tenantRentals(token: token),
@@ -168,6 +176,7 @@ public final class AccountsViewModel {
 
   public func start() {
     guard !queries.isRunning else { return }
+    errorMessage = nil
     queries.add(
       session.api.bankAccounts(token: session.token), onValue: { [weak self] in self?.accounts = $0 },
       onError: { [weak self] in self?.errorMessage = self?.session.onError($0) })
@@ -190,7 +199,13 @@ public final class NewRentalViewModel {
     case new
   }
 
-  public internal(set) var units: [UnitItem] = [] { didSet { loaded.insert(.units); autoselect() } }
+  public internal(set) var units: [UnitItem] = [] {
+    didSet {
+      for unit in units { unitLabels[unit.id] = unit.label }
+      loaded.insert(.units)
+      autoselect()
+    }
+  }
   public internal(set) var tenants: [TenantItem] = [] { didSet { loaded.insert(.tenants); autoselect() } }
   public internal(set) var accounts: [BankAccount] = [] { didSet { loaded.insert(.accounts); autoselect() } }
 
@@ -199,11 +214,18 @@ public final class NewRentalViewModel {
   /// True once units, tenants and accounts have each arrived, so an empty list means "none yet".
   public var isLoaded: Bool { loaded.count == 3 }
 
-  public var unitChoice: Choice? { didSet { if unitChoice != oldValue { answerChanged() } } }
+  public var unitChoice: Choice? {
+    didSet {
+      guard unitChoice != oldValue else { return }
+      if !isAutoselecting && unitChoice != nil { lostUnitLabel = nil }
+      answerChanged()
+    }
+  }
   public var unitLabel = "" {
     didSet {
       guard unitLabel != oldValue else { return }
       createdUnitId = nil
+      if !unitLabel.isEmpty { lostUnitLabel = nil }
       answerChanged()
     }
   }
@@ -229,6 +251,12 @@ public final class NewRentalViewModel {
 
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  /// The step where the answer behind `errorMessage` is typed; nil when no single answer caused it.
+  public private(set) var errorStep: Step?
+  /// The chosen property, dropped because it got a rental while this flow was open.
+  public private(set) var lostUnitLabel: String?
+  /// The backend's date, or the phone's (or the one passed to init) until it arrives.
+  public internal(set) var today: String
 
   public static let maxRentCentavos = 100_000_000
 
@@ -236,16 +264,18 @@ public final class NewRentalViewModel {
   /// that answer drops it, so the retry creates what the form now says.
   private var createdUnitId: String?
   private var createdTenantId: String?
+  private var unitLabels: [String: String] = [:]
+  private var isAutoselecting = false
+  private var didSave = false
 
   private let session: SessionContext
   private let ownPhone: String?
-  private let today: Date
   @ObservationIgnored private let queries = LiveQueries()
 
   public init(session: SessionContext, ownPhone: String? = nil, today: Date = Date()) {
     self.session = session
     self.ownPhone = ownPhone
-    self.today = today
+    self.today = MXDate.string(from: today)
     self.dueDay = min(MXDate.day(of: today), 28)
   }
 
@@ -324,16 +354,16 @@ public final class NewRentalViewModel {
   }
 
   public var rentHint: String? {
-    guard !rentText.isEmpty else { return nil }
-    return rentCentavos == nil ? "Escribe la renta en pesos, por ejemplo 12500." : nil
+    guard !rentText.isEmpty, rentCentavos == nil else { return nil }
+    guard Money.parsePesos(rentText) != nil else { return "Escribe la renta en pesos, por ejemplo 12500." }
+    return "La renta va de $1 a \(Money.short(centavos: Self.maxRentCentavos))."
   }
 
   /// The rental starts today, unless this month's pay day has already passed: then it starts on
   /// the 1st of next month, so a new rental never opens with a charge that is already overdue.
   public var startDate: String {
-    let todayString = MXDate.string(from: today)
-    let period = MXDate.period(of: todayString)
-    if MXDate.dueDate(period: period, dueDay: dueDay) >= todayString { return todayString }
+    let period = MXDate.period(of: today)
+    if MXDate.dueDate(period: period, dueDay: dueDay) >= today { return today }
     return MXDate.addingMonths(1, to: period) + "-01"
   }
 
@@ -360,9 +390,48 @@ public final class NewRentalViewModel {
     return unitReady && tenantReady
   }
 
+  /// "Depto 3 ya tiene una renta. Regresa y elige otra propiedad." on the property and last steps.
+  public var lostUnitMessage: String? {
+    lostUnitLabel.map { "\($0) ya tiene una renta. Regresa y elige otra propiedad." }
+  }
+
+  /// What a step's footer says about the last save: the error on the step where its answer is typed,
+  /// and on the last step the error with where to go back to.
+  public func footerError(for step: Step) -> String? {
+    if let lostUnitMessage, step == .unit || isLast(step) { return lostUnitMessage }
+    guard let errorMessage else { return nil }
+    if errorStep == step { return errorMessage }
+    guard isLast(step) else { return nil }
+    switch errorStep {
+    case nil: return errorMessage
+    case .unit?, .unitLabel?: return "\(errorMessage) Regresa a la propiedad."
+    case .tenantPhone?: return "\(errorMessage) Regresa al celular de tu inquilino."
+    case .account?: return "\(errorMessage) Regresa a la cuenta."
+    default: return errorMessage
+    }
+  }
+
+  /// The step whose answer a server error is about.
+  private func step(for error: Error) -> Step? {
+    switch (error as? APIError)?.code {
+    case "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_INVALIDO": return .tenantPhone
+    case "UNIDAD_OCUPADA":
+      if case .existing? = unitChoice { return .unit }
+      return .unitLabel
+    case "CUENTA_NO_VALIDA": return step(after: .dueDay) == .account ? .account : .dueDay
+    default: return nil
+    }
+  }
+
   private func autoselect() {
+    isAutoselecting = true
+    defer { isAutoselecting = false }
     if loaded.contains(.units) {
-      if case .existing(let id)? = unitChoice, !availableUnits.contains(where: { $0.id == id }) { unitChoice = nil }
+      if case .existing(let id)? = unitChoice, !availableUnits.contains(where: { $0.id == id }) {
+        unitChoice = nil
+        // A unit the server archived just disappears; one that got a rental is named.
+        if !isSaving && !didSave, units.contains(where: { $0.id == id && !$0.archived }) { lostUnitLabel = unitLabels[id] }
+      }
       if unitChoice == nil && availableUnits.isEmpty { unitChoice = .new }
     }
     if loaded.contains(.tenants) {
@@ -370,7 +439,7 @@ public final class NewRentalViewModel {
       if tenantChoice == nil && tenants.isEmpty { tenantChoice = .new }
     }
     if bankAccountId == nil || !usableAccounts.contains(where: { $0.id == bankAccountId }) {
-      bankAccountId = usableAccounts.first?.id
+      bankAccountId = (usableAccounts.first { $0.status == .active } ?? usableAccounts.first)?.id
     }
   }
 
@@ -383,13 +452,17 @@ public final class NewRentalViewModel {
     queries.add(api.units(token: token), onValue: { [weak self] in self?.units = $0 }, onError: fail)
     queries.add(api.tenants(token: token), onValue: { [weak self] in self?.tenants = $0 }, onError: fail)
     queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)
+    queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
   }
 
   public func stop() { queries.cancel() }
 
   /// The error from the last save describes answers that are no longer there.
   private func answerChanged() {
-    if !isSaving { errorMessage = nil }
+    if !isSaving {
+      errorMessage = nil
+      errorStep = nil
+    }
   }
 
   /// Creates what is new, then the lease. Returns the lease id.
@@ -397,6 +470,7 @@ public final class NewRentalViewModel {
     guard canSave, let rent = rentCentavos, let accountId = account?.id else { return nil }
     isSaving = true
     errorMessage = nil
+    errorStep = nil
     defer { isSaving = false }
     let api = session.api, token = session.token
     do {
@@ -421,13 +495,16 @@ public final class NewRentalViewModel {
           phone: Phone.normalize(tenantPhone))
         createdTenantId = tenantId
       }
-      return try await api.createLease(
+      let leaseId = try await api.createLease(
         token: token,
         lease: NewLease(
           unitId: unitId, tenantId: tenantId, bankAccountId: accountId, rentCentavos: rent, dueDay: dueDay,
           startDate: startDate))
+      didSave = true
+      return leaseId
     } catch {
       errorMessage = session.onError(error)
+      errorStep = step(for: error)
       return nil
     }
   }

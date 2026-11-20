@@ -39,4 +39,10 @@ export function dueDateFor(period: string, dueDay: number): string {
   return `${period}-${String(day).padStart(2, "0")}`;
 }
 
+export function nextPeriod(period: string): string {
+  const year = Number(period.slice(0, 4));
+  const month = Number(period.slice(5, 7));
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
+}
+
 export const GRACE_DAYS = 3;

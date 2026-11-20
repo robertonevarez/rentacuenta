@@ -4,6 +4,7 @@ import { mutation, query } from "./_generated/server";
 import { assertOwned, requireUser, requireUserForWrite } from "./lib/auth";
 import { newUrlToken } from "./lib/crypto";
 import { publicWebUrl } from "./lib/env";
+import { revokeLeaseLinks } from "./lib/links";
 
 function linkUrl(link: Doc<"tenant_links">) {
   return { token: link.token, url: `${publicWebUrl()}/t/${link.token}`, createdAt: link.createdAt };
@@ -29,13 +30,7 @@ export const regenerate = mutation({
     const user = await requireUserForWrite(ctx, args.sessionToken);
     const lease = assertOwned(await ctx.db.get(args.leaseId), user);
     const now = Date.now();
-    const links = await ctx.db
-      .query("tenant_links")
-      .withIndex("by_tenant", (q) => q.eq("tenantId", lease.tenantId))
-      .collect();
-    for (const link of links) {
-      if (link.revokedAt === undefined) await ctx.db.patch(link._id, { revokedAt: now });
-    }
+    await revokeLeaseLinks(ctx, lease, now);
     const linkId = await ctx.db.insert("tenant_links", {
       tenantId: lease.tenantId,
       leaseId: lease._id,

@@ -16,6 +16,7 @@ afterEach(() => {
   vi.useRealTimers();
   delete testEnv.SMS_MODE;
   delete testEnv.SMS_STATIC_CODE;
+  testEnv.APP_ENV = "dev";
 });
 
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
@@ -51,6 +52,16 @@ describe("requesting a code", () => {
     testEnv.SMS_MODE = "live";
     const t = setup();
     await expect(t.mutation(api.auth.requestCode, { phone: nextPhone() })).rejects.toThrow("SMS_NO_DISPONIBLE");
+  });
+
+  test("prod never uses the static code, whatever SMS_MODE says", async () => {
+    testEnv.APP_ENV = "prod";
+    testEnv.SMS_MODE = "static";
+    const t = setup();
+    await expect(t.mutation(api.auth.requestCode, { phone: nextPhone() })).rejects.toThrow("SMS_NO_DISPONIBLE");
+    delete testEnv.SMS_MODE;
+    await expect(t.mutation(api.auth.requestCode, { phone: nextPhone() })).rejects.toThrow("SMS_NO_DISPONIBLE");
+    expect(await t.run((ctx) => ctx.db.query("sms_codes").collect())).toEqual([]);
   });
 
   test("rejects bad phones", async () => {

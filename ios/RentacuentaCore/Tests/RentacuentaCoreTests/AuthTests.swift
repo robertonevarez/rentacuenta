@@ -69,6 +69,30 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     #expect(auth?.user.phone == "5511112222")
   }
 
+  @Test func backToTheCodeStepReusesTheVerifiedCode() async {
+    let vm = PhoneSignInViewModel(api: FakeAPI(seed: .empty))
+    vm.phone = "5511112222"
+    #expect(await vm.requestCode())
+    vm.code = FakeAPI.demoCode
+    #expect(await vm.verify() == .needsName)
+    // The server already spent the code; asking again would say it expired.
+    #expect(await vm.verify() == .needsName)
+    #expect(vm.errorMessage == nil)
+    vm.name = "Ana"
+    #expect(await vm.completeSignUp()?.user.name == "Ana")
+  }
+
+  @Test func aChangedCodeIsVerifiedAgain() async {
+    let vm = PhoneSignInViewModel(api: FakeAPI(seed: .empty))
+    vm.phone = "5511112222"
+    #expect(await vm.requestCode())
+    vm.code = FakeAPI.demoCode
+    #expect(await vm.verify() == .needsName)
+    vm.code = "000000"
+    #expect(await vm.verify() == nil)
+    #expect(vm.errorMessage == Messages.codeExpired)
+  }
+
   @Test func wrongCodesCountDownThenExpire() async {
     let vm = PhoneSignInViewModel(api: FakeAPI())
     vm.phone = FakeAPI.demoPhone

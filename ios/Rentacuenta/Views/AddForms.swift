@@ -230,6 +230,10 @@ struct NewRentalView: View {
         icon: .landmark, title: "Agregar CLABE", detail: Messages.clabeValidation,
         identifier: "rental.addClabe"
       ) { addsClabe = true }
+      // Says why the flow came back here when the chosen CLABE failed while saving.
+      if let message = vm.errorMessage {
+        ErrorText(message: message).canvasBlock()
+      }
     }
     .background(Palette.canvas)
     .toolbar { closeButton }
@@ -273,16 +277,20 @@ struct NewRentalView: View {
         .pickerStyle(.inline)
         .labelsHidden()
         .accessibilityIdentifier("rental.unit")
+      } footer: {
+        ErrorText(message: vm.footerError(for: step), identifier: "rental.unitError")
       }
     case .unitLabel:
       QuestionStep(
-        title: "¿Qué propiedad rentas?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", actionTitle: actionTitle(step),
-        canContinue: vm.canContinue(step), identifier: identifier(step), action: action
+        title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.",
+        actionTitle: actionTitle(step), canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { focus in
         TextField("Propiedad", text: $vm.unitLabel, prompt: Text("Nombre de la propiedad"))
           .autocorrectionDisabled()
           .focused(focus)
           .accessibilityIdentifier("rental.unitLabel")
+      } footer: {
+        ErrorText(message: vm.footerError(for: step))
       }
     case .tenant:
       QuestionStep(
@@ -320,7 +328,10 @@ struct NewRentalView: View {
           .focused(focus)
           .accessibilityIdentifier("rental.tenantPhone")
       } footer: {
-        ErrorText(message: vm.phoneHint, identifier: "rental.phoneHint")
+        FooterStack {
+          ErrorText(message: vm.phoneHint, identifier: "rental.phoneHint")
+          ErrorText(message: vm.footerError(for: step))
+        }
       }
     case .rent:
       QuestionStep(
@@ -360,7 +371,7 @@ struct NewRentalView: View {
           if vm.isLast(step), let account = vm.account {
             HelpText("Llega a \(account.alias) \(CLABE.masked(account.clabe)).")
           }
-          if vm.isLast(step) { ErrorText(message: vm.errorMessage) }
+          ErrorText(message: vm.footerError(for: step))
         }
       }
     case .account:
@@ -370,14 +381,15 @@ struct NewRentalView: View {
       ) { _ in
         Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
           ForEach(vm.usableAccounts) { account in
-            Text("\(account.alias) \(CLABE.masked(account.clabe))").tag(String?.some(account.id))
+            Text("\(account.alias) \(CLABE.masked(account.clabe)) · \(account.status.label)")
+              .tag(String?.some(account.id))
           }
         }
         .pickerStyle(.inline)
         .labelsHidden()
         .accessibilityIdentifier("rental.account")
       } footer: {
-        ErrorText(message: vm.errorMessage)
+        ErrorText(message: vm.footerError(for: step))
       }
     }
   }

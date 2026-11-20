@@ -3,10 +3,17 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { assertOwned, requireUser, requireUserForWrite } from "./lib/auth";
 import { storedToday } from "./lib/appState";
-import { ensureCharge, leaseCoversPeriod } from "./lib/charges";
+import {
+  ensureCharge,
+  leaseCoversPeriod,
+  leaseStartDateFor,
+  removeChargesAfterEnd,
+  syncCurrentCharge,
+} from "./lib/charges";
 import { newUrlToken } from "./lib/crypto";
 import { appError } from "./lib/errors";
-import { isValidDate, mexicoDate, periodOf } from "./lib/time";
+import { revokeLeaseLinks } from "./lib/links";
+import { isValidDate, periodOf } from "./lib/time";
 import { isValidCentavos } from "./lib/validation";
 
 const UNUSABLE_ACCOUNT_STATUSES = new Set(["REGISTER_FAILED", "ERROR"]);
@@ -27,14 +34,8 @@ async function usableAccount(ctx: QueryCtx, user: Doc<"users">, bankAccountId: I
 }
 
 async function createTenantLink(ctx: MutationCtx, lease: Doc<"leases">, userId: Id<"users">) {
-  const existing = await ctx.db
-    .query("tenant_links")
-    .withIndex("by_tenant", (q) => q.eq("tenantId", lease.tenantId))
-    .collect();
   const now = Date.now();
-  for (const link of existing) {
-    if (link.revokedAt === undefined) await ctx.db.patch(link._id, { revokedAt: now });
-  }
+  await revokeLeaseLinks(ctx, lease, now);
   await ctx.db.insert("tenant_links", {
     tenantId: lease.tenantId,
     leaseId: lease._id,
@@ -108,6 +109,8 @@ export const create = mutation({
     assertOwned(await ctx.db.get(args.tenantId), user);
     await usableAccount(ctx, user, args.bankAccountId);
     validateTerms(args.rentCentavos, args.dueDay, args.startDate, args.endDate);
+    const today = await storedToday(ctx);
+    if (args.startDate !== leaseStartDateFor(today, args.dueDay)) throw appError("DATOS_INVALIDOS");
     const active = await ctx.db
       .query("leases")
       .withIndex("by_landlord", (q) => q.eq("landlordId", user._id))
@@ -129,7 +132,7 @@ export const create = mutation({
     });
     const lease = (await ctx.db.get(leaseId))!;
     await createTenantLink(ctx, lease, user._id);
-    const period = periodOf(mexicoDate(Date.now()));
+    const period = periodOf(today);
     if (leaseCoversPeriod(lease, period)) await ensureCharge(ctx, lease, period);
     return leaseId;
   },
@@ -153,24 +156,40 @@ export const update = mutation({
       rentCentavos: args.rentCentavos ?? lease.rentCentavos,
       dueDay: args.dueDay ?? lease.dueDay,
       endDate: args.endDate ?? lease.endDate,
+      bankAccountId: args.bankAccountId ?? lease.bankAccountId,
     };
     validateTerms(next.rentCentavos, next.dueDay, lease.startDate, next.endDate);
-    await ctx.db.patch(lease._id, {
-      ...next,
-      bankAccountId: args.bankAccountId ?? lease.bankAccountId,
-    });
+    await ctx.db.patch(lease._id, next);
+    const updated = (await ctx.db.get(lease._id))!;
+    if (next.endDate !== lease.endDate) await removeChargesAfterEnd(ctx, updated);
+    if (
+      next.rentCentavos !== lease.rentCentavos ||
+      next.dueDay !== lease.dueDay ||
+      next.bankAccountId !== lease.bankAccountId ||
+      next.endDate !== lease.endDate
+    ) {
+      await syncCurrentCharge(ctx, updated, await storedToday(ctx));
+    }
     return null;
   },
 });
 
+/**
+ * An end date in the future keeps the lease active until the midnight job passes it, so the
+ * months before it are still charged; an end date today or earlier ends it now.
+ */
 export const end = mutation({
   args: { sessionToken: v.string(), leaseId: v.id("leases"), endDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireUserForWrite(ctx, args.sessionToken);
     const lease = assertOwned(await ctx.db.get(args.leaseId), user);
-    const endDate = args.endDate ?? (await storedToday(ctx));
+    const today = await storedToday(ctx);
+    const endDate = args.endDate ?? today;
     if (!isValidDate(endDate) || endDate < lease.startDate) throw appError("DATOS_INVALIDOS");
-    await ctx.db.patch(lease._id, { status: "ended", endDate });
+    const endsNow = endDate <= today;
+    await ctx.db.patch(lease._id, endsNow ? { status: "ended", endDate } : { endDate });
+    await removeChargesAfterEnd(ctx, (await ctx.db.get(lease._id))!);
+    if (endsNow) await revokeLeaseLinks(ctx, lease);
     return null;
   },
 });

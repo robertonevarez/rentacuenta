@@ -48,6 +48,15 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(page.rows[0].badgeKind == .late)
     #expect(page.rows[0].latestAttempt?.status == "expired")
     #expect(page.rows[0].paidVia == nil)
+    #expect(page.overdue.isEmpty)
+
+    let withOverdue = try decode(
+      ChargesPage.self,
+      #"""
+      {"today":"2026-11-17","period":"2026-11","rows":[],"overdue":[{"_id":"c0","leaseId":"l1","unitLabel":"Depto 3",
+      "tenantName":"Ana López","period":"2026-10","dueDate":"2026-10-05","amountCentavos":1250000,"status":"late"}]}
+      """#)
+    #expect(withOverdue.overdue.map(\.period) == ["2026-10"])
   }
 
   @Test func listItems() throws {
@@ -73,6 +82,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
       #"[{"_id":"l1","unitId":"u1","unitLabel":"Depto 3","tenantId":"t1","tenantName":"Ana","tenantPhone":"5598765432","bankAccountId":"b1","bankAccountAlias":"Rentas","bankAccountStatus":"ACTIVE","rentCentavos":1250000,"dueDay":5.0,"startDate":"2026-11-01","status":"active","createdFrom":"landlord"}]"#
     )
     #expect(leases[0].dueDay == 5 && leases[0].rentCentavos == 1_250_000)
+    #expect(leases[0].bankAccountStatus == .active && leases[0].endDate == nil)
   }
 
   @Test func me() throws {

@@ -127,6 +127,19 @@ describe("bank account webhook", () => {
   });
 });
 
+describe("bank account falling to ERROR", () => {
+  test("bank.account.updated with ERROR moves an ACTIVE account to ERROR, which stays terminal", async () => {
+    const t = setup();
+    const { bankAccountId, peyBankAccountId } = await landlordWithLease(t);
+    const update = (codiStatus: string) =>
+      postWebhook(t, { type: "bank.account.updated", bankAccountId: peyBankAccountId, codiStatus });
+    await update("ERROR");
+    expect(await t.run((ctx) => ctx.db.get(bankAccountId))).toMatchObject({ status: "ERROR" });
+    await update("ACTIVE");
+    expect((await t.run((ctx) => ctx.db.get(bankAccountId)))!.status).toBe("ERROR");
+  });
+});
+
 describe("payment webhooks", () => {
   test("push payment matched by transactionId marks the charge and attempt paid", async () => {
     const t = setup();
@@ -216,6 +229,43 @@ describe("payment webhooks", () => {
     const payments = await t.run((ctx) => ctx.db.query("payments").collect());
     expect(payments).toHaveLength(1);
     expect(payments[0].amountMismatch).toBe(true);
+  });
+
+  test("an underpayment leaves the attempt pending, so the charge can still be paid", async () => {
+    const t = setup();
+    const { leaseId } = await landlordWithLease(t, { rentCentavos: 500 });
+    const charge = await chargeForLease(t, leaseId);
+    const attemptId = await pendingAttempt(t, charge._id, "push", { peyTransactionId: "fake_TXU" });
+    const res = await postWebhook(
+      t,
+      payment({ numRef: charge.numRef, peyTransactionId: "fake_TXU", amountCentavos: 499 }),
+    );
+    expect(await res.json()).toEqual({ outcome: "matched" });
+    const [after, attempt, payments] = await t.run(async (ctx) => [
+      await ctx.db.get(charge._id),
+      await ctx.db.get(attemptId),
+      await ctx.db.query("payments").collect(),
+    ] as const);
+    expect(after!.status).toBe("sent");
+    expect(attempt!.status).toBe("pending");
+    expect(payments.map((p) => [p.amountMismatch, p.attemptId])).toEqual([[true, attemptId]]);
+  });
+
+  test("a payment with a missing, non-numeric or zero amount is an error and pays nothing", async () => {
+    const t = setup();
+    const { leaseId } = await landlordWithLease(t);
+    const charge = await chargeForLease(t, leaseId);
+    const attemptId = await pendingAttempt(t, charge._id, "push", { peyTransactionId: "fake_TXN" });
+    for (const amount of [undefined, "abc", 0, -1]) {
+      const body = { ...payment({ numRef: charge.numRef, peyTransactionId: "fake_TXN" }), amount };
+      expect(await (await postWebhook(t, body)).json()).toEqual({ outcome: "error" });
+    }
+    const [after, attempt] = await t.run(async (ctx) => [
+      await ctx.db.get(charge._id),
+      await ctx.db.get(attemptId),
+    ] as const);
+    expect([after!.status, attempt!.status]).toEqual(["sent", "pending"]);
+    expect(await counts(t)).toEqual({ events: 4, payments: 0 });
   });
 
   test("a payment after the grace period records days late", async () => {

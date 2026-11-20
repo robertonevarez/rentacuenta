@@ -96,7 +96,7 @@ struct RentasView: View {
           ForEach(vm.rentals) { lease in
             NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
-                name: lease.tenantName, detail: RentasViewModel.detail(for: lease),
+                name: lease.tenantName, detail: RentasViewModel.detail(for: lease, today: vm.today),
                 amount: Money.short(centavos: lease.rentCentavos))
             }
             .navigationLinkIndicatorVisibility(.hidden)
@@ -115,7 +115,7 @@ struct RentasView: View {
                 leaseId: rental.leaseId, isPaying: true, title: rental.unitLabel, subtitle: rental.landlordName)
             ) {
               LedgerRow(
-                name: rental.landlordName, detail: RentasViewModel.detail(for: rental),
+                name: rental.landlordName, detail: RentasViewModel.detail(for: rental, today: vm.today),
                 amount: Money.short(centavos: rental.rentCentavos))
             }
             .navigationLinkIndicatorVisibility(.hidden)

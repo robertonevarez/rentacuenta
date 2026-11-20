@@ -26,6 +26,9 @@ public final class PhoneSignInViewModel {
   public private(set) var resendAvailableAt: Date?
 
   private var signupToken: String?
+  /// The code that produced `signupToken`. Coming back to the code step with it unchanged reuses the
+  /// token, since the server has already spent the code.
+  private var verifiedCode: String?
   private let api: any RentacuentaAPI
   private let now: () -> Date
 
@@ -61,6 +64,7 @@ public final class PhoneSignInViewModel {
       resendAvailableAt = now().addingTimeInterval(TimeInterval(request.resendAfterSeconds))
       code = ""
       signupToken = nil
+      verifiedCode = nil
       return true
     } catch {
       errorMessage = Messages.forError(error)
@@ -70,6 +74,10 @@ public final class PhoneSignInViewModel {
 
   public func verify() async -> Next? {
     guard canVerify else { return nil }
+    if signupToken != nil && code == verifiedCode {
+      errorMessage = nil
+      return .needsName
+    }
     isWorking = true
     errorMessage = nil
     defer { isWorking = false }
@@ -80,6 +88,7 @@ public final class PhoneSignInViewModel {
         return .signedIn(auth)
       case .needsName(let token):
         signupToken = token
+        verifiedCode = code
         return .needsName
       case .wrongCode, .expired, .unknown:
         errorMessage = Messages.verify(outcome)

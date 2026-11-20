@@ -31,12 +31,18 @@ public enum Money {
   /// Parses what a person types for an amount in pesos ("12500", "12,500.50", "$12 500") into centavos.
   /// Returns nil for empty, negative, malformed or more-than-2-decimal input.
   public static func parsePesos(_ text: String) -> Int? {
-    let cleaned = text
+    var raw = text
       .replacingOccurrences(of: "$", with: "")
-      .replacingOccurrences(of: ",", with: "")
       .replacingOccurrences(of: " ", with: "")
       .replacingOccurrences(of: "\u{00A0}", with: "")
       .trimmingCharacters(in: .whitespacesAndNewlines)
+    // "1500,50" is a decimal comma (common on Spanish keyboards); "1,500" stays a thousands separator.
+    if !raw.contains("."), raw.filter({ $0 == "," }).count == 1, let comma = raw.firstIndex(of: ","),
+      (1...2).contains(raw.distance(from: raw.index(after: comma), to: raw.endIndex))
+    {
+      raw.replaceSubrange(comma...comma, with: ".")
+    }
+    let cleaned = raw.replacingOccurrences(of: ",", with: "")
     guard !cleaned.isEmpty else { return nil }
     let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count <= 2 else { return nil }

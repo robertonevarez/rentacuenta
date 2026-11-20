@@ -31,12 +31,14 @@ extension View {
 /// the glyph and its localized label ("Cerrar").
 struct CloseButton: ToolbarContent {
   var identifier = "form.cancel"
+  var isDisabled = false
   let action: () -> Void
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
       Button(role: .close, action: action)
         .buttonFont()
+        .disabled(isDisabled)
         .accessibilityIdentifier(identifier)
     }
   }

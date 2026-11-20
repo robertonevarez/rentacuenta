@@ -93,7 +93,7 @@ struct PhoneSignInView: View {
         .onAppear { vm.clearError() }
       case .code:
         QuestionStep(
-          title: "Escribe el código", message: "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",
+          title: "¿Cuál es el código?", message: "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",
           actionTitle: vm.isNewUser ? "Continuar" : "Entrar", isLoading: vm.isWorking, canContinue: vm.canVerify,
           identifier: "signin.code.next", action: { verify(then: next) }
         ) { focus in

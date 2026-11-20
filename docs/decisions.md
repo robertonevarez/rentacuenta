@@ -78,7 +78,7 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 
 ## Auth and privacy
 - **Login (2026-11-19):** phone number plus a 6-digit code by SMS, one flow for new and returning people (phone, code, and a name only for a new phone). This replaces phone plus PIN. Codes last 10 minutes, 5 wrong tries burn a code, and a phone can get 5 codes an hour. Sessions last 180 days.
-- **SMS for the demo:** real SMS is the production intent, but no provider is wired up yet. The demo runs in static mode: no SMS is sent, the code is always `123456` (`SMS_STATIC_CODE`), and the app does not mention it: the app reads like production, and the code is given outside the app (rentacuenta.com and the hackathon submission) (decided 2026-11-19). Anyone who knows a phone number can sign in as that person in this mode, so it is for the demo only.
+- **SMS for the demo:** real SMS is the production intent, but no provider is wired up yet. The demo runs in static mode: no SMS is sent, the code is always `123456` (`SMS_STATIC_CODE`), and the app does not mention it: the app reads like production, and the code is given outside the app (rentacuenta.com and the hackathon submission) (decided 2026-11-19). Anyone who knows a phone number can sign in as that person in this mode, so it is for the demo only; with `APP_ENV=prod` the backend always uses live mode and refuses the static code.
 - **Private links:**
   - the tenant web link, which the landlord can reset with "Generar nuevo enlace";
   - the lender share link, which expires in 30 days and can be revoked;

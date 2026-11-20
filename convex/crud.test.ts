@@ -32,6 +32,7 @@ describe("units, tenants and leases", () => {
     const cobros = await t.query(api.charges.listForLandlord, tok);
     expect(cobros.period).toBe("2026-11");
     expect(cobros.rows[0]).toMatchObject({ unitLabel: "Depto 3", tenantName: "Ana López", badge: "Pendiente" });
+    expect(cobros.overdue).toEqual([]);
     expect((await t.query(api.charges.listForLandlord, { ...tok, period: "2026-10" })).rows).toEqual([]);
 
     const history = await t.query(api.charges.listForLease, { ...tok, leaseId: a.leaseId });
@@ -95,6 +96,8 @@ describe("units, tenants and leases", () => {
     expect(await chargeForLease(t, future)).toBeFalsy();
 
     await t.mutation(api.leases.end, { ...tok, leaseId: a.leaseId, endDate: "2026-11-30" });
+    await expect(t.mutation(api.units.archive, { ...tok, unitId: a.unitId })).rejects.toThrow("UNIDAD_OCUPADA");
+    await t.mutation(api.leases.end, { ...tok, leaseId: a.leaseId, endDate: "2026-11-17" });
     await t.mutation(api.units.archive, { ...tok, unitId: a.unitId });
     expect((await t.query(api.units.list, tok)).map((u) => u.label)).toEqual(["Depto 4"]);
     expect(await t.query(api.units.list, { ...tok, includeArchived: true })).toHaveLength(2);

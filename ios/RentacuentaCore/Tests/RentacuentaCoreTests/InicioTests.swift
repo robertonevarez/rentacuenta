@@ -28,6 +28,19 @@ import Testing
     #expect(await eventually { vm.cobros.nextStep?.kind == .rental })
   }
 
+  @Test func failedLoadKeepsItsErrorUntilARetry() async {
+    let session = SessionContext(api: FakeAPI(seed: .landlordWithLease), token: "expired", onError: { Messages.forError($0) })
+    let vm = InicioViewModel(session: session)
+    vm.start()
+    #expect(await eventually { vm.errorMessage != nil && vm.cobros.errorMessage != nil })
+    // The screen shows this error with "Reintentar" instead of loading forever.
+    #expect(vm.content == .loading)
+    vm.stop()
+    vm.start()
+    #expect(vm.errorMessage == nil && vm.cobros.errorMessage == nil)
+    vm.stop()
+  }
+
   @Test func landlordOnlySeesCobros() async {
     let vm = InicioViewModel(session: makeSession(FakeAPI(seed: .landlordWithLease)))
     vm.start()

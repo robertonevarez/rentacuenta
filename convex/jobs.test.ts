@@ -68,6 +68,16 @@ describe("midnight job", () => {
     });
   });
 
+  test("does not mark late while the lease's bank account cannot receive payments", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 10 });
+    await t.run((ctx) => ctx.db.patch(a.bankAccountId, { status: "ERROR" }));
+    expect((await t.mutation(internal.jobs.midnight, {})).markedLate).toBe(0);
+    expect((await chargeForLease(t, a.leaseId)).status).toBe("scheduled");
+    await t.run((ctx) => ctx.db.patch(a.bankAccountId, { status: "ACTIVE" }));
+    expect((await t.mutation(internal.jobs.midnight, {})).markedLate).toBe(1);
+  });
+
   test("expires stale attempts and moves sent charges back to expired, idempotently", async () => {
     const t = setup();
     const a = await landlordWithLease(t, { dueDay: 25 });

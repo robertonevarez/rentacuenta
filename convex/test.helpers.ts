@@ -2,6 +2,9 @@
 import { convexTest } from "convex-test";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import { ensureCharge, leaseCoversPeriod, leaseStartDateFor } from "./lib/charges";
+import { mexicoDate, periodOf } from "./lib/time";
 import { clabeCheckDigit } from "./lib/validation";
 import { signedWebhookHeaders } from "./pey/signature";
 import schema from "./schema";
@@ -53,7 +56,12 @@ export async function signIn(t: TestConvex, phone: string): Promise<string> {
   if (!verified.ok || verified.status !== "signedIn") throw new Error(`sign-in of ${phone} failed`);
   return verified.sessionToken;
 }
-/** A landlord with an ACTIVE bank account, a unit, a tenant and a lease. */
+/**
+ * A landlord with an ACTIVE bank account, a unit, a tenant and a lease. The lease is created with the
+ * only start date the server accepts today, then backdated to `startDate` (default 2026-01-01) as an
+ * older lease would be, with this month's charge when the backdated lease covers it. Pass
+ * `startDate: "server"` to keep the created start date.
+ */
 export async function landlordWithLease(
   t: TestConvex,
   opts: { tenantPhone?: string; rentCentavos?: number; dueDay?: number; startDate?: string } = {},
@@ -77,15 +85,25 @@ export async function landlordWithLease(
     name: "Ana López",
     phone: tenantPhone,
   });
+  const dueDay = opts.dueDay ?? 15;
   const leaseId = await t.mutation(api.leases.create, {
     sessionToken: landlord.token,
     unitId,
     tenantId,
     bankAccountId,
     rentCentavos: opts.rentCentavos ?? 1,
-    dueDay: opts.dueDay ?? 15,
-    startDate: opts.startDate ?? "2026-01-01",
+    dueDay,
+    startDate: leaseStartDateFor(mexicoDate(Date.now()), dueDay),
   });
+  const startDate = opts.startDate ?? "2026-01-01";
+  if (startDate !== "server") {
+    await t.run(async (ctx) => {
+      await ctx.db.patch(leaseId, { startDate });
+      const lease = (await ctx.db.get(leaseId))!;
+      const period = periodOf(mexicoDate(Date.now()));
+      if (leaseCoversPeriod(lease, period)) await ensureCharge(ctx as unknown as MutationCtx, lease, period);
+    });
+  }
   return { landlord, bankAccountId, peyBankAccountId, unitId, tenantId, tenantPhone, leaseId };
 }
 

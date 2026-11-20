@@ -112,9 +112,9 @@ This is the landlord's record of a tenant. It is linked to a `users` row once a 
 | bankAccountId | Id<"bank_accounts"> | must be ACTIVE before any charge is sent |
 | rentCentavos | number | for example 1,250,000 = $12,500.00 |
 | dueDay | number | 1-31. In shorter months the due date is clamped to the last day of the month. |
-| startDate | string | first period = month of startDate |
-| endDate | optional string | |
-| status | "active" \| "ended" | |
+| startDate | string | `leases.create` accepts only the stored today, or the 1st of next month when this month's due date has passed. A month is charged only if its due date is on or after startDate. |
+| endDate | optional string | A month is charged only if its due date is on or before endDate. |
+| status | "active" \| "ended" | A future endDate keeps the lease active; the midnight job ends it once today > endDate. |
 | createdFrom | "landlord" \| "invite" | |
 | seeded | optional boolean | |
 
@@ -141,7 +141,7 @@ One per lease per month.
 | demoLive | optional boolean | the on-stage 0.01 charge |
 | seeded | optional boolean | |
 
-Indexes: `by_lease_period [leaseId, period]` (enforces uniqueness by checking before insert), `by_landlord_period [landlordId, period]`, `by_tenant [tenantId, dueDate]`, `by_status_due [status, dueDate]`, `by_due [dueDate]`, `by_num_ref [numRef]`.
+Indexes: `by_lease_period [leaseId, period]` (enforces uniqueness by checking before insert), `by_landlord_period [landlordId, period]`, `by_landlord_status_period [landlordId, status, period]` (earlier unpaid charges for Cobros), `by_tenant [tenantId, dueDate]`, `by_status_due [status, dueDate]`, `by_due [dueDate]`, `by_num_ref [numRef]`.
 
 ### payment_attempts
 One per push or QR request sent to Pey.
@@ -241,6 +241,10 @@ A key-value table. `key` (string), `value` (string), `updatedAt`. Index: `by_key
 
 Additional rules:
 
+- A charge is created only for a month whose due date falls between the lease's startDate and endDate (both inclusive).
+- `leases.update` (rent, due day, account or end date) re-derives the current month's charge (amount, dueDate, graceEndDate) while it is scheduled or expired with no created or pending attempt; if the lease no longer covers the month the charge is deleted, and if it now does the charge is created.
+- `leases.end` (and an end date set by `leases.update`) deletes the lease's charges due after the end date when they are scheduled or expired with no created or pending attempt, no payment and no declared payment.
+- The midnight late sweep skips a charge whose lease is ended, whose dueDate is after the lease's endDate, or whose lease's bank account is not ACTIVE (the tenant could not pay).
 - `late` is sticky. New attempts on a late charge do not change its status. The attempt's own state shows that a request is pending.
 - `paid` is terminal for CoDi. A second payment for a paid charge is stored in `payments` with `isDuplicate: true` and the charge does not change.
 - Badge words: paid → "Pagado" (or "Pagado · sin CoDi" when declared). scheduled, sent and expired → "Pendiente". late → "Atrasado".
@@ -253,7 +257,7 @@ Additional rules:
 | created | failed | a guard refused it, or Pey returned 4xx/5xx (`failureCode` = guard code or Pey `error.type`) |
 | created | pending | Pey returned 200 (push) or 201 (QR). The ids are stored and `expiresAt` = now + expirationSeconds. |
 | created | expired | stuck for more than 5 minutes (the action crashed). Midnight sweep. |
-| pending | paid | webhook matched |
+| pending | paid | webhook matched and the charge marked paid (not on an underpayment or a duplicate) |
 | pending | expired | `expireAttempt` scheduled at `expiresAt` + 60 s, plus the midnight sweep. Pey sends no webhook for a rejected or expired request. |
 | expired | paid | a webhook arrives late. The money is real, so the webhook always wins. |
 
@@ -265,10 +269,13 @@ Additional rules:
 | --- | --- | --- |
 | (none) | REGISTERING | `bankAccounts.register`. The row is inserted, then the action is scheduled. |
 | REGISTERING | PENDING (or whatever `codiStatus` Pey returned) | `POST /bank-account` returned 200 |
-| REGISTERING | REGISTER_FAILED | Pey returned 4xx/5xx (for example `INVALID_CLABE`). The landlord can retry, which creates a new row. |
+| REGISTERING | REGISTER_FAILED | Pey returned 4xx/5xx (for example `INVALID_CLABE`), or the row is older than 10 minutes with no `peyBankAccountId` (the poll fails it with `REGISTER_TIMEOUT`). The landlord can retry, which creates a new row. |
 | PENDING | PROCESSING, ACTIVE, ERROR | 3-hourly poll (`GET /bank-account/:id`) |
-| PENDING, PROCESSING | ACTIVE | `bank.account.updated` webhook (only fired on ACTIVE), or the poll |
-| ERROR | (terminal) | the landlord registers again |
+| PENDING, PROCESSING | ACTIVE | `bank.account.updated` webhook, or the poll |
+| PENDING, PROCESSING, ACTIVE | ERROR | `bank.account.updated` with `codiStatus: ERROR`, or the poll (live ACTIVE accounts used by an active lease are rechecked) |
+| ERROR, REGISTER_FAILED | (terminal) | the landlord registers again |
+
+`bankAccounts.listMine` never returns `errorMessage`; Pey's raw error text stays on the server and the app explains each status in Spanish.
 
 Pey says activation takes up to 5 business days. The test CLABE activates immediately (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key).
 
@@ -288,6 +295,9 @@ Expired and revoked links render a neutral "Este enlace ya no está disponible" 
 | --- | --- | --- |
 | (none) | active | lease creation |
 | active | revoked, and a new active link is created in the same mutation | "Generar nuevo enlace" (landlord) |
+| active | revoked | the lease ends (`leases.end` with an end date today or earlier, or the midnight job passing a future end date) |
+
+Revocation is per lease: a tenant's links for their other leases stay valid.
 
 ### Invite
 
@@ -363,12 +373,13 @@ Verification follows Standard Webhooks (https://docs.pey.mx/docs/webhooks/introd
      - Match by Pey id first. For push: `payment_attempts.by_pey_tx = transactionId`. For QR: `payment_attempts.by_pey_qr = codiQrId`.
      - numRef fallback: if there is no attempt match (for example the webhook beat `markPending`, or the id is missing), use `charges.by_num_ref = numRef`, and also require `bankAccountId` to match the charge's lease account when the payload has one. If more than one charge matches, choose the most recent unpaid one.
      - Cross-check `metadata.externalMetadata.attemptId` when present. A disagreement is logged but does not block the match.
+     - Amount check: if `amount` is missing, not a number or rounds to 0 centavos or less, record `error` and stop. Nothing is inserted or marked paid.
      - Insert the `payments` row with `amountCentavos = Math.round(amount * 100)`.
      - If a charge was found and it is unpaid and amount ≥ `charge.amountCentavos`: set it `paid` (`paidVia: codi`, `paidAt`, `paidDate`, `daysLate`, `paidPaymentId`) and set the attempt to `paid`.
      - If the charge is already paid: `isDuplicate: true` (hidden). Covers a QR paid twice, or a push and a QR both paid.
-     - If the amount is lower: `amountMismatch: true`, the charge is not marked paid, outcome `matched`.
+     - If the amount is lower: `amountMismatch: true`, neither the charge nor the attempt is marked paid, outcome `matched`.
      - No match: outcome `unmatched`.
-   - `bank.account.updated` (https://docs.pey.mx/docs/webhooks/bank-account/updated): look up `bank_accounts.by_pey_id = bankAccountId` and set it `ACTIVE` with `activatedAt`.
+   - `bank.account.updated` (https://docs.pey.mx/docs/webhooks/bank-account/updated): look up `bank_accounts.by_pey_id = bankAccountId`. `codiStatus: ACTIVE` sets a PENDING or PROCESSING row `ACTIVE` with `activatedAt`; `codiStatus: ERROR` sets a PENDING, PROCESSING or ACTIVE row `ERROR`.
    - Any other `type`: outcome `ignored`.
 7. Return 200 for every verified event, including duplicates, unmatched and ignored events, so Pey does not retry forever. Return 500 only on an unexpected exception, so that Pey can retry (whether Pey retries is not documented; see section 13).
 
@@ -407,7 +418,7 @@ A single pure function, `assertSendable({ kind, amountCentavos, phone?, bankAcco
 In fake mode the guards still run, so tests prove that they block requests.
 
 ### Polling pending bank accounts
-A cron runs every 3 hours: `internal.bankAccounts.pollPending`, an internal action. It reads accounts in PENDING or PROCESSING (index `by_status`), calls `GET /bank-account/:id` for each, and writes the result through `internal.bankAccounts.applyStatus`. It is the only way to see an ERROR, because Pey sends a webhook only on ACTIVE.
+A cron runs every 3 hours: `internal.bankAccounts.pollPending`, an internal action. It first fails REGISTERING rows older than 10 minutes that never got a `peyBankAccountId`. It then reads accounts in PENDING or PROCESSING (index `by_status`), plus live-mode ACTIVE accounts that an active lease uses (each once), calls `GET /bank-account/:id` for each, and writes the result through `internal.bankAccounts.applyStatus`, where an ACTIVE row can only move to ERROR. It is the main way to see an ERROR, because Pey documents the webhook only for ACTIVE; an ERROR webhook is still honored if one arrives.
 
 ---
 
@@ -426,8 +437,8 @@ Midnight runs at 00:01 rather than 00:00 because Convex discourages schedules at
 **`jobs.midnight`** computes `today` from `Date.now()`, which is never cached across runs, and is safe to re-run on the same day:
 
 1. Upsert `app_state.today`.
-2. For each active lease whose current period is on or after the start period: if `charges.by_lease_period` has no row for this `YYYY-MM`, insert a `scheduled` charge with a new numRef. Running twice inserts nothing new.
-3. Charges in scheduled, sent or expired with `graceEndDate < today` become `late`. Re-running finds none.
+2. Each active lease whose endDate is before today becomes `ended` and its open tenant link is revoked. For each other active lease whose current month's due date falls between startDate and endDate: if `charges.by_lease_period` has no row for this `YYYY-MM`, insert a `scheduled` charge with a new numRef. Running twice inserts nothing new.
+3. Charges in scheduled, sent or expired with `graceEndDate < today` become `late`, except when the lease is ended, the dueDate is after the lease's endDate, or the lease's bank account is not ACTIVE. Re-running finds none.
 4. Attempts that are `pending` with `expiresAt < now`, or `created` and older than 5 minutes, become `expired`. The charge moves to `expired` when it has no pending attempts and is not late.
 5. Pending invites past `expiresAt` become `expired`.
 
@@ -455,7 +466,7 @@ One flow for new and returning people (`convex/auth.ts`, `convex/lib/smsCode.ts`
   - `{ ok: false, reason: "CODIGO_INCORRECTO", attemptsLeft }`;
   - `{ ok: false, reason: "CODIGO_VENCIDO" }` when there is no open code: none requested, expired (10 min), already used, replaced, or burned by 5 wrong tries.
 - `auth.completeSignUp({ signupToken, name })`: within 30 minutes of verification and once only. It creates the user, links any `tenants` rows with that phone (sets `userId`) and returns `{ sessionToken, user }`.
-- **SMS modes** (`SMS_MODE`): `static` (the default, used for the demo) sends nothing, always issues `SMS_STATIC_CODE` (default `123456`) and returns it as `demoCode` (the app does not show it; the code is published on rentacuenta.com and in the submission). `live` is the production intent; no SMS provider is wired up yet, so `requestCode` refuses with `SMS_NO_DISPONIBLE` until one is. In static mode anyone who knows a phone number can sign in as that person, so static mode is for the demo deployment only.
+- **SMS modes** (`SMS_MODE`): `static` (the default, used for the demo) sends nothing, always issues `SMS_STATIC_CODE` (default `123456`) and returns it as `demoCode` (the app does not show it; the code is published on rentacuenta.com and in the submission). `live` is the production intent; no SMS provider is wired up yet, so `requestCode` refuses with `SMS_NO_DISPONIBLE` until one is. With `APP_ENV=prod` the mode is always `live`, whatever `SMS_MODE` says, so prod never accepts the static code or returns `demoCode`. In static mode anyone who knows a phone number can sign in as that person, so static mode is for the demo deployment only.
 - Codes are stored as SHA-256 of `PIN_PEPPER:sms:phone:code` and compared in constant time. The pepper keeps a database export from revealing codes; with 10^6 codes, 5 tries per code and 5 codes per hour, guessing stays impractical.
 - `isNewUser` tells anyone whether a phone has an account. That is accepted for now, as most SMS sign-in flows do the same.
 
@@ -489,7 +500,7 @@ These are 16 random bytes, base64url (128 bits), stored raw and looked up by ind
 
 | Token | Lifetime | Created by | Revoked by |
 | --- | --- | --- | --- |
-| Tenant web `/t/<token>` | until regenerated | lease creation | landlord "Generar nuevo enlace" (`tenantLinks.regenerate`) |
+| Tenant web `/t/<token>` | until regenerated or the lease ends | lease creation | landlord "Generar nuevo enlace" (`tenantLinks.regenerate`), or the lease ending |
 | Lender share `/r/<token>` | 30 days | tenant, with consent each time (`shareLinks.create({ consent: true })`) | tenant (`shareLinks.revoke`) |
 | Invite `/i/<token>` | 14 days | tenant (`invites.create`) | tenant (`invites.revoke`) |
 
@@ -592,7 +603,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: collecting rent
 | Screen | Functions |
 | --- | --- |
-| Cobros (in Inicio) | `charges.listForLandlord({ period })`: rows with unit, tenant name, amount, status badge and the latest attempt status. No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
+| Cobros (in Inicio) | `charges.listForLandlord({ period })`: `{ today, period, rows, overdue }`. `rows` are the month's charges with unit, tenant name, amount, status badge and the latest attempt status; `overdue` has the same shape and lists unpaid charges of active leases from earlier months, oldest due date first (always present, empty when none). No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
 | Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units), `charges.listForTenant()` (rentals you pay) |
 | Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |

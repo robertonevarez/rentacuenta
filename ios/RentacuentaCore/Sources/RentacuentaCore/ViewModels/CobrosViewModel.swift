@@ -52,11 +52,11 @@ public final class CobrosViewModel {
     if leases.isEmpty {
       let clabeInProgress = accounts.contains { $0.status.isUsable }
       let clabeActive = accounts.contains { $0.status == .active }
+      // During setup a rejected CLABE is explained here, next to "Agregar CLABE", not in an alert.
+      let failed = accounts.first { !$0.status.isUsable }
+      let clabeDetail = clabeInProgress ? (clabeActive ? nil : Messages.clabeValidation) : failed?.status.explanation
       return .setup([
-        SetupStep(
-          kind: .clabe, title: "Tu CLABE",
-          detail: clabeInProgress && !clabeActive ? Messages.clabeValidation : nil,
-          done: clabeInProgress),
+        SetupStep(kind: .clabe, title: "Tu CLABE", detail: clabeDetail, done: clabeInProgress),
         SetupStep(kind: .rental, title: "Tu primera renta", detail: nil, done: false),
       ])
     }
@@ -71,10 +71,19 @@ public final class CobrosViewModel {
     return steps.first { !$0.done }
   }
 
+  /// This month's charges; the summary and its bar count only these.
   public var rows: [ChargeRow] { page?.rows ?? [] }
 
-  /// "Por cobrar": every unpaid charge, earliest due date first, so late ones lead.
-  public var dueRows: [ChargeRow] { rows.filter { $0.status != .paid } }
+  /// Unpaid charges from earlier months, earliest due date first.
+  public var overdueRows: [ChargeRow] {
+    (page?.overdue ?? []).filter { $0.status != .paid }.sorted { $0.dueDate < $1.dueDate }
+  }
+
+  private var currentDueRows: [ChargeRow] { rows.filter { $0.status != .paid } }
+
+  /// "Por cobrar": earlier months' unpaid charges, then this month's, earliest due date first, so late
+  /// ones lead.
+  public var dueRows: [ChargeRow] { overdueRows + currentDueRows }
 
   /// "Pagado": this month's paid charges, most recent payment first.
   public var paidRows: [ChargeRow] {
@@ -82,7 +91,7 @@ public final class CobrosViewModel {
   }
 
   /// One segment per charge for the progress bar, paid ones first so it fills from the leading edge.
-  public var segments: [Bool] { paidRows.map { _ in true } + dueRows.map { _ in false } }
+  public var segments: [Bool] { paidRows.map { _ in true } + currentDueRows.map { _ in false } }
 
   /// Active leases with no charge this month, for example ones that start next month.
   public var upcomingLeases: [LeaseItem] {
@@ -95,37 +104,58 @@ public final class CobrosViewModel {
   public var totalCentavos: Int { rows.reduce(0) { $0 + $1.amountCentavos } }
   public var paidCentavos: Int { paidRows.reduce(0) { $0 + $1.amountCentavos } }
 
-  /// The newest account, since a retry creates a new row.
-  public var primaryAccount: BankAccount? { accounts?.first }
-
-  /// Cobros shows the bank account only when it needs attention: the newest one failed to register.
+  /// The account Cobros has to warn about, since rent can't reach it. With active leases, the first
+  /// one whose account CoDi rejected; with none, a rejected account only when no account is usable.
+  /// Never during setup, where the CLABE step explains it.
   public var accountProblem: BankAccount? {
-    guard let account = primaryAccount, !account.status.isUsable else { return nil }
-    return account
+    guard let accounts, let leases, content == .list else { return nil }
+    let active = leases.filter { $0.status == "active" }
+    if !active.isEmpty {
+      for lease in active {
+        let account = accounts.first { $0.id == lease.bankAccountId }
+        if let account, !(lease.bankAccountStatus ?? account.status).isUsable { return account }
+      }
+      return nil
+    }
+    guard !accounts.contains(where: { $0.status.isUsable }) else { return nil }
+    return accounts.first { !$0.status.isUsable }
+  }
+
+  /// "CoDi no aceptó la CLABE Cuenta de rentas •••• 5713." above "Agregar otra CLABE".
+  public var accountProblemMessage: String? {
+    accountProblem.map { "CoDi no aceptó la CLABE \($0.alias) \(CLABE.masked($0.clabe))." }
   }
 
   public func detail(for row: ChargeRow) -> RowDetail {
-    Self.detail(for: row, today: page?.today ?? MXDate.string(from: Date()))
+    Self.detail(for: row, today: page?.today ?? MXDate.string(from: Date()), period: page?.period)
   }
 
   public static func detail(for row: ChargeRow, today: String) -> RowDetail {
+    detail(for: row, today: today, period: nil)
+  }
+
+  /// A row from a month other than `period` names its month: "Depto 3 · octubre · 4 días tarde".
+  public static func detail(for row: ChargeRow, today: String, period: String?) -> RowDetail {
+    let label = period.map { $0 == row.period ? row.unitLabel : "\(row.unitLabel) · \(MXDate.monthName(row.period))" }
+      ?? row.unitLabel
     if row.status == .paid {
       let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
-      return RowDetail(text: "\(row.unitLabel) · \(row.paidVia == "declared" ? "pagado sin CoDi" : when)", isLate: false)
+      return RowDetail(text: "\(label) · \(row.paidVia == "declared" ? "pagado sin CoDi" : when)", isLate: false)
     }
     let days = MXDate.days(from: row.dueDate, to: today)
     // An expired CoDi request is still inside the grace period; only "late" is overdue.
     if row.status == .late {
       let late = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
-      return RowDetail(text: "\(row.unitLabel) · \(late)", isLate: true)
+      return RowDetail(text: "\(label) · \(late)", isLate: true)
     }
-    if days == 0 { return RowDetail(text: "\(row.unitLabel) · vence hoy", isLate: false) }
+    if days == 0 { return RowDetail(text: "\(label) · vence hoy", isLate: false) }
     let verb = days > 0 ? "venció" : "vence"
-    return RowDetail(text: "\(row.unitLabel) · \(verb) el \(MXDate.short(row.dueDate))", isLate: false)
+    return RowDetail(text: "\(label) · \(verb) el \(MXDate.short(row.dueDate))", isLate: false)
   }
 
   public func start() {
     guard !queries.isRunning else { return }
+    errorMessage = nil
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.fail($0) }
     queries.add(api.charges(token: token, period: nil), onValue: { [weak self] in self?.page = $0 }, onError: fail)

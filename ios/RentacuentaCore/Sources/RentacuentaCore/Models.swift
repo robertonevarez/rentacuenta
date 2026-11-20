@@ -194,11 +194,25 @@ public struct ChargesPage: Decodable, Sendable, Equatable {
   public let today: String
   public let period: String
   public let rows: [ChargeRow]
+  /// Unpaid charges from earlier months on active leases, earliest due date first.
+  public let overdue: [ChargeRow]
 
-  public init(today: String, period: String, rows: [ChargeRow]) {
+  public init(today: String, period: String, rows: [ChargeRow], overdue: [ChargeRow] = []) {
     self.today = today
     self.period = period
     self.rows = rows
+    self.overdue = overdue
+  }
+
+  enum CodingKeys: String, CodingKey { case today, period, rows, overdue }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    today = try c.decode(String.self, forKey: .today)
+    period = try c.decode(String.self, forKey: .period)
+    rows = try c.decode([ChargeRow].self, forKey: .rows)
+    // Older backends don't send it.
+    overdue = try c.decodeIfPresent([ChargeRow].self, forKey: .overdue) ?? []
   }
 }
 
@@ -282,7 +296,7 @@ public enum BankAccountStatus: String, Decodable, Sendable {
     case .registering: return "Estamos registrando tu CLABE con CoDi."
     case .pending, .processing: return Messages.clabeValidation
     case .active: return "Lista para recibir pagos con CoDi."
-    case .registerFailed, .error: return "CoDi no aceptó esta CLABE. Agrega otra."
+    case .registerFailed, .error: return "CoDi no aceptó esta CLABE."
     }
   }
 
@@ -336,15 +350,18 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
   public let tenantPhone: String
   public let bankAccountId: String
   public let bankAccountAlias: String
+  /// The status of the account the rent goes to; nil when the backend doesn't send it.
+  public let bankAccountStatus: BankAccountStatus?
   public let rentCentavos: Int
   public let dueDay: Int
   public let startDate: String
+  public let endDate: String?
   public let status: String
 
   public init(
     id: String, unitId: String, unitLabel: String, tenantId: String, tenantName: String, tenantPhone: String = "",
-    bankAccountId: String, bankAccountAlias: String = "", rentCentavos: Int, dueDay: Int, startDate: String,
-    status: String = "active"
+    bankAccountId: String, bankAccountAlias: String = "", bankAccountStatus: BankAccountStatus? = nil,
+    rentCentavos: Int, dueDay: Int, startDate: String, endDate: String? = nil, status: String = "active"
   ) {
     self.id = id
     self.unitId = unitId
@@ -354,15 +371,17 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
     self.tenantPhone = tenantPhone
     self.bankAccountId = bankAccountId
     self.bankAccountAlias = bankAccountAlias
+    self.bankAccountStatus = bankAccountStatus
     self.rentCentavos = rentCentavos
     self.dueDay = dueDay
     self.startDate = startDate
+    self.endDate = endDate
     self.status = status
   }
 
   enum CodingKeys: String, CodingKey {
-    case id = "_id", unitId, unitLabel, tenantId, tenantName, tenantPhone, bankAccountId, bankAccountAlias, rentCentavos,
-      dueDay, startDate, status
+    case id = "_id", unitId, unitLabel, tenantId, tenantName, tenantPhone, bankAccountId, bankAccountAlias,
+      bankAccountStatus, rentCentavos, dueDay, startDate, endDate, status
   }
 
   public init(from decoder: Decoder) throws {
@@ -375,9 +394,11 @@ public struct LeaseItem: Decodable, Sendable, Equatable, Identifiable {
     tenantPhone = try c.decodeIfPresent(String.self, forKey: .tenantPhone) ?? ""
     bankAccountId = try c.decode(String.self, forKey: .bankAccountId)
     bankAccountAlias = try c.decodeIfPresent(String.self, forKey: .bankAccountAlias) ?? ""
+    bankAccountStatus = try c.decodeIfPresent(String.self, forKey: .bankAccountStatus).flatMap(BankAccountStatus.init)
     rentCentavos = try c.wireInt(.rentCentavos)
     dueDay = try c.wireInt(.dueDay)
     startDate = try c.decode(String.self, forKey: .startDate)
+    endDate = try c.decodeIfPresent(String.self, forKey: .endDate)
     status = try c.decode(String.self, forKey: .status)
   }
 }

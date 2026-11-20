@@ -144,16 +144,64 @@ describe("register CLABE", () => {
     expect(calls.every((c) => c.includes("https://api.pey.mx/"))).toBe(true);
   });
 
-  test("ACTIVE and ERROR are terminal for polled updates", async () => {
+  test("polled updates: ACTIVE can only fall to ERROR, and ERROR is terminal", async () => {
     const t = setup();
     const user = await signUp(t);
     const id = await register(t, user.token);
     await runDueNow(t);
-    await t.mutation(internal.bankAccounts.applyStatus, { bankAccountId: id, codiStatus: "PROCESSING" });
-    await t.mutation(internal.bankAccounts.applyStatus, { bankAccountId: id, codiStatus: "ACTIVE" });
-    expect(
-      await t.mutation(internal.bankAccounts.applyStatus, { bankAccountId: id, codiStatus: "ERROR" }),
-    ).toBe(false);
+    const apply = (codiStatus: "PENDING" | "PROCESSING" | "ACTIVE" | "ERROR") =>
+      t.mutation(internal.bankAccounts.applyStatus, { bankAccountId: id, codiStatus });
+    await apply("PROCESSING");
+    await apply("ACTIVE");
+    expect(await apply("PENDING")).toBe(false);
     expect((await account(t, id))!.status).toBe("ACTIVE");
+    expect(await apply("ERROR")).toBe(true);
+    expect(await apply("ACTIVE")).toBe(false);
+    expect((await account(t, id))!.status).toBe("ERROR");
+  });
+
+  test("the poll rechecks live ACTIVE accounts that leases use and fails stuck registrations", async () => {
+    const t = setup();
+    testEnv.PEY_MODE = "live";
+    testEnv.PEY_API_KEY = "test-key-not-real";
+    const peyIds = ["01AAAAAAAAAAAAAAAAAAAAAAB1", "01AAAAAAAAAAAAAAAAAAAAAAB2"];
+    const calls: string[] = [];
+    let registered = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${new URL(url).pathname}`);
+      if (init?.method === "POST") return jsonResponse(200, { id: peyIds[registered++], codiStatus: "ACTIVE" });
+      return jsonResponse(200, { id: peyIds[0], codiStatus: "ERROR", errorMessage: "Cuenta cancelada" });
+    });
+    const user = await signUp(t);
+    const used = await register(t, user.token);
+    await runDueNow(t);
+    const unused = await register(t, user.token);
+    await runDueNow(t);
+    const unitId = await t.mutation(api.units.create, { sessionToken: user.token, label: "Depto" });
+    const tenantId = await t.mutation(api.tenants.create, { sessionToken: user.token, name: "Ana", phone: "5512340000" });
+    await t.mutation(api.leases.create, {
+      sessionToken: user.token,
+      unitId,
+      tenantId,
+      bankAccountId: used,
+      rentCentavos: 1,
+      dueDay: 20,
+      startDate: "2026-11-17",
+    });
+    const stuck = await register(t, user.token);
+
+    calls.length = 0;
+    expect(await t.action(internal.bankAccounts.pollPending, {})).toEqual({ checked: 1, total: 1 });
+    expect(calls).toEqual([`GET /bank-account/${peyIds[0]}`]);
+    expect((await account(t, used))!.status).toBe("ERROR");
+    expect((await account(t, unused))!.status).toBe("ACTIVE");
+    expect((await account(t, stuck))!.status).toBe("REGISTERING");
+
+    vi.setSystemTime(NOW + 10 * 60_000 + 1000);
+    await t.action(internal.bankAccounts.pollPending, {});
+    expect((await account(t, stuck))!.status).toBe("REGISTER_FAILED");
+    const listed = await t.query(api.bankAccounts.listMine, { sessionToken: user.token });
+    expect(listed.map((a) => a.status)).toEqual(["REGISTER_FAILED", "ACTIVE", "ERROR"]);
+    for (const row of listed) expect(row).not.toHaveProperty("errorMessage");
   });
 });

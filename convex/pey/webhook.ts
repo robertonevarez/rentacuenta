@@ -71,6 +71,11 @@ async function handlePayment(
     await record("other_env", { peyTransactionId: transactionId });
     return "other_env";
   }
+  const amountCentavos = Math.round(Number(payload.amount) * 100);
+  if (!Number.isFinite(amountCentavos) || amountCentavos <= 0) {
+    await record("error", { peyTransactionId: transactionId });
+    return "error";
+  }
 
   const bankAccountPeyId = str(payload.bankAccountId);
   let attempt: Doc<"payment_attempts"> | null;
@@ -112,7 +117,6 @@ async function handlePayment(
     }
   }
 
-  const amountCentavos = Math.round(Number(payload.amount) * 100);
   const datePaidSeconds = Number(payload.datePaid);
   const datePaid = Number.isFinite(datePaidSeconds) && datePaidSeconds > 0 ? datePaidSeconds * 1000 : Date.now();
   const isDuplicate = charge?.status === "paid";
@@ -137,10 +141,10 @@ async function handlePayment(
   });
   await ctx.db.patch(eventId, { paymentId });
 
-  if (attempt && attempt.status !== "paid") {
-    await ctx.db.patch(attempt._id, { status: "paid", paidAt: datePaid });
-  }
   if (charge && !isDuplicate && !amountMismatch) {
+    if (attempt && attempt.status !== "paid") {
+      await ctx.db.patch(attempt._id, { status: "paid", paidAt: datePaid });
+    }
     const paidDate = mexicoDate(datePaid);
     await ctx.db.patch(charge._id, {
       status: "paid",
@@ -191,11 +195,19 @@ export const process = internalMutation({
         await record("ignored");
         return { outcome: "ignored" };
       }
-      if (str(payload.codiStatus) === "ACTIVE" && (account.status === "PENDING" || account.status === "PROCESSING")) {
+      const codiStatus = str(payload.codiStatus);
+      const inProgress = account.status === "PENDING" || account.status === "PROCESSING";
+      if (codiStatus === "ACTIVE" && inProgress) {
         await ctx.db.patch(account._id, {
           status: "ACTIVE",
           activatedAt: Date.now(),
           errorMessage: undefined,
+        });
+      } else if (codiStatus === "ERROR" && (inProgress || account.status === "ACTIVE")) {
+        await ctx.db.patch(account._id, {
+          status: "ERROR",
+          errorMessage: str(payload.errorMessage) ?? "Error de registro en CoDi",
+          lastCheckedAt: Date.now(),
         });
       }
       await record("bank_account_updated");

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
 import { assertOwned, requireUser } from "./lib/auth";
 import { storedToday } from "./lib/appState";
 import { badgeFor } from "./lib/status";
@@ -19,7 +19,50 @@ function projectHistory(charge: Doc<"charges">) {
   };
 }
 
-/** Landlord home ("Cobros"). Never includes score data. */
+async function projectRow(ctx: QueryCtx, charge: Doc<"charges">) {
+  const lease = await ctx.db.get(charge.leaseId);
+  const [unit, tenant, latestAttempt] = await Promise.all([
+    lease ? ctx.db.get(lease.unitId) : null,
+    ctx.db.get(charge.tenantId),
+    ctx.db
+      .query("payment_attempts")
+      .withIndex("by_charge", (q) => q.eq("chargeId", charge._id))
+      .order("desc")
+      .first(),
+  ]);
+  return {
+    row: {
+      _id: charge._id,
+      leaseId: charge.leaseId,
+      unitLabel: unit?.label ?? "",
+      tenantName: tenant?.name ?? "",
+      period: charge.period,
+      dueDate: charge.dueDate,
+      amountCentavos: charge.amountCentavos,
+      status: charge.status,
+      paidVia: charge.paidVia,
+      paidDate: charge.paidDate,
+      badge: badgeFor(charge),
+      latestAttempt: latestAttempt
+        ? { _id: latestAttempt._id, kind: latestAttempt.kind, status: latestAttempt.status }
+        : null,
+    },
+    leaseActive: lease?.status === "active",
+  };
+}
+
+type Row = Awaited<ReturnType<typeof projectRow>>["row"];
+
+const byDueThenUnit = (a: Row, b: Row) =>
+  a.dueDate.localeCompare(b.dueDate) || a.unitLabel.localeCompare(b.unitLabel, "es");
+
+const UNPAID_STATUSES = ["scheduled", "sent", "expired", "late"] as const;
+
+/**
+ * Landlord home ("Cobros"). `rows` is the shown month only (its totals are computed from them);
+ * `overdue` is every unpaid charge of an active lease from an earlier month, oldest first.
+ * Never includes score data.
+ */
 export const listForLandlord = query({
   args: { sessionToken: v.string(), period: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -30,41 +73,27 @@ export const listForLandlord = query({
       .query("charges")
       .withIndex("by_landlord_period", (q) => q.eq("landlordId", user._id).eq("period", period))
       .collect();
-    const rows = await Promise.all(
-      charges.map(async (charge) => {
-        const lease = await ctx.db.get(charge.leaseId);
-        const [unit, tenant, latestAttempt] = await Promise.all([
-          lease ? ctx.db.get(lease.unitId) : null,
-          ctx.db.get(charge.tenantId),
-          ctx.db
-            .query("payment_attempts")
-            .withIndex("by_charge", (q) => q.eq("chargeId", charge._id))
-            .order("desc")
-            .first(),
-        ]);
-        return {
-          _id: charge._id,
-          leaseId: charge.leaseId,
-          unitLabel: unit?.label ?? "",
-          tenantName: tenant?.name ?? "",
-          period: charge.period,
-          dueDate: charge.dueDate,
-          amountCentavos: charge.amountCentavos,
-          status: charge.status,
-          paidVia: charge.paidVia,
-          paidDate: charge.paidDate,
-          badge: badgeFor(charge),
-          latestAttempt: latestAttempt
-            ? { _id: latestAttempt._id, kind: latestAttempt.kind, status: latestAttempt.status }
-            : null,
-        };
-      }),
-    );
-    rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.unitLabel.localeCompare(b.unitLabel, "es"));
-    return { today, period, rows };
+    const rows = (await Promise.all(charges.map((c) => projectRow(ctx, c)))).map((r) => r.row);
+    rows.sort(byDueThenUnit);
+
+    const earlier = [];
+    for (const status of UNPAID_STATUSES) {
+      earlier.push(
+        ...(await ctx.db
+          .query("charges")
+          .withIndex("by_landlord_status_period", (q) =>
+            q.eq("landlordId", user._id).eq("status", status).lt("period", period),
+          )
+          .collect()),
+      );
+    }
+    const overdue = (await Promise.all(earlier.map((c) => projectRow(ctx, c))))
+      .filter((r) => r.leaseActive)
+      .map((r) => r.row);
+    overdue.sort(byDueThenUnit);
+    return { today, period, rows, overdue };
   },
 });
-
 /** Rental detail: the lease's last 12 charges, newest first. */
 export const listForLease = query({
   args: { sessionToken: v.string(), leaseId: v.id("leases") },

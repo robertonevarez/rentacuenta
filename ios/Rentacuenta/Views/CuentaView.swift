@@ -51,23 +51,23 @@ struct CuentaView: View {
   }
 
   @ViewBuilder private var bankSection: some View {
-    let list = accounts.accounts ?? []
     Section {
-      ForEach(list) { account in
-        BankAccountRow(account: account)
+      ForEach(accounts.accounts ?? []) { account in
+        BankAccountRow(account: account, showsExplanation: true)
           .accessibilityIdentifier("account.status")
           .canvasRows()
       }
-      Button(list.isEmpty ? "Agregar CLABE" : "Agregar otra CLABE") { addsClabe = true }
-        .buttonFont()
-        .accessibilityIdentifier("cuenta.addClabe")
-        .canvasRows()
+      // Until the accounts arrive the label can't tell "Agregar CLABE" from "Agregar otra CLABE".
+      if let list = accounts.accounts {
+        Button(list.isEmpty ? "Agregar CLABE" : "Agregar otra CLABE") { addsClabe = true }
+          .buttonFont()
+          .accessibilityIdentifier("cuenta.addClabe")
+          .canvasRows()
+      }
     } header: {
       SectionLabel("Cuenta para cobrar")
     } footer: {
-      if let account = list.first {
-        HelpText(account.status.explanation)
-      }
+      ErrorText(message: accounts.errorMessage)
     }
   }
 

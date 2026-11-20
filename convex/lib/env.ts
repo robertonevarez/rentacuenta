@@ -16,8 +16,12 @@ export function oneCentavoOnly(): boolean {
 
 export type SmsMode = "static" | "live";
 
-/** "static" (the default) sends no SMS and accepts one fixed code, for the demo. */
+/**
+ * "static" (the default) sends no SMS and accepts one fixed code, for the demo. Prod is always
+ * "live", whatever SMS_MODE says, so a missing or stray setting can't open every account.
+ */
 export function smsMode(): SmsMode {
+  if (appEnv() === "prod") return "live";
   return env.SMS_MODE === "live" ? "live" : "static";
 }
 

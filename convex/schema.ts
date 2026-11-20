@@ -164,6 +164,7 @@ export default defineSchema({
   })
     .index("by_lease_period", ["leaseId", "period"])
     .index("by_landlord_period", ["landlordId", "period"])
+    .index("by_landlord_status_period", ["landlordId", "status", "period"])
     .index("by_tenant", ["tenantId", "dueDate"])
     .index("by_status_due", ["status", "dueDate"])
     .index("by_due", ["dueDate"])
