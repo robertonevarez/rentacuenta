@@ -24,7 +24,11 @@ export type ErrorCode =
   | "SOLICITUD_PENDIENTE"
   | "CELULAR_NO_PERMITIDO"
   | "MONTO_NO_PERMITIDO"
-  | "RENTA_TERMINADA";
+  | "RENTA_TERMINADA"
+  | "CONSENTIMIENTO_REQUERIDO"
+  | "SIN_HISTORIAL"
+  | "NO_DECLARADO"
+  | "INVITACION_NO_DISPONIBLE";
 
 export function appError(code: ErrorCode): ConvexError<ErrorCode> {
   return new ConvexError(code);

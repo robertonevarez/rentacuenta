@@ -90,6 +90,33 @@ export const listForLandlord = query({
     return { today, period, rows, overdue };
   },
 });
+/**
+ * Charge detail for its landlord: the Cobros row plus the active declaration, if any ("Pagado · sin
+ * CoDi"), so the app can show the method and offer "Deshacer".
+ */
+export const getForLandlord = query({
+  args: { sessionToken: v.string(), chargeId: v.id("charges") },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.sessionToken);
+    const charge = assertOwned(await ctx.db.get(args.chargeId), user);
+    const { row, leaseActive } = await projectRow(ctx, charge);
+    const declarations = await ctx.db
+      .query("declared_payments")
+      .withIndex("by_charge", (q) => q.eq("chargeId", charge._id))
+      .collect();
+    const active = charge.paidVia === "declared" ? declarations.find((d) => d.undoneAt === undefined) : undefined;
+    return {
+      ...row,
+      leaseActive,
+      graceEndDate: charge.graceEndDate,
+      daysLate: charge.daysLate,
+      declared: active
+        ? { paidDate: active.paidDate, method: active.method, note: active.note, declaredAt: active.declaredAt }
+        : null,
+    };
+  },
+});
+
 /** Rental detail: the lease's last 12 charges, newest first. */
 export const listForLease = query({
   args: { sessionToken: v.string(), leaseId: v.id("leases") },

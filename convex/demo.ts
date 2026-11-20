@@ -1,14 +1,15 @@
 import { v } from "convex/values";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, internalQuery, type MutationCtx } from "./_generated/server";
 import { setState, storedToday } from "./lib/appState";
 import { nextNumRef } from "./lib/charges";
 import { newUrlToken, randomBytes, ulidLike } from "./lib/crypto";
-import { peyMode } from "./lib/env";
+import { peyMode, publicWebUrl } from "./lib/env";
 import { appError } from "./lib/errors";
-import { GRACE_DAYS, addDays, daysBetween, dueDateFor, isValidDate, periodOf } from "./lib/time";
+import { GRACE_DAYS, addDays, addMonths, daysBetween, dueDateFor, isValidDate, periodOf } from "./lib/time";
 import { isValidPhone, normalizePhone } from "./lib/validation";
 import { fakeId } from "./pey/fake";
+import { SHARE_CONSENT_TEXT_VERSION, SHARE_LINK_TTL_MS } from "./shareLinks";
 
 /**
  * Demo data for the dev deployment and the stage: landlord Carlos Ramírez with five rentals, each
@@ -119,11 +120,6 @@ export function demoPlans(demoDate: string): ScenarioPlan[] {
   ];
 }
 
-function shiftPeriod(period: string, months: number): string {
-  const index = Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1 + months;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-}
-
 /** An instant on `date` between 08:00 and 20:59 Mexico City time (UTC-6). */
 function instantOn(date: string, seed: number): number {
   const hour = 8 + (seed % 13);
@@ -163,7 +159,7 @@ async function insertCharges(
 ) {
   const period = periodOf(demoDate);
   for (const [i, month] of plan.months.entries()) {
-    const chargePeriod = shiftPeriod(period, month.offset);
+    const chargePeriod = addMonths(period, month.offset);
     const dueDate = dueDateFor(chargePeriod, plan.dueDay);
     const graceEndDate = addDays(dueDate, GRACE_DAYS);
     const amountCentavos = month.demoLive && peyMode() === "live" ? 1 : lease.rentCentavos;
@@ -261,7 +257,7 @@ async function seedDemo(ctx: MutationCtx, demoDate: string, anaPhone: string) {
     seeded: true,
   });
 
-  const startDate = `${shiftPeriod(periodOf(demoDate), -13)}-01`;
+  const startDate = `${addMonths(periodOf(demoDate), -13)}-01`;
   const plans = demoPlans(demoDate);
   for (const plan of plans) {
     const spec = DEMO_TENANTS[plan.key];
@@ -302,6 +298,18 @@ async function seedDemo(ctx: MutationCtx, demoDate: string, anaPhone: string) {
     });
     await insertCharges(ctx, (await ctx.db.get(leaseId))!, plan, demoDate, peyBankAccountId);
   }
+  // Ana's lender link, so /r/<token> has real data on dev (see `links` below).
+  await ctx.db.insert("share_links", {
+    tenantUserId: tenantUserIds.get("ana")!,
+    token: newUrlToken(),
+    label: "Demo",
+    consentAt: now,
+    consentTextVersion: SHARE_CONSENT_TEXT_VERSION,
+    createdAt: now,
+    expiresAt: now + SHARE_LINK_TTL_MS,
+    viewCount: 0,
+    seeded: true,
+  });
   return {
     demoDate,
     landlordId,
@@ -405,5 +413,43 @@ export const reset = internalMutation({
     const deleted = await deleteDemo(ctx);
     if (await demoExists(ctx, anaPhone)) throw new Error("Demo rows remain after the reset delete");
     return { deleted, ...(await seedDemo(ctx, demoDate, anaPhone)) };
+  },
+});
+
+/**
+ * Internal only. The demo's web links for checking the pages on a deployment:
+ * `npx convex run demo:links '{}'` gives Ana's tenant page (/t) and lender report (/r) URLs.
+ */
+export const links = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const ana = (await ctx.db.query("users").collect()).find((u) => u.seeded && u.name === DEMO_TENANTS.ana.name);
+    if (!ana) return null;
+    const tenant = await ctx.db
+      .query("tenants")
+      .withIndex("by_user", (q) => q.eq("userId", ana._id))
+      .first();
+    const tenantLink = tenant
+      ? (
+          await ctx.db
+            .query("tenant_links")
+            .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+            .collect()
+        ).find((l) => l.revokedAt === undefined)
+      : undefined;
+    const shareLink = (
+      await ctx.db
+        .query("share_links")
+        .withIndex("by_tenant_user", (q) => q.eq("tenantUserId", ana._id))
+        .order("desc")
+        .collect()
+    ).find((l) => l.revokedAt === undefined && l.expiresAt > Date.now());
+    const base = publicWebUrl();
+    return {
+      tenantToken: tenantLink?.token ?? null,
+      tenantUrl: tenantLink ? `${base}/t/${tenantLink.token}` : null,
+      shareToken: shareLink?.token ?? null,
+      reportUrl: shareLink ? `${base}/r/${shareLink.token}` : null,
+    };
   },
 });

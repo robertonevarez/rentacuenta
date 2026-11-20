@@ -4,7 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import * as demo from "./demo";
 import { DEMO_LANDLORD, DEMO_TENANTS, type DemoTenantKey } from "./demo";
 import { testEnv } from "./test.env";
-import { landlordWithLease, setup, signIn, type TestConvex } from "./test.helpers";
+import { landlordWithLease, routeFetchToTest, setup, signIn, type TestConvex } from "./test.helpers";
 
 const D = "2026-11-15";
 
@@ -14,8 +14,15 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   delete testEnv.PEY_MODE;
 });
+
+/** Runs what is scheduled for now (the Pey action, a simulated webhook) but not later expiries. */
+async function runNow(t: TestConvex) {
+  vi.advanceTimersByTime(2_000);
+  await t.finishInProgressScheduledFunctions();
+}
 
 async function leaseOf(t: TestConvex, key: DemoTenantKey) {
   return await t.run(async (ctx) => {
@@ -356,5 +363,90 @@ describe("demo seed", () => {
       const sofiaAll = await leaseOf(t, "sofia");
       expect(sofiaAll.charges.at(-2)?.status, date).toBe("late");
     }
+  });
+});
+
+describe("demo score, end to end", () => {
+  async function liveChargeId(t: TestConvex) {
+    const { charges } = await leaseOf(t, "ana");
+    return charges.find((c) => c.demoLive)!._id;
+  }
+
+  test("79.8 Bueno after the seed; a CoDi payment on the due date gives 83.0 Excelente", async () => {
+    const t = setup();
+    vi.stubGlobal("fetch", routeFetchToTest(t));
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const ana = await signIn(t, DEMO_TENANTS.ana.phone);
+    const carlos = await signIn(t, DEMO_LANDLORD.phone);
+    const before = await t.query(api.score.mine, { sessionToken: ana });
+    expect(before).toMatchObject({
+      today: D,
+      hasRentals: true,
+      score: 79.8,
+      tier: "Bueno",
+      monthsCounted: 12,
+      onTimeMonths: 11,
+      streakMonths: 11,
+      totalDaysLate: 4,
+    });
+    expect(before.months[0]).toMatchObject({ period: "2026-10", periodLabel: "octubre 2026", onTime: true, daysLate: 0 });
+    const links = (await t.query(internal.demo.links, {}))!;
+    expect(links.reportUrl).toBe(`https://rentacuenta.com/r/${links.shareToken}`);
+    expect(links.tenantUrl).toBe(`https://rentacuenta.com/t/${links.tenantToken}`);
+    expect(await t.query(api.reports.byToken, { token: links.shareToken! })).toMatchObject({ score: 79.8, tier: "Bueno" });
+
+    const { attemptId } = await t.mutation(api.payments.cobrarAhora, {
+      sessionToken: carlos,
+      chargeId: await liveChargeId(t),
+      kind: "push",
+    });
+    await runNow(t);
+    await t.mutation(api.devtools.simulatePayment, { sessionToken: carlos, attemptId });
+    await runNow(t);
+    const after = await t.query(api.score.mine, { sessionToken: ana });
+    expect(after).toMatchObject({ score: 83, tier: "Excelente", monthsCounted: 13, onTimeMonths: 12, streakMonths: 12 });
+    expect(after.months[0]).toMatchObject({ period: "2026-11", paidDate: D, onTime: true, daysLate: 0 });
+    expect(await t.query(api.reports.byToken, { token: links.shareToken! })).toMatchObject({
+      score: 83,
+      tier: "Excelente",
+      monthsCounted: 13,
+    });
+  });
+
+  test("paid through the tenant's own push one day late: 82.9", async () => {
+    const t = setup();
+    vi.stubGlobal("fetch", routeFetchToTest(t));
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const ana = await signIn(t, DEMO_TENANTS.ana.phone);
+    vi.setSystemTime(Date.UTC(2026, 10, 16, 18, 0, 0));
+    const { attemptId } = await t.mutation(api.payments.pagarPush, { sessionToken: ana, chargeId: await liveChargeId(t) });
+    await runNow(t);
+    await t.mutation(api.devtools.simulatePayment, { sessionToken: ana, attemptId });
+    await runNow(t);
+    expect(await t.query(api.score.mine, { sessionToken: ana })).toMatchObject({ score: 82.9, totalDaysLate: 5 });
+  });
+
+  test("a landlord without rentals of their own has no score", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const carlos = await signIn(t, DEMO_LANDLORD.phone);
+    expect(await t.query(api.score.mine, { sessionToken: carlos })).toMatchObject({
+      hasRentals: false,
+      score: null,
+      tier: "En construcción",
+      components: [],
+      months: [],
+    });
+  });
+
+  test("reset replaces the seeded share link", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const first = (await t.query(internal.demo.links, {}))!;
+    await t.mutation(internal.demo.reset, { demoDate: D });
+    const second = (await t.query(internal.demo.links, {}))!;
+    expect(second.shareToken).not.toBe(first.shareToken);
+    expect(await t.query(api.reports.byToken, { token: first.shareToken! })).toEqual({ status: "unavailable" });
+    expect(await t.run(async (ctx) => (await ctx.db.query("share_links").collect()).length)).toBe(1);
   });
 });

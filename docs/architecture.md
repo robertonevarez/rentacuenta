@@ -239,6 +239,8 @@ A key-value table. `key` (string), `value` (string), `updatedAt`. Index: `by_key
 | scheduled, sent, expired, late | paid (`paidVia: declared`) | `declared.declare` | landlord |
 | paid (declared) | previous computed status | `declared.undo` | landlord |
 
+As built (milestone 3): `declared.declare` is refused with `YA_PAGADO` on any paid charge (CoDi or already declared) and with `SOLICITUD_PENDIENTE` while any request (push or QR) is open, because that request could still be paid through CoDi. `declared.undo` computes the status the way the midnight job would: `late` when graceEndDate < today and the tenant could have paid (lease active, due date not after its end date, account ACTIVE), else `expired` when the charge has a pending or expired attempt, else `scheduled`. A CoDi payment that reaches a declared charge is stored as a hidden duplicate (the charge is already paid).
+
 Additional rules:
 
 - A charge is created only for a month whose due date falls between the lease's startDate and endDate (both inclusive).
@@ -298,6 +300,8 @@ Expired and revoked links render a neutral "Este enlace ya no está disponible" 
 | active | revoked | the lease ends (`leases.end` with an end date today or earlier, or the midnight job passing a future end date) |
 
 Revocation is per lease: a tenant's links for their other leases stay valid.
+
+As built (milestone 3): `tenantLinks.regenerate` also works on an ended lease, so the landlord can give the tenant a page to pay the charges the lease covered (due on or before its end date, decided 2026-11-20). Ending the lease still revokes the open link.
 
 ### Invite
 
@@ -511,7 +515,11 @@ Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`
 | `SOLICITUD_PENDIENTE` | a push is already open (created, or pending and unexpired) for the charge |
 | `CELULAR_NO_PERMITIDO` | live push to a phone that is not on the allow-list |
 | `MONTO_NO_PERMITIDO` | live request refused by an amount guard (over $100, one-centavo mode, test CLABE, invalid amount) |
-| `RENTA_TERMINADA` | the lease is not active (`cobrarAhora`), or ended before the charge's due date (`pagarPush`) |
+| `RENTA_TERMINADA` | the lease is not active (`cobrarAhora`), or ended before the charge's due date (`pagarPush`, `tenantPage.pagarPush`, `tenantPage.pagarQr`) |
+| `CONSENTIMIENTO_REQUERIDO` | `shareLinks.create` without `consent: true` |
+| `SIN_HISTORIAL` | `shareLinks.create` while no month counts toward the score yet (nothing to show a lender) |
+| `NO_DECLARADO` | `declared.undo` on a charge that is not paid with `paidVia: "declared"` |
+| `INVITACION_NO_DISPONIBLE` | `invites.accept`, `decline` or `revoke` on an invite that is no longer pending (accepted, declined, revoked or expired) |
 
 `CUENTA_NO_VALIDA` is also thrown by `cobrarAhora` and `pagarPush` when the lease's account is not ACTIVE or not the landlord's.
 - `auth.logOut` deletes the session row.
@@ -540,7 +548,7 @@ Random bytes come from `crypto.getRandomValues`, which works inside mutations (v
 | internal functions | not callable from clients (https://docs.convex.dev/functions/internal-functions) |
 
 ### Privacy rules (enforced in the projections and tested)
-- The score is computed only in `score.mine` (tenant), `reports.byToken` and `reports.sample`. No landlord query and no `/t` query imports `lib/score.ts`. The tenant web page does not show the score either, because the landlord holds that link.
+- The score is computed only in `score.mine` (tenant), `reports.byToken` and `reports.sample`; `shareLinks.create` (tenant) also computes it, only to refuse a link while no month counts. The database loader is `convex/lib/tenantScore.ts`. No landlord query and no `/t` query imports `lib/score.ts` or `lib/tenantScore.ts`, directly or through another module (`convex/privacy.test.ts` walks the import graph). The tenant web page does not show the score either, because the landlord holds that link.
 - The lender report projection contains:
   - the tenant's display name;
   - the score, tier and component breakdown;
@@ -633,6 +641,7 @@ These numbers were checked with a throwaway calculation using exact fractions. T
 - Every paid seeded charge has `paidVia: "codi"`, `paidAt` (between 08:00 and 21:00 Mexico City time on `paidDate`), `paidDate`, `daysLate` and `paidPaymentId`, and a matching `payments` row with `type: "seed"`, `matchedBy: "none"`, `peyTransactionId` `seed_<ULID>`, a SPEI-style `trackingKey` (`MBAN0100` + paid date + 6 digits) and the account's `bankAccountPeyId`, so `receipts.get` works for them. There are no seeded attempts, so those receipts have no `codiFolio`. numRefs come from `nextNumRef`.
 - Every row the seed writes has `seeded: true`. `sessions` has no `seeded` field: the reset finds them through the seeded users.
 - The bank account is fake even on a live deployment. For a real stage payment, Carlos registers a real CLABE and the lease is moved to it with `leases.update` (or the seed is changed to use that account).
+- The seed also writes one lender share link for Ana (`label: "Demo"`, `seeded: true`, 30 days from the seed), so `/r/<token>` has real data on dev. `npx convex run demo:links '{}'` prints Ana's tenant page and lender report tokens and URLs (`internal.demo.links`).
 - `seed` is idempotent: when the demo phones already belong to seeded users it returns `{ alreadySeeded: true }` and writes nothing. It refuses (throws) when a non-seeded account holds one of the demo phones. `reset` is the way to re-run it.
 - `reset` deletes, in one transaction: every `seeded` row; the demo live charge; every charge of a seeded landlord, with its attempts, payments and declared payments (including ones made during the demo); the rows a seeded user created during the demo (units, tenants, leases, tenant links, bank accounts, share links, invites); the seeded users' sessions and SMS codes; and the seeded users. Tenant rows of other landlords linked to a seeded user are unlinked (`userId` cleared), not deleted. `webhook_events` are kept as a log. It then seeds again.
 
@@ -658,9 +667,9 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
 | "Cobrar ahora" sheet (full sheet) | `payments.cobrarAhora({ chargeId, kind })`: "Enviar a su celular" (`push`) or "Mostrar código QR" (`qr`, shown on the landlord's phone for the tenant to scan in person). Returns `{ attemptId }`; then `attempts.get({ attemptId })` (query) |
-| Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
+| Charge detail | `charges.getForLandlord` (with the active declaration), `declared.declare`, `declared.undo`, `receipts.get` |
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
-| Tenants and leases | `tenants.list`, `tenants.create`, `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
+| Tenants and leases | `tenants.list`, `tenants.create`, `tenants.update` (name, celular), `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
 | Tenant link | `tenantLinks.getForLease` (returns the URL), `tenantLinks.regenerate` ("Generar nuevo enlace") |
 | CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` (not built yet: `bank_accounts` has no default field, so the lease form picks the account explicitly) |
 | Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
@@ -669,11 +678,11 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: paying rent
 | Screen | Functions |
 | --- | --- |
-| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. "sin CoDi" labels come with milestone 3. |
+| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. Each charge carries `paidVia` and `badge` ("Pagado · sin CoDi" when declared). |
 | "Pagar" | `payments.pagarPush({ chargeId })` (push to my own celular; no QR in the app, because a QR on the payer's own screen cannot be scanned by their bank app), `attempts.get` (status, countdown) |
 | Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
 | Mi puntaje | `score.mine()`: score, tier, components, months |
-| Compartir con un banco o una financiera | `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
+| Compartir con un banco o una financiera | `shareLinks.consent()` (text to show), `shareLinks.create({ consent: true, label? })`, `shareLinks.listMine`, `shareLinks.revoke` |
 | Invitar a mi arrendador | `invites.create({ landlordPhone, landlordName?, unitLabel, rentCentavos, dueDay, startDate })`, `invites.listMine`, `invites.revoke` |
 
 ### Payment API shapes (milestone 2, as built)
@@ -715,11 +724,66 @@ Errors thrown by the two mutations: `NO_AUTORIZADO`, `NO_ENCONTRADO`, `RENTA_TER
 | `/i/[token]` | `invites.getPublic({ token })` (query, token): inviter's first name, unit label, status |
 | `/` | `reports.sample()` for the embedded preview card |
 
+### Milestone 3 API shapes (as built)
+Same conventions as the milestone 2 shapes above: TypeScript as returned over the wire, `?` fields are omitted when unset, ids are strings, numbers are JSON numbers (decode as `Double`), money is integer centavos, instants are milliseconds since the epoch, dates are `"YYYY-MM-DD"` (Mexico City) and periods `"YYYY-MM"`. Every function that takes `sessionToken` can also throw `NO_AUTORIZADO`. URLs are built on `PUBLIC_WEB_URL` (default `https://rentacuenta.com`, no trailing slash): `/t/<token>`, `/r/<token>`, `/i/<token>`. URL tokens are 22-character base64url strings.
+
+Shared types:
+
+- `Tier = "Excelente" | "Bueno" | "En construcción"`
+- `ScoreComponent = { key: "onTime" | "history" | "streak" | "avgLate", label: string, points: number, maxPoints: number, explanation: string }`. In this order: "Pagos a tiempo" (max 40), "Historial" (30), "Racha actual" (20), "Días de atraso" (10). `points` is rounded half up to 1 decimal; the total score is rounded once from the exact fractions, so it can differ by 0.1 from the sum of the rounded points. `explanation` is one impersonal Spanish sentence, usable in the app and on the report, for example "11 de 12 meses pagados a tiempo, a más tardar 3 días después de la fecha de pago."
+- `ScoreMonth = { period, periodLabel: string ("noviembre 2026"), dueDate, paidDate?: string (missing when unpaid), paid: boolean, onTime: boolean, daysLate: number (0-15; an unpaid counted month is 15), amountCentavos: number }`. Counted months only, newest due date first. Declared months never appear.
+- `Report = { status: "ok", tenantName: string (the tenant's account name, in full), score: number | null, tier: Tier, monthsCounted: number, onTimeMonths: number, streakMonths: number, totalDaysLate: number, components: ScoreComponent[], months: ScoreMonth[], verifiedNote: "Verificado con CoDi", generatedAt: number (ms), generatedDate: "YYYY-MM-DD" }`. Nothing else: no phones, landlord, CLABE or bank, unit label or address, declared data, seeded flags, ids or tracking keys.
+- `Unavailable = { status: "unavailable" }`.
+
+**Tenant (iOS)**
+
+| Function | Args | Returns, errors, who |
+| --- | --- | --- |
+| `score.mine` (query) | `{ sessionToken }` | `{ today: "YYYY-MM-DD", hasRentals: boolean, score: number \| null, tier: Tier, monthsCounted: number (N), onTimeMonths: number (O), streakMonths: number (S), totalDaysLate: number (L), components: ScoreComponent[], months: ScoreMonth[] }`. Any signed-in user. The input is every charge of every `tenants` row linked to the user (all landlords, active and ended leases). `score` is null and `components` is empty while N = 0; `hasRentals` is false when no tenant row is linked at all. |
+| `shareLinks.consent` (query) | `{}` | `{ version: string, text: string }`: the consent text to show before `create`. The version is stored on the link. |
+| `shareLinks.create` (mutation) | `{ sessionToken, consent: boolean, label?: string }` | `{ shareLinkId, token, url, expiresAt: number (ms, created + 30 days) }`. `CONSENTIMIENTO_REQUERIDO` unless `consent` is true; `SIN_HISTORIAL` while `score.mine` would give a null score; `DATOS_INVALIDOS` for a label over 60 characters (it is trimmed; empty means none). |
+| `shareLinks.listMine` (query) | `{ sessionToken }` | `Array<{ _id, label?: string, token, url, status: "active" \| "expired" \| "revoked", createdAt: number, expiresAt: number, revokedAt?: number, viewCount: number, lastViewedAt?: number }>`, newest first. Expiry is computed when read. |
+| `shareLinks.revoke` (mutation) | `{ sessionToken, shareLinkId }` | `null`. Only the link's tenant (`NO_ENCONTRADO` otherwise). Revoking twice is a no-op. |
+| `invites.create` (mutation) | `{ sessionToken, landlordPhone: string (any written form, normalized), landlordName?: string, unitLabel: string, rentCentavos: number, dueDay: number (1-31), startDate: "YYYY-MM-DD" }` | `{ inviteId, token, url, expiresAt: number (ms, created + 14 days) }`. `TELEFONO_INVALIDO`; `TELEFONO_PROPIO` (own celular); `DATOS_INVALIDOS` for an empty or long (>80) unit label, a name over 120, rent not a positive integer, a bad due day, or a start date before `leaseStartDateFor(today, dueDay)` (today, or the 1st of next month when this month's pay day has passed) or more than 366 days ahead. |
+| `invites.listMine` (query) | `{ sessionToken }` | `Array<{ _id, landlordPhone, landlordName?: string, unitLabel, rentCentavos, dueDay, startDate, status: "pending" \| "accepted" \| "declined" \| "revoked" \| "expired", token, url, createdAt, expiresAt, respondedAt?: number }>`, newest first. `expired` is computed when read. |
+| `invites.revoke` (mutation) | `{ sessionToken, inviteId }` | `null`. The inviting tenant only (`NO_ENCONTRADO`). `INVITACION_NO_DISPONIBLE` when it is no longer pending; revoking twice is a no-op. |
+
+**Landlord (iOS)**
+
+| Function | Args | Returns, errors, who |
+| --- | --- | --- |
+| `charges.getForLandlord` (query) | `{ sessionToken, chargeId }` | The `charges.listForLandlord` row (`_id, leaseId, unitLabel, tenantName, period, dueDate, amountCentavos, status, paidVia?, paidDate?, badge, latestAttempt`) plus `leaseActive: boolean, graceEndDate, daysLate?: number, declared: { paidDate, method: "efectivo" \| "transferencia" \| "otro", note?: string, declaredAt: number } \| null` (the active declaration, only while the charge is paid with `paidVia: "declared"`). The charge's landlord only (`NO_ENCONTRADO`). No score. |
+| `declared.declare` (mutation) | `{ sessionToken, chargeId, paidDate: "YYYY-MM-DD", method: "efectivo" \| "transferencia" \| "otro", note?: string }` | `{ declaredPaymentId }`. Sets the charge `paid` with `paidVia: "declared"`, `paidDate` and `daysLate`; badge "Pagado · sin CoDi". The charge's landlord only (`NO_ENCONTRADO`). `DATOS_INVALIDOS` (invalid date, a date after today, note over 200 characters), `YA_PAGADO` (already paid, by CoDi or declared), `SOLICITUD_PENDIENTE` (a push or QR is open: created, or pending and unexpired). Allowed on ended leases. |
+| `declared.undo` (mutation) | `{ sessionToken, chargeId }` | `{ status: "scheduled" \| "expired" \| "late" }`, the restored status (rules in section 3). Clears `paidVia`, `paidDate`, `daysLate`; the declaration row gets `undoneAt`. `NO_ENCONTRADO`, `NO_DECLARADO`. |
+| `tenantLinks.getForLease` (query) | `{ sessionToken, leaseId }` | `{ token, url, createdAt: number } \| null` (null when the lease has no open link, for example after it ended). The lease's landlord only (`NO_ENCONTRADO`). |
+| `tenantLinks.regenerate` (mutation) | `{ sessionToken, leaseId }` | `{ token, url, createdAt }`. Revokes the open link and creates a new one in the same mutation; also works on an ended lease. `NO_ENCONTRADO`. |
+| `tenants.update` (mutation) | `{ sessionToken, tenantId, name?: string, phone?: string }` | `null`. The tenant row's landlord only (`NO_ENCONTRADO`). Name trimmed, 1-120 characters (`DATOS_INVALIDOS`). Phone normalized like `tenants.create`: `TELEFONO_INVALIDO`, `TELEFONO_PROPIO`, `INQUILINO_EXISTE` (another of my tenants has it). A changed phone re-links the row (`userId`) to the account with that phone, or to none, so the old number's owner stops seeing the rental and its months in their score. |
+| `invites.listForMe` (query) | `{ sessionToken }` | `Array<{ _id, fromName: string, fromPhone: string, unitLabel, rentCentavos, dueDay, startDate, createdAt, expiresAt }>`: pending, unexpired invites to the caller's phone, newest first. `auth.me.pendingInvites` keeps returning the same invites (without `fromPhone`); its length is the badge count. |
+| `invites.accept` (mutation) | `{ sessionToken, inviteId, bankAccountId }` | `{ leaseId, unitId, tenantId }`. Caller's phone must equal `landlordPhone` (`NO_ENCONTRADO` otherwise). `INVITACION_NO_DISPONIBLE` (not pending or expired), `CUENTA_NO_VALIDA` / `NO_ENCONTRADO` (the account is `REGISTER_FAILED`, `ERROR` or not the caller's), `TELEFONO_PROPIO`, `DATOS_INVALIDOS`. In one mutation: a new unit labeled `unitLabel`; the caller's tenant row with the inviter's phone (reused if it exists, else created with the inviter's name), linked to the inviter; an active lease with `createdFrom: "invite"` and start date = the later of the invite's `startDate` and `leaseStartDateFor(today, dueDay)`; its tenant link; this month's charge when the lease covers it. |
+| `invites.decline` (mutation) | `{ sessionToken, inviteId }` | `null`. Same caller rule as `accept`; `INVITACION_NO_DISPONIBLE` when not pending. |
+
+**Web (token only, no session)**
+
+| Function | Args | Returns, errors |
+| --- | --- | --- |
+| `reports.byToken` (query) | `{ token }` | `Report \| Unavailable`. Unknown, revoked and expired tokens all give exactly `{ status: "unavailable" }`. Server-rendered on `/r/[token]`; the link preview uses `tier`, `score` and `monthsCounted` only. |
+| `reports.recordView` (mutation) | `{ token }` | always `null`. Increments `viewCount` and sets `lastViewedAt` only for an active link. |
+| `reports.sample` (query) | `{}` | `Report` (always `status: "ok"`): "Ana López", 13 months paid through CoDi (the oldest 4 days late, the rest on the due date, the 1st of each month), ending this month: 83.0 Excelente, N 13, O 12, S 12, L 4. Reads nothing from the database. For `/r/ejemplo` and the landing card. |
+| `tenantPage.get` (query) | `{ token }` | `Unavailable` for an unknown or revoked token; otherwise `{ status: "ok", tenantFirstName: string, unitLabel: string, landlordFirstName: string, leaseStatus: "active" \| "ended", rentCentavos: number, dueDay: number, currentCharge: TenantPageCharge \| null, unpaidCount: number, history: TenantPageHistoryItem[] }`. `currentCharge` is the oldest unpaid charge the tenant can still pay, or the newest charge when none is unpaid (null only when the lease has no charge yet). `unpaidCount` counts the payable unpaid charges. No score, phones, CLABE or full landlord name. |
+| | | `TenantPageCharge = { _id, period, periodLabel, amountCentavos, dueDate, status: "scheduled" \| "sent" \| "paid" \| "late" \| "expired", paidVia?: "codi" \| "declared", paidDate?: string, badge: "Pagado" \| "Pagado · sin CoDi" \| "Pendiente" \| "Atrasado", payable: boolean, latestAttempt: { _id, kind: "push" \| "qr", status, expiresAt?: number, qrString?: string } \| null }`. `expiresAt` and `qrString` (QR only) are present only while that attempt is open. |
+| | | `TenantPageHistoryItem = { _id, period, periodLabel, dueDate, amountCentavos, status, paidVia?, paidDate?, badge }`: the lease's last 12 charges, newest first. |
+| `tenantPage.pagarPush` (mutation) | `{ token, chargeId }` | `{ attemptId }`. A push to the tenant row's phone, `initiatedBy: "tenant_web"`. |
+| `tenantPage.pagarQr` (mutation) | `{ token, chargeId }` | `{ attemptId }`. A QR to show on the web page and scan with the bank app on the phone; an open QR attempt of the charge is returned instead of creating another. `initiatedBy: "tenant_web"`. |
+| | | Errors of both: `NO_ENCONTRADO` (unknown or revoked token, or a charge of another lease), `RENTA_TERMINADA` (the lease ended before the charge's due date), `YA_PAGADO`, `CUENTA_NO_VALIDA`, `SOLICITUD_PENDIENTE` (push only), `CELULAR_NO_PERMITIDO` (live push only), `MONTO_NO_PERMITIDO` (live only). |
+| `tenantPage.attempt` (query) | `{ token, attemptId }` | `{ _id, kind: "push" \| "qr", status, qrString?: string, expiresAt?: number, failureCode?: string, amountCentavos, chargeId, chargeStatus, paidAt?: number } \| null`: `attempts.get` without the names. Null for an unknown or revoked token or an attempt of another lease. |
+| `invites.getPublic` (query) | `{ token }` | `{ status: "pending" \| "accepted" \| "declined", fromFirstName: string, unitLabel: string, expiresAt: number } \| Unavailable`. Unknown, revoked and expired invites are `{ status: "unavailable" }`. |
+
+Consent text (version `2026-11-21`, from `shareLinks.consent`): "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. Puedo desactivar el enlace cuando quiera."
 ### Internal only
 - Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.loadForSend`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`, `devtools.autopay` (fake mode, `FAKE_PEY_AUTOPAY_SECONDS`).
 - Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.expireAttempt`.
 - Bank accounts: `bankAccounts.pollPending`, `bankAccounts.applyStatus`.
-- Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.seed({ demoDate, anaPhone? })`, `demo.reset({ demoDate, anaPhone? })` (deletes the `seeded` rows, the demo live charge and everything hanging off them or created by the seeded users, then seeds again; see "Demo data as built" in section 7), `appState.setToday` (tests and demo only).
+- Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.links()` (Ana's `/t` and `/r` tokens and URLs: `npx convex run demo:links '{}'`), `demo.seed({ demoDate, anaPhone? })`, `demo.reset({ demoDate, anaPhone? })` (deletes the `seeded` rows, the demo live charge and everything hanging off them or created by the seeded users, then seeds again; see "Demo data as built" in section 7), `appState.setToday` (tests and demo only).
 
 ---
 
@@ -802,7 +866,7 @@ web/lib/convex.ts       NEXT_PUBLIC_CONVEX_URL, imports ../../convex/_generated/
 | Web | `localhost:3100` with `.env.local` → dev URL | Vercel production, `NEXT_PUBLIC_CONVEX_URL` → prod URL |
 | iOS | Debug config → dev URL, run in the simulator | Release config → prod URL, TestFlight |
 
-Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, `SMS_MODE` (`static` | `live`, default `static`), `SMS_STATIC_CODE` (default `123456`), and `PUBLIC_WEB_URL` (base of the tenant link URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
+Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, `SMS_MODE` (`static` | `live`, default `static`), `SMS_STATIC_CODE` (default `123456`), and `PUBLIC_WEB_URL` (base of the tenant, lender report and invite URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
 
 **Two keys vs one key**: Pey allows one webhook per key.
 
@@ -837,7 +901,11 @@ Other deployment notes:
 | Jobs | `convex/jobs.test.ts` | midnight creates charges once (run twice), marks late after grace, expires attempts, sets `today`. 08:07 sends the due and reminder pushes exactly once, and respects the allow-list. |
 | Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. |
 | Privacy and authz | `convex/privacy.test.ts` | landlord queries have no `score` field. `/t` projection has no score. Report projection has no phone, landlord or declared data. Cross-landlord and cross-tenant access throws. Expired and revoked links return null. |
-| Links and invites | `convex/links.test.ts` | regenerate revokes the old link, 30-day share expiry, consent required, invite accept creates lease and charge |
+| Links and invites | `convex/links.test.ts`, `convex/invites.test.ts` | regenerate revokes the old link (also after the lease ends), 30-day share expiry, consent required, `reports.sample` = 83.0; invite create/accept/decline/revoke/expiry, accept creates unit, tenant, lease, link and charge |
+| Tenant web page | `convex/tenantPage.test.ts` | projection, oldest unpaid charge first, QR reuse and live payment, push to the tenant row's phone, other leases' charges and attempts refused, ended-lease rule, revoked token |
+| Declared payments | `convex/declared.test.ts` | "Pagado · sin CoDi" in every list, refusals (future date, CoDi-paid, open request, other people), undo to scheduled, late or expired |
+| Tenant edits | `convex/tenants.test.ts` | `tenants.update` re-links the row to the new celular's account, refusals |
+| Demo score | `convex/demo.test.ts` | seed gives 79.8 through `score.mine` and the seeded share link; `cobrarAhora` + simulated payment on the due date gives 83.0; one day late gives 82.9 |
 | iOS Core | `ios/Packages/RentacuentaCore/Tests/…` (`swift test`) | Money formatting, Double → centavos, DTO decoding fixtures, badge mapping, validators (CLABE check digit), phone sign-in view model (wrong-code countdown, expiry, new vs known phone), QR countdown, ReceiptModel includes the CFDI text, view models against FakeBackend |
 | Web | `web`: `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint CLI) | types against `convex/_generated/api`, lint clean |
 
@@ -875,6 +943,13 @@ One live 0.01 payment approved and observed at the end of milestones 2, 3 and 4 
 17. **Sign-up**: phone plus SMS code (2026-11-19, replacing phone plus PIN). The demo runs in static SMS mode, where one fixed code works for every phone, so ownership of the phone is not really checked until `SMS_MODE=live` has a provider. A tenant row is linked to whoever registers that phone first.
 18. **Paying an ended lease** (milestone 2): `pagarPush` accepts a charge of an ended lease when the charge is due on or before the lease's end date, following the 2026-11-20 lease-end decision; `cobrarAhora` requires an active lease. The 08:07 job skips ended leases.
 19. **QR reuse**: an open QR is one that is `created` or `pending` with `expiresAt` in the future. A pending QR whose `expiresAt` has passed (but whose `expireAttempt` has not run yet) no longer blocks a new one.
+20. **Score input** (milestone 3): every charge of every tenant row linked to the user, including ended leases, counted purely by dates as section 7 defines. An unpaid month counts as 15 days late once grace ends even when the midnight job left it un-`late` (lease ended, or the landlord's account was not ACTIVE).
+21. **Empty reports**: `shareLinks.create` refuses (`SIN_HISTORIAL`) while no month counts, so a lender never gets an empty report. A link whose history later empties (for example the landlord changed the tenant's celular) shows a null score with "En construcción".
+22. **Declaring with an open request**: refused (`SOLICITUD_PENDIENTE`) for push and QR alike, so a CoDi payment can't land on a declared charge through a request already sent.
+23. **Tenant page current charge**: the oldest unpaid charge the tenant can still pay (overdue first), else the newest charge. The page can pay any unpaid charge of its lease by id.
+24. **Invite start date**: `invites.create` accepts the earliest start a lease could have today or any later date up to a year ahead; `invites.accept` moves a start date that has passed to the earliest allowed on the day of acceptance.
+25. **Changing a tenant's celular** (`tenants.update`) moves the rental, and its months in the score, to the account holding the new number, if any; the old number's owner stops seeing it.
+26. **Lender report name**: the tenant's own account name (`users.name`), not the landlord's record of it.
 
 ### Open risks
 - **Day-1 runtime checks (resolved 2026-11-17)**: `crypto.subtle.deriveBits` (PBKDF2-SHA256, 100,000 iterations) and `crypto.getRandomValues` both work inside Convex mutations, in convex-test and on the cloud dev deployment (`internal.diagnostics.cryptoCheck`; about 20 ms per hash on the cloud, measured by `internal.diagnostics.cryptoTiming`, and salts differ between runs). Hashing stays in the `logIn` mutation; the action fallback is not needed.
