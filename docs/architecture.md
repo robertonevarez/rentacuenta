@@ -720,6 +720,7 @@ Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing
 Other deployment notes:
 
 - **Vercel**:
+  - Connected to GitHub (`robertonevarez/rentacuenta`, connected 2026-11-20): every push to `main` deploys production, and other branches get preview deploys. The project is on the Hobby plan, which blocks a deploy unless the commit author's email belongs to the Vercel account owner (`robertonevarez@bittendevelopment.com`, linked to GitHub `robertonevarez`).
   - Project root directory `web`. Keep "include files outside the root directory" enabled so `../convex/_generated` resolves. `convex/_generated` is committed.
   - Pin Node 24 with `"engines": { "node": "24.x" }`. Vercel's default for new projects is now 26.x (https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
   - Convex prod is deployed from the repo root with `npx convex deploy` before or with the web deploy. Vercel does not deploy Convex.
