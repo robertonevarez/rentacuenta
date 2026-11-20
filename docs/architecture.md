@@ -627,7 +627,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units), `charges.listForTenant()` (rentals you pay) |
 | Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
-| "Cobrar ahora" sheet (half height) | `payments.cobrarAhora({ chargeId, kind })`: "Enviar a su celular" (`push`) or "Mostrar código QR" (`qr`, shown on the landlord's phone for the tenant to scan in person). Returns `{ attemptId }`; then `attempts.get({ attemptId })` (query) |
+| "Cobrar ahora" sheet (full sheet) | `payments.cobrarAhora({ chargeId, kind })`: "Enviar a su celular" (`push`) or "Mostrar código QR" (`qr`, shown on the landlord's phone for the tenant to scan in person). Returns `{ attemptId }`; then `attempts.get({ attemptId })` (query) |
 | Charge detail | `charges.getForLandlord`, `declared.declare`, `declared.undo`, `receipts.get` |
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
 | Tenants and leases | `tenants.list`, `tenants.create`, `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |

@@ -2,8 +2,8 @@ import RentacuentaCore
 import SwiftUI
 
 /// "Cobrar ahora" (landlord: a CoDi request to the tenant's celular, or a QR code to show) and
-/// "Pagar" (tenant: a CoDi request to your own celular). Half height, so the room can watch the row
-/// turn green behind it. The request is watched live until it is paid, expires or fails.
+/// "Pagar" (tenant: a CoDi request to your own celular). A full sheet. The request is watched live
+/// until it is paid, expires or fails.
 struct PaymentSheet: View {
   @State private var vm: PaymentSheetViewModel
   @Environment(\.dismiss) private var dismiss
@@ -20,7 +20,6 @@ struct PaymentSheet: View {
       .toolbar { CloseButton(identifier: "payment.close") { dismiss() } }
     }
     .tint(Palette.ink)
-    .presentationDetents([.medium])
     .sensoryFeedback(trigger: vm.attempt?.isPaid == true) { old, new in new && !old ? .success : nil }
     .task { vm.start() }
     .onDisappear { vm.stop() }
