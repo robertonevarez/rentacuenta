@@ -66,7 +66,8 @@ a:hover {
 }
 
 a:focus-visible,
-.button:focus-visible {
+.button:focus-visible,
+.link-button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -118,7 +119,7 @@ b {
 
 /* Lora loads as a variable font up to 700, so bold markup inside serif text would render at 700.
    Every serif element stays at the heading weight (500). */
-:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .points, .report-score, .pay-amount) :is(strong, b) {
+:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount) :is(strong, b) {
   font-weight: var(--type-heading-weight);
 }
 
@@ -382,43 +383,49 @@ b {
   margin: 0;
 }
 
-.score-parts {
+/* Market figures in "El problema", each with its source. */
+.stats {
   list-style: none;
-  margin: var(--section-gap) 0;
+  margin: var(--section-gap) 0 0;
   padding: 0;
   display: grid;
   gap: var(--card-gap);
 }
 
-.score-parts li {
-  text-align: left;
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
+.stats li {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--card-padding);
 }
 
-.score-parts p {
-  margin: var(--stack-tight) 0 0;
+.stats p {
+  margin: 0;
+}
+
+.stat-figure {
+  font-size: var(--type-title-size);
+  font-weight: var(--type-headline-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-title);
+}
+
+.stats .stat-figure {
+  margin-bottom: var(--stack-regular);
+}
+
+.stat-source,
+.stats .stat-source {
+  margin-top: var(--stack-regular);
+  font-size: var(--type-footnote-size);
   color: var(--ink-secondary);
 }
 
-.points {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-12);
-  height: var(--space-12);
-  border-radius: 50%;
-  border: 1px solid var(--ink);
-  font-family: var(--font-display);
-  font-size: var(--type-points-size);
-  font-weight: var(--type-heading-weight);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+.stat-source a {
+  color: inherit;
+}
+
+.section.band .stat-source {
+  color: var(--on-ink);
 }
 
 .note {
@@ -456,10 +463,6 @@ b {
   color: var(--ink-secondary);
 }
 
-.placeholder.video {
-  aspect-ratio: 16 / 9;
-}
-
 .placeholder p {
   margin: 0;
   max-width: var(--text-max-width);
@@ -493,9 +496,20 @@ b {
   color: var(--ink-secondary);
 }
 
+/* The footer stays at the bottom of short pages. */
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body > main {
+  flex: 1 0 auto;
+}
+
 .simple-page {
   padding: var(--section-padding) 0 var(--space-12);
-  min-height: 60vh;
 }
 
 /* Pages behind a link: empty states, lender report, tenant page, invite */
@@ -656,8 +670,9 @@ b {
   fill: var(--ink);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.report-period {
+  color: var(--ink-secondary);
+  font-size: var(--type-subheadline-size);
 }
 
 .report-table {
@@ -687,6 +702,50 @@ b {
 .report-table .numeric {
   text-align: right;
   padding-right: 0;
+}
+
+/* Phones: each month is a stacked row (month and result, then dates and amount). */
+.report-months {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--type-subheadline-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-months li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-month-head,
+.report-month-detail {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--inline-gap);
+}
+
+.report-month-detail {
+  align-items: baseline;
+  margin-top: var(--stack-tight);
+  color: var(--ink-secondary);
+}
+
+.report-month-detail .amount {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 639.98px) {
+  .report-table {
+    display: none;
+  }
+
+  .report-months {
+    display: block;
+  }
 }
 
 .report-footer {
@@ -801,9 +860,63 @@ b {
   background: var(--surface);
 }
 
+.invite .callout {
+  margin-top: var(--section-gap);
+}
+
+/* A section heading inside a card that reads at the card-title (h3) size, in Allo. */
+.card-title {
+  font-family: var(--font-body);
+  font-size: var(--type-headline-size);
+  font-weight: var(--type-headline-weight);
+  letter-spacing: normal;
+  margin: 0 0 var(--space-3);
+}
+
 button.button {
   font-family: inherit;
   cursor: pointer;
+}
+
+/* A text link that is a button: the quiet second action on the tenant page. */
+.link-button {
+  min-height: var(--min-tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-subheadline-size);
+  font-weight: var(--button-weight);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-tertiary);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration-color: currentColor;
+}
+
+.pay-next {
+  margin-top: var(--space-2);
+}
+
+.history-note {
+  margin-top: var(--space-3);
+}
+
+/* On a phone the push is the way to pay; on a wide screen the QR is, to scan with the phone. */
+@media (max-width: 719.98px) {
+  .pay-wide {
+    display: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .pay-narrow {
+    display: none;
+  }
 }
 
 @media (min-width: 720px) {
@@ -829,8 +942,9 @@ button.button {
     break-inside: avoid;
   }
 
-  .table-scroll {
-    overflow: visible;
+  .report-table tr,
+  .report-months li {
+    break-inside: avoid;
   }
 }
 

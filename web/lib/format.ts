@@ -71,6 +71,36 @@ export function formatCountdown(msLeft: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** Today's date in Mexico City as "YYYY-MM-DD", the same day the backend's jobs use. */
+export function mexicoDate(ms: number): string {
+  const parts = Object.fromEntries(instantParts.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+/** Today in Mexico City, from the server's clock. */
+export function mexicoToday(): string {
+  return mexicoDate(Date.now());
+}
+
+/** "2026-11" -> "nov 2026" */
+export function formatShortPeriod(period: string): string {
+  const { year, month } = dateParts(`${period}-01`);
+  return `${SHORT_MONTHS[month - 1] ?? ""} ${year}`.trim();
+}
+
+/** "2026-11" -> "2026-12" */
+export function nextPeriod(period: string): string {
+  const { year, month } = dateParts(`${period}-01`);
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
+}
+
+/** A period's due date with the pay day clamped to the month's last day, like convex/lib/time.ts. */
+export function dueDateFor(period: string, dueDay: number): string {
+  const { year, month } = dateParts(`${period}-01`);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${period}-${String(Math.min(dueDay, lastDay)).padStart(2, "0")}`;
+}
+
 /** Scores and points always show one decimal: 83 -> "83.0", 36.9 -> "36.9". */
 export function formatPoints(points: number): string {
   return points.toFixed(1);

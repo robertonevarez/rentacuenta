@@ -9,8 +9,30 @@ describe("invite page", () => {
     const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} />);
     expect(html).toContain("Ana te invitó a cobrar la renta de Casa Coyoacán con rentacuenta");
     expect(html).toContain("Entra con el celular al que te llegó esta invitación.");
-    expect(html).toContain("Descargar rentacuenta");
+    expect(html).toContain('<h2 class="card-title">Cómo aceptarla</h2>');
     expect(html).toContain("La invitación vence el 4 dic.");
+  });
+
+  it("promises no download until the app has a real link", () => {
+    const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} />);
+    expect(html).not.toContain("Descargar");
+    expect(html).not.toContain('href="/#app"');
+    expect(html).toContain("La app para iPhone está por salir.");
+    expect(html).toContain("Instala rentacuenta en tu iPhone.");
+  });
+
+  it("shows the download button once there is a real URL", () => {
+    const url = "https://testflight.apple.com/join/abc123";
+    const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} appUrl={url} />);
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain("Descargar rentacuenta");
+    expect(html).not.toContain("está por salir");
+  });
+
+  it("offers a way back to the landing when the invite can't be shown", () => {
+    const html = renderToStaticMarkup(<InviteView invite={{ status: "unavailable" }} />);
+    expect(html).toContain("Ir a rentacuenta");
+    expect(html).toContain('href="/"');
   });
 
   it("says when it was already accepted or declined", () => {

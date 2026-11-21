@@ -1,6 +1,6 @@
 import { UnavailableState } from "../../_components/unavailable";
 import { formatDateTime } from "@/lib/format";
-import { APP_DOWNLOAD_URL } from "@/lib/site";
+import { downloadUrl } from "@/lib/site";
 import type { InviteResult } from "@/lib/types";
 
 function expiryDay(ms: number): string {
@@ -8,7 +8,7 @@ function expiryDay(ms: number): string {
 }
 
 /** The invite landing ("tú"). Shows only what `invites.getPublic` returns: no phones, no amounts. */
-export function InviteView({ invite }: { invite: InviteResult }) {
+export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteResult; appUrl?: string | null }) {
   switch (invite.status) {
     case "unavailable":
       return (
@@ -43,19 +43,26 @@ export function InviteView({ invite }: { invite: InviteResult }) {
               Cobra la renta con CoDi: el pago llega directo a tu cuenta y cada mes queda confirmado por el banco.
             </p>
           </header>
+          {appUrl ? null : (
+            <p className="callout centered">
+              La app para iPhone está por salir. Cuando la tengas, sigue estos pasos para aceptar la invitación.
+            </p>
+          )}
           <article className="card">
-            <h3>Cómo aceptarla</h3>
+            <h2 className="card-title">Cómo aceptarla</h2>
             <ol className="steps">
-              <li>Descarga rentacuenta en tu iPhone.</li>
+              <li>{appUrl ? "Descarga rentacuenta en tu iPhone." : "Instala rentacuenta en tu iPhone."}</li>
               <li>Entra con el celular al que te llegó esta invitación.</li>
               <li>En Inicio verás la invitación. Acéptala y elige la CLABE donde quieres recibir la renta.</li>
             </ol>
           </article>
-          <div className="actions centered">
-            <a className="button primary" href={APP_DOWNLOAD_URL}>
-              Descargar rentacuenta
-            </a>
-          </div>
+          {appUrl ? (
+            <div className="actions centered">
+              <a className="button primary" href={appUrl}>
+                Descargar rentacuenta
+              </a>
+            </div>
+          ) : null}
           <p className="pay-help centered">La invitación vence el {expiryDay(invite.expiresAt)}.</p>
         </div>
       );

@@ -3,6 +3,7 @@ import { PrintButton } from "../../_components/print-button";
 import { ReportUnavailable, ReportView } from "../../_components/report";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { getReport, reportDescription } from "@/lib/report-data";
+import { linkPreview } from "@/lib/site";
 import { RecordView } from "./record-view";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     robots: { index: false, follow: false },
-    openGraph: { title, description, url: undefined },
-    twitter: { title, description },
+    ...linkPreview(title, description),
   };
 }
 

@@ -1,6 +1,9 @@
+"use client";
+
+import { type RefObject, useEffect, useRef } from "react";
 import { QrCode } from "../../_components/qr-code";
 import { UnavailableState } from "../../_components/unavailable";
-import { formatCountdown, formatDateTime, formatMoney, formatShortDate } from "@/lib/format";
+import { dueDateFor, formatCountdown, formatDateTime, formatMoney, formatShortDate, nextPeriod } from "@/lib/format";
 import { attemptFailureMessage } from "@/lib/messages";
 import type { Badge, TenantAttempt, TenantCharge, TenantHistoryItem, TenantPage } from "@/lib/types";
 
@@ -13,6 +16,9 @@ export type PaymentPhase =
   | { name: "paid"; paidAt?: number }
   | { name: "expired"; kind: PayKind }
   | { name: "failed"; kind: PayKind; message: string };
+
+/** `tenantPage.get` returns at most this many months of history. */
+const HISTORY_LIMIT = 12;
 
 /**
  * Where the payment stands. `now` is null until the page has mounted, so the server render and
@@ -48,19 +54,49 @@ export function StatusBadge({ badge }: { badge: Badge }) {
   return <span className={`badge ${BADGE_CLASS[badge]}`}>{badge}</span>;
 }
 
-/** One line about a charge's state: "Vence el 5 dic", "Venció el 5 dic", "Pagada el 3 nov", "Pagada sin CoDi". */
-function chargeLine(charge: Pick<TenantHistoryItem, "status" | "paidVia" | "paidDate" | "dueDate">): string {
+/** "Vence hoy" on the due date, "Venció el 20 nov" after it, "Vence el 20 nov" before. */
+export function dueLine(dueDate: string, today: string): string {
+  if (dueDate === today) return "Vence hoy";
+  return dueDate < today ? `Venció el ${formatShortDate(dueDate)}` : `Vence el ${formatShortDate(dueDate)}`;
+}
+
+/** One line about a charge's state: "Vence el 5 dic", "Vence hoy", "Venció el 5 dic", "Pagada el 3 nov", "Pagada sin CoDi". */
+export function chargeLine(
+  charge: Pick<TenantHistoryItem, "status" | "paidVia" | "paidDate" | "dueDate">,
+  today: string,
+): string {
   if (charge.status === "paid") {
     if (charge.paidVia === "declared") return "Pagada sin CoDi";
     return charge.paidDate ? `Pagada el ${formatShortDate(charge.paidDate)}` : "Pagada";
   }
-  if (charge.status === "late" || charge.status === "expired") return `Venció el ${formatShortDate(charge.dueDate)}`;
-  return `Vence el ${formatShortDate(charge.dueDate)}`;
+  return dueLine(charge.dueDate, today);
 }
 
-function Countdown({ expiresAt, now }: { expiresAt?: number; now: number | null }) {
+/**
+ * When the next rent is due after `paid`: another unpaid charge the tenant can pay when there is
+ * one still ahead, otherwise the following month's pay day (clamped like the backend, so day 31
+ * falls on the 30th or the 28th). Null once the lease has ended.
+ */
+export function nextDueDate(page: TenantPage, paid: { _id: string; period: string }, today: string): string | null {
+  if (page.leaseStatus !== "active") return null;
+  const current = page.currentCharge;
+  if (current?.payable && current._id !== paid._id) return current.dueDate >= today ? current.dueDate : null;
+  return dueDateFor(nextPeriod(paid.period), page.dueDay);
+}
+
+function nextDueLine(dueDate: string, today: string): string {
+  return dueDate === today ? "La próxima vence hoy" : `La próxima vence el ${formatShortDate(dueDate)}`;
+}
+
+const COUNTDOWN_LABEL: Record<PayKind, string> = { push: "La solicitud vence en", qr: "El código vence en" };
+
+function Countdown({ kind, expiresAt, now }: { kind: PayKind; expiresAt?: number; now: number | null }) {
   if (expiresAt === undefined || now === null) return null;
-  return <p className="countdown">Vence en {formatCountdown(expiresAt - now)}</p>;
+  return (
+    <p className="countdown">
+      {COUNTDOWN_LABEL[kind]} {formatCountdown(expiresAt - now)}
+    </p>
+  );
 }
 
 type Actions = {
@@ -71,15 +107,20 @@ type Actions = {
 const OTHER: Record<PayKind, PayKind> = { push: "qr", qr: "push" };
 const START_LABEL: Record<PayKind, string> = { push: "Pagar con CoDi en mi celular", qr: "Mostrar código QR" };
 const AGAIN_LABEL: Record<PayKind, string> = { push: "Enviar de nuevo", qr: "Mostrar otro código" };
+// The backend refuses only a second open request of the same kind, so either way can be switched to.
+const SWITCH_LABEL: Record<PayKind, string> = { push: "Mejor muestra el código QR", qr: "Mejor envíalo a mi celular" };
 
-function PaymentPanel({
-  phase,
-  error,
-  now,
-  canPay,
-  onPay,
-  onDismiss,
-}: { phase: PaymentPhase; error: string | null; now: number | null; canPay: boolean } & Actions) {
+type PanelProps = {
+  phase: PaymentPhase;
+  error: string | null;
+  now: number | null;
+  canPay: boolean;
+  nextDue: string | null;
+  today: string;
+  messageRef: RefObject<HTMLParagraphElement | null>;
+} & Actions;
+
+function PaymentPanel({ phase, error, now, canPay, nextDue, today, messageRef, onPay, onDismiss }: PanelProps) {
   const errorLine = error ? (
     <p className="error-text" role="alert">
       {error}
@@ -89,41 +130,57 @@ function PaymentPanel({
   switch (phase.name) {
     case "idle":
       if (!canPay) return errorLine;
+      // A CoDi QR is scanned with the bank app on the phone: on a phone the push is the way to pay,
+      // on a computer the QR is.
       return (
         <div className="pay-panel">
-          <div className="actions">
+          <div className="actions pay-narrow">
             <button type="button" className="button primary" onClick={() => onPay("push")}>
               {START_LABEL.push}
             </button>
-            <button type="button" className="button secondary" onClick={() => onPay("qr")}>
+            <button type="button" className="link-button" onClick={() => onPay("qr")}>
+              ¿Abriste esto en una computadora? Muestra el código QR
+            </button>
+          </div>
+          <div className="actions pay-wide">
+            <button type="button" className="button primary" onClick={() => onPay("qr")}>
               {START_LABEL.qr}
+            </button>
+            <button type="button" className="link-button" onClick={() => onPay("push")}>
+              Enviar a mi celular
             </button>
           </div>
           {errorLine}
-          <p className="pay-help">
-            Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco. Si abriste esta página en otra
-            pantalla, muestra el código QR y escanéalo con la app de tu banco.
-          </p>
+          <p className="pay-help pay-narrow">La apruebas en la app de tu banco.</p>
+          <p className="pay-help pay-wide">Escanea el código con la app de tu banco.</p>
         </div>
       );
     case "preparing":
       return (
         <div className="pay-panel">
-          <p className="pay-message">{phase.kind === "push" ? "Enviando la solicitud…" : "Preparando el código…"}</p>
+          <p className="pay-message" ref={messageRef} tabIndex={-1}>
+            {phase.kind === "push" ? "Enviando la solicitud…" : "Preparando el código…"}
+          </p>
         </div>
       );
     case "waiting":
       return (
         <div className="pay-panel">
           {phase.kind === "qr" && phase.qrString ? <QrCode value={phase.qrString} /> : null}
-          <p className="pay-message">
+          <p className="pay-message" ref={messageRef} tabIndex={-1}>
             {phase.kind === "qr" ? "Escanea este código con la app de tu banco." : "Esperando el pago…"}
           </p>
           {phase.kind === "push" ? (
             <p className="pay-help">Abre la app de tu banco en tu celular para aprobar el pago.</p>
           ) : null}
-          <Countdown expiresAt={phase.expiresAt} now={now} />
+          <Countdown kind={phase.kind} expiresAt={phase.expiresAt} now={now} />
           <p className="pay-help">Puedes cerrar esta página. La renta se marca pagada sola.</p>
+          {canPay ? (
+            <button type="button" className="link-button" onClick={() => onPay(OTHER[phase.kind])}>
+              {SWITCH_LABEL[phase.kind]}
+            </button>
+          ) : null}
+          {errorLine}
         </div>
       );
     case "paid":
@@ -132,8 +189,11 @@ function PaymentPanel({
           <p className="pay-done" aria-hidden="true">
             ✓
           </p>
-          <p className="pay-message">Pagado</p>
+          <p className="pay-message" ref={messageRef} tabIndex={-1}>
+            Pagado
+          </p>
           <p className="pay-help">{phase.paidAt ? `Pagaste · ${formatDateTime(phase.paidAt)}` : "Pagaste"}</p>
+          {nextDue ? <p className="pay-help">{nextDueLine(nextDue, today)}</p> : null}
           <div className="actions">
             <button type="button" className="button primary" onClick={onDismiss}>
               Listo
@@ -147,11 +207,13 @@ function PaymentPanel({
         <div className="pay-panel">
           {phase.name === "expired" ? (
             <>
-              <p className="pay-message">La solicitud venció.</p>
+              <p className="pay-message" ref={messageRef} tabIndex={-1}>
+                La solicitud venció.
+              </p>
               {phase.kind === "push" ? <p className="pay-help">No se aprobó a tiempo.</p> : null}
             </>
           ) : (
-            <p className="error-text" role="alert">
+            <p className="error-text" role="alert" ref={messageRef} tabIndex={-1}>
               {phase.message}
             </p>
           )}
@@ -171,30 +233,83 @@ function PaymentPanel({
   }
 }
 
+function phaseKey(phase: PaymentPhase): string {
+  return "kind" in phase ? `${phase.name}:${phase.kind}` : phase.name;
+}
+
 function ChargeCard({
   charge,
   phase,
   error,
   now,
+  today,
+  nextDue,
   onPay,
   onDismiss,
-}: { charge: TenantCharge | TenantHistoryItem; phase: PaymentPhase; error: string | null; now: number | null } & Actions) {
+}: {
+  charge: TenantCharge | TenantHistoryItem;
+  phase: PaymentPhase;
+  error: string | null;
+  now: number | null;
+  today: string;
+  nextDue: string | null;
+} & Actions) {
   const canPay = "payable" in charge && charge.payable;
+  const messageRef = useRef<HTMLParagraphElement | null>(null);
+  const key = phaseKey(phase);
+  const lastKey = useRef(key);
+  const acted = useRef(false);
+  // Each phase replaces the panel's content, so focus follows to its status message (or, back at
+  // idle, to the charge's status line) instead of falling back to the top of the page. Resuming an
+  // open request when the page loads is not the tenant's doing, so it leaves focus alone.
+  useEffect(() => {
+    if (lastKey.current === key) return;
+    const resumed = lastKey.current === "idle" && !acted.current;
+    lastKey.current = key;
+    if (!resumed) messageRef.current?.focus();
+  }, [key]);
+  const act = {
+    onPay: (kind: PayKind) => {
+      acted.current = true;
+      onPay(kind);
+    },
+    onDismiss: () => {
+      acted.current = true;
+      onDismiss();
+    },
+  };
+
+  const paidNow = phase.name === "paid";
   return (
     <section className="pay-card centered" aria-label="Renta por pagar">
       <p className="pay-period">Renta de {charge.periodLabel}</p>
       <p className="pay-amount">{formatMoney(charge.amountCentavos)}</p>
-      <p className="pay-status">
-        <StatusBadge badge={charge.badge} /> <span>{chargeLine(charge)}</span>
-      </p>
+      {paidNow ? null : (
+        <p className="pay-status" ref={phase.name === "idle" ? messageRef : undefined} tabIndex={-1}>
+          <StatusBadge badge={charge.badge} /> <span>{chargeLine(charge, today)}</span>
+        </p>
+      )}
+      {phase.name === "idle" && charge.status === "paid" && nextDue ? (
+        <p className="pay-help pay-next">{nextDueLine(nextDue, today)}</p>
+      ) : null}
       <div aria-live="polite">
-        <PaymentPanel phase={phase} error={error} now={now} canPay={canPay} onPay={onPay} onDismiss={onDismiss} />
+        <PaymentPanel
+          phase={phase}
+          error={error}
+          now={now}
+          canPay={canPay}
+          nextDue={nextDue}
+          today={today}
+          messageRef={messageRef}
+          onPay={act.onPay}
+          onDismiss={act.onDismiss}
+        />
       </div>
     </section>
   );
 }
 
-function History({ items }: { items: TenantHistoryItem[] }) {
+function History({ items, truncated, today }: { items: TenantHistoryItem[]; truncated: boolean; today: string }) {
   if (items.length === 0) return null;
   return (
     <section className="tenant-section" aria-labelledby="historial">
@@ -204,7 +319,7 @@ function History({ items }: { items: TenantHistoryItem[] }) {
           <li key={item._id}>
             <span className="ledger-who">
               <strong>{item.periodLabel}</strong>
-              <span>{chargeLine(item)}</span>
+              <span>{chargeLine(item, today)}</span>
             </span>
             <span className="ledger-what">
               <span className="amount">{formatMoney(item.amountCentavos)}</span>
@@ -213,6 +328,7 @@ function History({ items }: { items: TenantHistoryItem[] }) {
           </li>
         ))}
       </ul>
+      {truncated ? <p className="pay-help history-note">Mostrando los últimos 12 meses</p> : null}
     </section>
   );
 }
@@ -228,7 +344,8 @@ export function TenantUnavailable() {
 
 /**
  * The tenant page ("tú"). The landlord holds this link too, so it shows only what
- * `tenantPage.get` returns: never the score, phones or the CLABE.
+ * `tenantPage.get` returns: never the score, phones or the CLABE. `today` is Mexico City's date
+ * from the server render.
  */
 export function TenantView({
   page,
@@ -236,6 +353,7 @@ export function TenantView({
   sending,
   error,
   now,
+  today,
   onPay,
   onDismiss,
 }: {
@@ -244,6 +362,7 @@ export function TenantView({
   sending: PayKind | null;
   error: string | null;
   now: number | null;
+  today: string;
 } & Actions) {
   const current = page.currentCharge;
   const phase = paymentPhase(attempt, sending, now);
@@ -251,6 +370,8 @@ export function TenantView({
   const shown = (attempt && page.history.find((h) => h._id === attempt.chargeId && h._id !== current?._id)) || current;
   const ended = page.leaseStatus === "ended";
   const extraUnpaid = page.unpaidCount - (current?.payable ? 1 : 0);
+  const nextDue = shown ? nextDueDate(page, shown, today) : null;
+  const history = page.history.filter((h) => h._id !== shown?._id);
 
   return (
     <div className="column tenant">
@@ -271,7 +392,16 @@ export function TenantView({
       ) : null}
 
       {shown ? (
-        <ChargeCard charge={shown} phase={phase} error={error} now={now} onPay={onPay} onDismiss={onDismiss} />
+        <ChargeCard
+          charge={shown}
+          phase={phase}
+          error={error}
+          now={now}
+          today={today}
+          nextDue={nextDue}
+          onPay={onPay}
+          onDismiss={onDismiss}
+        />
       ) : (
         <p className="callout centered">Todavía no hay cobros. El primero vence el día {page.dueDay}.</p>
       )}
@@ -284,7 +414,7 @@ export function TenantView({
         </p>
       ) : null}
 
-      <History items={page.history} />
+      <History items={history} truncated={page.history.length >= HISTORY_LIMIT} today={today} />
 
       <p className="callout centered">
         <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita el pago directo en la cuenta de tu arrendador.

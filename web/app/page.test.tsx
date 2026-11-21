@@ -19,15 +19,34 @@ describe("landing page", () => {
     expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
-  it("marks unfinished pieces as Próximamente and names the Banxico date", () => {
-    expect(html.match(/Próximamente/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(html).toContain("14 de diciembre de 2026");
+  it("has one Próximamente placeholder, with the sample report meanwhile", () => {
+    expect(html.match(/Próximamente/g)).toHaveLength(1);
+    expect(html).toContain("Mientras tanto, abre el reporte de ejemplo");
+    expect(html).not.toMatch(/href="\/t\//);
   });
 
-  it("previews the sample report card", () => {
+  it("names the Banxico date with its source", () => {
+    expect(html).toContain("14 de diciembre de 2026");
+    expect(html).toContain("Circulares 9/2026 y 10/2026");
+  });
+
+  it("explains the score parts once, in the report card, with the backend labels", () => {
     expect(html).toContain("Vista previa del reporte de ejemplo");
     expect(html).toContain("83.0");
     expect(html).toContain("Excelente");
+    for (const label of ["Pagos a tiempo", "Historial", "Racha actual", "Días de atraso"]) {
+      expect(html.split(`<strong>${label}</strong>`)).toHaveLength(2);
+    }
+    expect(html).not.toContain("Antigüedad");
+  });
+
+  it("shows the demo cast on the hero card as an example", () => {
+    expect(html).toContain("Ejemplo · Noviembre 2026");
+    expect(html).toContain("Ana López");
+    expect(html).toContain("Depto 3");
+    expect(html).toContain("$12,500");
+    expect(html).toContain("cobrado de $37,300");
+    expect(html).not.toContain(".00");
   });
 
   it("follows the copy rules: a CLABE is agregada, phones are celulares", () => {
@@ -35,7 +54,15 @@ describe("landing page", () => {
     expect(html).not.toMatch(/registras tu clabe|teléfono/i);
   });
 
-  it("states no market statistics", () => {
-    expect(html).not.toMatch(/\d+(\.\d+)?\s?%|millones/i);
+  it("states market figures only with their source from docs/competition.md", () => {
+    for (const [figure, source] of [
+      ["6.1 millones", "CONAVI con datos de la ENIGH 2024"],
+      ["51.4%", "INEGI, ENVI 2020"],
+      ["37.3%", "INEGI, ENIF 2024"],
+    ]) {
+      expect(html).toContain(figure);
+      expect(html).toContain(source);
+    }
+    expect(html.replace(/href="[^"]*"/g, "").match(/\d+(\.\d+)?\s?%/g)).toEqual(["51.4%", "37.3%"]);
   });
 });

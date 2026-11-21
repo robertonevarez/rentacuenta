@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ReportView } from "../../_components/report";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { getSampleReport, reportDescription } from "@/lib/report-data";
+import { linkPreview } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Reporte de ejemplo",
     description,
     robots: { index: false, follow: false },
-    openGraph: { title: "Reporte de ejemplo", description },
+    ...linkPreview("Reporte de ejemplo", description),
   };
 }
 

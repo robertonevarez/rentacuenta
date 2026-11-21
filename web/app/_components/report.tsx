@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatLongDate, formatMoney, formatPoints, formatShortDate, plural } from "@/lib/format";
+import { formatLongDate, formatMoney, formatPoints, formatShortDate, formatShortPeriod, plural } from "@/lib/format";
 import type { Report, ScoreComponent, ScoreMonth, Tier } from "@/lib/types";
 import { UnavailableState } from "./unavailable";
 
@@ -61,15 +61,28 @@ function paidLine(month: ScoreMonth): string {
   return month.daysLate > 0 ? `${date} (${plural(month.daysLate, "día", "días")} después)` : date;
 }
 
+/** "Periodo: nov 2025 – nov 2026", from the oldest to the newest month listed. */
+export function reportPeriod(months: ScoreMonth[]): string | null {
+  if (months.length === 0) return null;
+  const periods = months.map((m) => m.period).sort();
+  const first = formatShortPeriod(periods[0]);
+  const last = formatShortPeriod(periods[periods.length - 1]);
+  return first === last ? `Periodo: ${first}` : `Periodo: ${first} – ${last}`;
+}
+
+/**
+ * The months twice: a table for wide screens and print, and stacked rows for phones, where five
+ * columns don't fit. CSS shows one of them, so assistive tech only meets the visible one.
+ */
 function MonthsTable({ months }: { months: ScoreMonth[] }) {
   return (
-    <div className="table-scroll">
+    <>
       <table className="report-table">
         <thead>
           <tr>
             <th scope="col">Mes</th>
-            <th scope="col">Fecha de pago</th>
-            <th scope="col">Pagado el</th>
+            <th scope="col">Vencía el</th>
+            <th scope="col">Pagó el</th>
             <th scope="col">Resultado</th>
             <th scope="col" className="numeric">
               Monto
@@ -93,10 +106,29 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
           })}
         </tbody>
       </table>
-    </div>
+      <ul className="report-months">
+        {months.map((month) => {
+          const result = monthResult(month);
+          return (
+            <li key={month.period}>
+              <div className="report-month-head">
+                <strong>{month.periodLabel}</strong>
+                <span className={`badge ${result.badge}`}>{result.label}</span>
+              </div>
+              <div className="report-month-detail">
+                <span>
+                  Vencía el {formatShortDate(month.dueDate)}
+                  {month.paidDate ? ` · Pagó el ${paidLine(month)}` : ""}
+                </span>
+                <span className="amount">{formatMoney(month.amountCentavos)}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
-
 /**
  * The lender report ("usted", formal, printable). It renders only what `reports.byToken` /
  * `reports.sample` return: never phones, the landlord, the unit or any id.
@@ -108,16 +140,19 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         <p className="eyebrow">{sample ? "Reporte de ejemplo" : "Reporte de historial de renta"}</p>
         <h1>{report.tenantName}</h1>
         <p>
-          <span className="badge paid">{report.verifiedNote}</span>
+          {sample ? (
+            <span className="badge neutral">Datos de ejemplo</span>
+          ) : (
+            <span className="badge paid">{report.verifiedNote}</span>
+          )}
         </p>
+        {sample ? (
+          <p className="note">
+            Este es un ejemplo con datos ficticios. Así ve un banco o una financiera el historial que un inquilino
+            comparte desde rentacuenta.
+          </p>
+        ) : null}
       </header>
-
-      {sample ? (
-        <p className="note centered">
-          Este es un ejemplo con datos ficticios. Así ve un banco o una financiera el historial que un inquilino comparte
-          desde rentacuenta.
-        </p>
-      ) : null}
 
       <section className="report-card centered" aria-label="Puntaje de renta">
         <p className="eyebrow">Puntaje de renta</p>
@@ -157,7 +192,10 @@ export function ReportView({ report, sample = false, actions }: { report: Report
       <section className="report-section" aria-labelledby="meses">
         <h2 id="meses">Pagos verificados</h2>
         {report.months.length > 0 ? (
-          <MonthsTable months={report.months} />
+          <>
+            <p className="report-period">{reportPeriod(report.months)}</p>
+            <MonthsTable months={report.months} />
+          </>
         ) : (
           <p className="section-intro">Todavía no hay meses verificados con CoDi.</p>
         )}
@@ -168,7 +206,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         <p>
           El puntaje de renta va de 0 a 100 y resume cuatro aspectos de los pagos: cuántos llegaron a tiempo, cuánto
           historial hay, la racha actual de pagos puntuales y los días de atraso. Un pago cuenta a tiempo si llegó a más
-          tardar 3 días después de la fecha de pago. 80 o más es Excelente y de 60 a 79 es Bueno; con menos de 60 puntos,
+          tardar 3 días después de la fecha límite. 80 o más es Excelente y de 60 a 79 es Bueno; con menos de 60 puntos,
           o menos de 3 meses de historial, aparece En construcción.
         </p>
         <p>

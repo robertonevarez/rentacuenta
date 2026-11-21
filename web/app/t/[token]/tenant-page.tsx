@@ -1,7 +1,7 @@
 "use client";
 
 import { type Preloaded, useMutation, usePreloadedQuery, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { api } from "@/lib/convex";
 import { tenantPayErrorMessage } from "@/lib/messages";
@@ -22,7 +22,15 @@ function useNow(): number | null {
   return now;
 }
 
-export function TenantPageClient({ preloaded, token }: { preloaded: Preloaded<typeof api.tenantPage.get>; token: string }) {
+export function TenantPageClient({
+  preloaded,
+  token,
+  today,
+}: {
+  preloaded: Preloaded<typeof api.tenantPage.get>;
+  token: string;
+  today: string;
+}) {
   const page = usePreloadedQuery(preloaded);
   const pagarPush = useMutation(api.tenantPage.pagarPush);
   const pagarQr = useMutation(api.tenantPage.pagarQr);
@@ -31,6 +39,9 @@ export function TenantPageClient({ preloaded, token }: { preloaded: Preloaded<ty
   const [sending, setSending] = useState<PayKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = useNow();
+  // Requests this page left open when switching ways, so switching back resumes them: the backend
+  // allows one open request of each kind, and a second push would be refused while one is pending.
+  const openByKind = useRef<Partial<Record<PayKind, { id: Id<"payment_attempts">; expiresAt?: number }>>>({});
 
   // Follow a request that is already open (sent earlier from this page, the app or the landlord),
   // so reopening the page resumes the QR or the countdown.
@@ -46,7 +57,19 @@ export function TenantPageClient({ preloaded, token }: { preloaded: Preloaded<ty
   async function pay(kind: PayKind) {
     const charge = page.status === "ok" ? page.currentCharge : null;
     if (!charge || sending) return;
-    if (attemptId) setDismissed(attemptId);
+    const previous = attemptId;
+    if (attempt && attempt._id === previous && attempt.status === "pending" && attempt.chargeStatus !== "paid") {
+      openByKind.current[attempt.kind] = { id: attempt._id, expiresAt: attempt.expiresAt };
+    }
+    const resumable = openByKind.current[kind];
+    delete openByKind.current[kind];
+    if (resumable && resumable.id !== previous && resumable.expiresAt !== undefined && resumable.expiresAt > Date.now() + 1000) {
+      setDismissed(previous);
+      setError(null);
+      setAttemptId(resumable.id);
+      return;
+    }
+    if (previous) setDismissed(previous);
     setAttemptId(null);
     setError(null);
     setSending(kind);
@@ -55,6 +78,12 @@ export function TenantPageClient({ preloaded, token }: { preloaded: Preloaded<ty
       setAttemptId(result.attemptId);
     } catch (e) {
       setError(tenantPayErrorMessage(e));
+      // A refused switch (for example a second push while one is open) keeps the request that
+      // was on screen, with the error under it, instead of dropping back to the start.
+      if (previous) {
+        setDismissed(null);
+        setAttemptId(previous);
+      }
     } finally {
       setSending(null);
     }
@@ -73,6 +102,7 @@ export function TenantPageClient({ preloaded, token }: { preloaded: Preloaded<ty
       sending={sending}
       error={error}
       now={now}
+      today={today}
       onPay={pay}
       onDismiss={dismiss}
     />

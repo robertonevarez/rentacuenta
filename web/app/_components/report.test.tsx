@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_REPORT } from "@/lib/sample-report";
-import { ReportPreview, ReportUnavailable, ReportView } from "./report";
+import { ReportPreview, ReportUnavailable, ReportView, reportPeriod } from "./report";
 
 describe("ReportView", () => {
   const html = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} />);
@@ -29,17 +29,50 @@ describe("ReportView", () => {
     expect(html).toContain("Generado el 20 de noviembre de 2026");
   });
 
+  it("names the columns without tú or usted and calls the due date fecha límite", () => {
+    expect(html).toContain('<th scope="col">Vencía el</th>');
+    expect(html).toContain('<th scope="col">Pagó el</th>');
+    expect(html).not.toMatch(/Fecha de pago<|Pagado el/);
+    expect(html).toContain("3 días después de la fecha límite");
+  });
+
+  it("also lists each month as a stacked row for phones", () => {
+    const rows = html.match(/<li><div class="report-month-head">/g) ?? [];
+    expect(rows).toHaveLength(13);
+    expect(html).toContain(
+      '<div class="report-month-head"><strong>noviembre 2025</strong><span class="badge pending">Con atraso</span></div>',
+    );
+    expect(html).toContain("Vencía el 1 nov · Pagó el 5 nov (4 días después)");
+  });
+
+  it("shows the period from the oldest to the newest month", () => {
+    expect(html).toContain("Periodo: nov 2025 – nov 2026");
+    expect(reportPeriod([])).toBeNull();
+    expect(reportPeriod(SAMPLE_REPORT.months.slice(0, 1))).toBe("Periodo: nov 2026");
+  });
+
+  it("leaves the paid date out of a stacked row for an unpaid month", () => {
+    const unpaid = { ...SAMPLE_REPORT.months[0], paid: false, onTime: false, paidDate: undefined, daysLate: 15 };
+    const out = renderToStaticMarkup(<ReportView report={{ ...SAMPLE_REPORT, months: [unpaid] }} />);
+    expect(out).toContain("Sin pagar");
+    expect(out).toMatch(/<span>Vencía el 1 nov<\/span>/);
+  });
+
   it("says what the score means, formally, and that it is not a credit bureau score", () => {
     expect(html).toContain("Qué significa este reporte");
     expect(html).toContain("CoDi");
     expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
-  it("labels the sample as an example only when asked", () => {
+  it("labels the sample as an example only when asked, with a neutral badge and the note under the name", () => {
     expect(html).not.toContain("datos ficticios");
+    expect(html).not.toContain("Datos de ejemplo");
     const sample = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />);
     expect(sample).toContain("Reporte de ejemplo");
-    expect(sample).toContain("datos ficticios");
+    expect(sample).toContain('<span class="badge neutral">Datos de ejemplo</span>');
+    expect(sample).not.toContain("Verificado con CoDi");
+    const header = sample.slice(0, sample.indexOf("</header>"));
+    expect(header).toContain("datos ficticios");
   });
 
   it("handles a report without a score", () => {

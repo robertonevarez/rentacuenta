@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatDateTime, formatLongDate, formatMoney, formatPoints, formatShortDate, plural } from "./format";
+import {
+  dueDateFor,
+  formatCountdown,
+  formatDateTime,
+  formatLongDate,
+  formatMoney,
+  formatPoints,
+  formatShortDate,
+  formatShortPeriod,
+  mexicoDate,
+  nextPeriod,
+  plural,
+} from "./format";
 
 describe("format", () => {
   it("shows pesos without centavos unless there are some", () => {
@@ -30,6 +42,22 @@ describe("format", () => {
   it("always shows one decimal on scores and points", () => {
     expect(formatPoints(83)).toBe("83.0");
     expect(formatPoints(36.9)).toBe("36.9");
+  });
+
+  it("takes today's date in Mexico City, not UTC", () => {
+    expect(mexicoDate(Date.UTC(2026, 10, 21, 5, 59))).toBe("2026-11-20");
+    expect(mexicoDate(Date.UTC(2026, 10, 21, 6, 0))).toBe("2026-11-21");
+    expect(mexicoDate(Date.UTC(2027, 0, 1, 3, 0))).toBe("2026-12-31");
+  });
+
+  it("moves through periods and clamps the pay day like the backend", () => {
+    expect(nextPeriod("2026-11")).toBe("2026-12");
+    expect(nextPeriod("2026-12")).toBe("2027-01");
+    expect(dueDateFor("2026-12", 21)).toBe("2026-12-21");
+    expect(dueDateFor("2027-02", 31)).toBe("2027-02-28");
+    expect(dueDateFor("2028-02", 30)).toBe("2028-02-29");
+    expect(dueDateFor("2026-11", 31)).toBe("2026-11-30");
+    expect(formatShortPeriod("2025-11")).toBe("nov 2025");
   });
 
   it("pluralizes", () => {
