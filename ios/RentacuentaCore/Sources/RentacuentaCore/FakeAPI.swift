@@ -35,6 +35,14 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var rentCentavos: Int
     var dueDay: Int
     var startDate: String
+    var endDate: String? = nil
+    var status = "active"
+
+    /// `leaseAllowsPayment`: an ended lease still takes the charges due by its end date.
+    func allowsPayment(of charge: Charge) -> Bool {
+      if status == "active" { return true }
+      return endDate.map { charge.dueDate <= $0 } ?? false
+    }
   }
 
   struct Charge {
@@ -106,6 +114,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var invites: [InviteRow] = []
     var declarations: [String: Declaration] = [:]
     var tenantLinks: [String: TenantLink] = [:]
+    /// Tokens `renewSession` was called with, in order.
+    var renewedTokens: [String] = []
     var nextId = 1
 
     mutating func newId(_ prefix: String) -> String {
@@ -269,6 +279,19 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     try await mutate { state in _ = state.sessions.removeValue(forKey: token) }
   }
 
+  /// Sessions last 30 days from the last renewal, as the backend's `SESSION_TTL_MS`.
+  public func renewSession(token: String) async throws -> Date {
+    let expiresAt = now().addingTimeInterval(30 * 86_400)
+    locked { $0.renewedTokens.append(token) }
+    return try await mutate { state in
+      _ = try Self.requireUser(token, state)
+      return expiresAt
+    }
+  }
+
+  /// Test hook: the tokens `renewSession` was called with, in order.
+  public var renewedTokens: [String] { locked { $0.renewedTokens } }
+
   public func me(token: String) -> AsyncThrowingStream<MeInfo, Error> {
     stream(token: token) { state, user in
       let isLandlord =
@@ -287,7 +310,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         }
       return MeInfo(
         user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant, pendingInvites: Array(invites),
-        fakePey: self.fakePey)
+        fakePey: self.fakePey, today: MXDate.string(from: now))
     }
   }
 
@@ -316,8 +339,9 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let mine = state.charges.filter { $0.landlordId == user.id }
       let rows = mine.filter { $0.period == period }.compactMap(row)
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
-      // Every fake lease is active, so every earlier unpaid charge is overdue.
-      let overdue = mine.filter { $0.period < period && $0.status != .paid }.compactMap(row)
+      let active = Set(state.leases.filter { $0.status == "active" }.map(\.id))
+      let overdue = mine.filter { $0.period < period && $0.status != .paid && active.contains($0.leaseId) }
+        .compactMap(row)
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
       return ChargesPage(today: today, period: period, rows: rows, overdue: overdue)
     }
@@ -343,14 +367,20 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
             leaseId: lease.id, unitLabel: state.units.first { $0.item.id == lease.unitId }?.item.label ?? "",
             landlordName: state.users.first { $0.id == lease.landlordId }?.name ?? "",
             rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate,
-            charges: Self.history(of: lease.id, in: state, today: today))
+            endDate: lease.endDate, status: lease.status,
+            charges: Self.history(of: lease.id, in: state, today: today, payableUnder: lease))
         }
-        .sorted { $0.unitLabel.localizedStandardCompare($1.unitLabel) == .orderedAscending }
+        .sorted {
+          guard $0.isActive == $1.isActive else { return $0.isActive }
+          return $0.unitLabel.localizedStandardCompare($1.unitLabel) == .orderedAscending
+        }
     }
   }
 
-  /// A lease's last 12 charges, newest first.
-  private static func history(of leaseId: String, in state: State, today: String) -> [LeaseCharge] {
+  /// A lease's last 12 charges, newest first. With `payableUnder`, each says whether its tenant may pay it.
+  private static func history(
+    of leaseId: String, in state: State, today: String, payableUnder lease: Lease? = nil
+  ) -> [LeaseCharge] {
     state.charges
       .filter { $0.leaseId == leaseId }
       .sorted { $0.period > $1.period }
@@ -360,7 +390,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
           status: effectiveStatus(charge, today: today),
           paidVia: charge.status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-          latestAttempt: latestAttempt(of: charge.id, in: state))
+          latestAttempt: latestAttempt(of: charge.id, in: state),
+          payable: lease.map { charge.status != .paid && $0.allowsPayment(of: charge) })
       }
   }
 
@@ -385,7 +416,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           tenantId: lease.tenantId, tenantName: tenant?.name ?? "", tenantPhone: tenant?.phone ?? "",
           bankAccountId: lease.bankAccountId, bankAccountAlias: account?.alias ?? "",
           bankAccountStatus: account?.status ?? .error,
-          rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate)
+          rentCentavos: lease.rentCentavos, dueDay: lease.dueDay, startDate: lease.startDate, endDate: lease.endDate,
+          status: lease.status)
       }
     }
   }
@@ -399,7 +431,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         let tenantIndex = state.tenants.firstIndex(where: { $0.item.id == input.tenantId && $0.landlordId == user.id }),
         let account = state.accounts.first(where: { $0.item.id == input.bankAccountId && $0.landlordId == user.id })
       else { throw APIError.app(code: "NO_ENCONTRADO") }
-      guard account.item.status.isUsable else { throw APIError.app(code: "CUENTA_NO_VALIDA") }
+      try self.checkAccount(account.item, rentCentavos: input.rentCentavos)
       guard !state.units[unitIndex].item.archived else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard input.rentCentavos > 0, (1...31).contains(input.dueDay), MXDate.date(from: input.startDate) != nil else {
         throw APIError.app(code: "DATOS_INVALIDOS")
@@ -427,6 +459,12 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       }
       return lease.id
     }
+  }
+
+  /// `usableAccount`: Pey's test CLABE only moves $0.01 for real, so outside fake Pey it backs no other rent.
+  private func checkAccount(_ account: BankAccount, rentCentavos: Int) throws {
+    guard account.status.isUsable else { throw APIError.app(code: "CUENTA_NO_VALIDA") }
+    if !fakePey, account.isPeyTestAccount, rentCentavos != 1 { throw APIError.app(code: "CLABE_DE_PRUEBA") }
   }
 
   public func units(token: String) -> AsyncThrowingStream<[UnitItem], Error> {
@@ -476,7 +514,13 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
 
   public func bankAccounts(token: String) -> AsyncThrowingStream<[BankAccount], Error> {
     stream(token: token) { state, user in
-      state.accounts.filter { $0.landlordId == user.id }.map(\.item).reversed()
+      let leases = state.leases.filter { $0.status == "active" }
+      return state.accounts.filter { $0.landlordId == user.id }.map(\.item).reversed().map { a in
+        BankAccount(
+          id: a.id, alias: a.alias, holderName: a.holderName, entity: a.entity, clabe: a.clabe, status: a.status,
+          failure: a.failure, activeLeaseCount: leases.filter { $0.bankAccountId == a.id }.count,
+          isPeyTestAccount: a.isPeyTestAccount)
+      }
     }
   }
 
@@ -490,6 +534,9 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         TextLimit.fits(holder, TextLimit.holderName)
       else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard CLABE.isValid(clabe) else { throw APIError.app(code: "CLABE_INVALIDA") }
+      // A failed copy can be added again; that is how the landlord retries.
+      guard !state.accounts.contains(where: { $0.landlordId == user.id && $0.item.clabe == clabe && $0.item.status.isUsable })
+      else { throw APIError.app(code: "CLABE_REPETIDA") }
       let account = BankAccount(
         id: state.newId("bank_accounts"), alias: alias, holderName: holder, entity: input.entity, clabe: clabe,
         status: .registering, isPeyTestAccount: clabe == CLABE.peyTestClabe)
@@ -540,6 +587,11 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         try Self.party(user, charge: charge, in: state) == role
       else { throw APIError.app(code: "NO_ENCONTRADO") }
       guard charge.status != .paid else { throw APIError.app(code: "YA_PAGADO") }
+      if let lease = state.leases.first(where: { $0.id == charge.leaseId }),
+        role == .landlord ? lease.status != "active" : !lease.allowsPayment(of: charge)
+      {
+        throw APIError.app(code: "RENTA_TERMINADA")
+      }
       let open = state.attempts.filter { $0.chargeId == chargeId && isOpen($0) }
       if kind == .qr, let existing = open.last(where: { $0.kind == .qr }) { return existing.id }
       if kind == .push, open.contains(where: { $0.kind == .push }) { throw APIError.app(code: "SOLICITUD_PENDIENTE") }
@@ -646,14 +698,37 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
-  /// Test hook: move a bank account to another status, as the Pey poll or webhook would.
-  public func setAccountStatus(id: String, status: BankAccountStatus) {
+  /// Test hook: move a bank account to another status, as the Pey poll or webhook would. An account
+  /// that can't be used fails with `failure` (CoDi rejected it, unless the test says otherwise).
+  public func setAccountStatus(id: String, status: BankAccountStatus, failure: BankAccountFailure = .rejected) {
     locked { state in
       guard let i = state.accounts.firstIndex(where: { $0.item.id == id }) else { return }
       let a = state.accounts[i].item
       state.accounts[i].item = BankAccount(
         id: a.id, alias: a.alias, holderName: a.holderName, entity: a.entity, clabe: a.clabe, status: status,
-        errorMessage: status == .error ? "Error de registro en CoDi" : nil, isPeyTestAccount: a.isPeyTestAccount)
+        failure: status.isUsable ? nil : failure, isPeyTestAccount: a.isPeyTestAccount)
+    }
+    notify()
+  }
+
+  /// Test hook: the landlord ends a lease on `endDate`; the unit is free again and the tenant keeps
+  /// it as history.
+  public func endLease(id: String, endDate: String) {
+    locked { state in
+      guard let i = state.leases.firstIndex(where: { $0.id == id && $0.status == "active" }) else { return }
+      state.leases[i].status = "ended"
+      state.leases[i].endDate = endDate
+      let lease = state.leases[i]
+      if let u = state.units.firstIndex(where: { $0.item.id == lease.unitId }) {
+        let unit = state.units[u].item
+        state.units[u].item = UnitItem(id: unit.id, label: unit.label, address: unit.address, archived: unit.archived)
+      }
+      if let t = state.tenants.firstIndex(where: { $0.item.id == lease.tenantId }) {
+        let tenant = state.tenants[t].item
+        state.tenants[t].item = TenantItem(
+          id: tenant.id, name: tenant.name, phone: tenant.phone, hasAccount: tenant.hasAccount,
+          activeLeaseIds: tenant.activeLeaseIds.filter { $0 != id })
+      }
     }
     notify()
   }
@@ -947,8 +1022,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let i = try Self.openInvite(inviteId, for: user, in: state, now: now)
       guard let account = state.accounts.first(where: { $0.item.id == bankAccountId && $0.landlordId == user.id })
       else { throw APIError.app(code: "NO_ENCONTRADO") }
-      guard account.item.status.isUsable else { throw APIError.app(code: "CUENTA_NO_VALIDA") }
       let invite = state.invites[i]
+      try self.checkAccount(account.item, rentCentavos: invite.rentCentavos)
       guard let from = state.users.first(where: { $0.id == invite.fromUserId }) else {
         throw APIError.app(code: "NO_ENCONTRADO")
       }

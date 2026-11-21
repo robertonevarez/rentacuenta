@@ -20,9 +20,9 @@ struct BankAccountRow: View {
         Text("CLABE \(CLABE.masked(account.clabe))").font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
         if showsExplanation {
           if account.status.isUsable {
-            HelpText(account.status.explanation)
+            HelpText(account.explanation)
           } else {
-            ErrorText(message: account.status.explanation)
+            ErrorText(message: account.explanation)
           }
         }
       }

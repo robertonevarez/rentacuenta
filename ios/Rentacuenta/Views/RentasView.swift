@@ -135,6 +135,25 @@ struct RentasView: View {
           if vm.labelsSections { SectionLabel("Pagas") }
         }
       }
+      if !vm.endedRentals.isEmpty {
+        Section {
+          ForEach(vm.endedRentals) { rental in
+            NavigationLink(
+              value: RentalRoute(
+                leaseId: rental.leaseId, isPaying: true, title: rental.unitLabel, subtitle: rental.landlordName)
+            ) {
+              LedgerRow(
+                name: rental.landlordName, detail: RentasViewModel.detail(for: rental, today: vm.today),
+                amount: Money.short(centavos: rental.rentCentavos))
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("rental.ended.row")
+            .canvasRows()
+          }
+        } header: {
+          SectionLabel("Rentas que terminaron")
+        }
+      }
       if !vm.freeUnits.isEmpty {
         Section {
           ForEach(vm.freeUnits) { unit in
@@ -204,6 +223,9 @@ struct RentalDetailView: View {
         }
       } else if let rental = vm.paidRental {
         detail {
+          if let ended = rental.endedText {
+            Text(ended).foregroundStyle(Palette.inkSecondary).accessibilityIdentifier("rental.ended").canvasRows()
+          }
           LabeledContent("Renta", value: Money.short(centavos: rental.rentCentavos)).canvasRows()
           LabeledContent("Día de pago", value: "Día \(rental.dueDay)").canvasRows()
           LabeledContent("Arrendador", value: rental.landlordName).canvasRows()

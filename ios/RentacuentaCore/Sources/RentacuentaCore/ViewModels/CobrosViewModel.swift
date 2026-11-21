@@ -54,7 +54,7 @@ public final class CobrosViewModel {
       let clabeActive = accounts.contains { $0.status == .active }
       // During setup a rejected CLABE is explained here, next to "Agregar CLABE", not in an alert.
       let failed = accounts.first { !$0.status.isUsable }
-      let clabeDetail = clabeInProgress ? (clabeActive ? nil : Messages.clabeValidation) : failed?.status.explanation
+      let clabeDetail = clabeInProgress ? (clabeActive ? nil : Messages.clabeValidation) : failed?.explanation
       return .setup([
         SetupStep(kind: .clabe, title: "Tu CLABE", detail: clabeDetail, done: clabeInProgress),
         SetupStep(kind: .rental, title: "Tu primera renta", detail: nil, done: false),
@@ -110,27 +110,16 @@ public final class CobrosViewModel {
   public var totalCentavos: Int { rows.reduce(0) { $0 + $1.amountCentavos } }
   public var paidCentavos: Int { paidRows.reduce(0) { $0 + $1.amountCentavos } }
 
-  /// The account Cobros has to warn about, since rent can't reach it. With active leases, the first
-  /// one whose account CoDi rejected; with none, a rejected account only when no account is usable.
-  /// Never during setup, where the CLABE step explains it.
+  /// The account Cobros has to warn about, since rent can't reach it: the first one an active rental
+  /// pays into that can't be used. Failed accounts no rental uses don't matter. Never during setup,
+  /// where the CLABE step explains it.
   public var accountProblem: BankAccount? {
-    guard let accounts, let leases, content == .list else { return nil }
-    let active = leases.filter { $0.status == "active" }
-    if !active.isEmpty {
-      for lease in active {
-        let account = accounts.first { $0.id == lease.bankAccountId }
-        if let account, !(lease.bankAccountStatus ?? account.status).isUsable { return account }
-      }
-      return nil
-    }
-    guard !accounts.contains(where: { $0.status.isUsable }) else { return nil }
-    return accounts.first { !$0.status.isUsable }
+    guard let accounts, content == .list else { return nil }
+    return accounts.first { $0.activeLeaseCount > 0 && !$0.status.isUsable }
   }
 
   /// "CoDi no aceptó la CLABE Cuenta de rentas •••• 5713." above "Agregar otra CLABE".
-  public var accountProblemMessage: String? {
-    accountProblem.map { "CoDi no aceptó la CLABE \($0.alias) \(CLABE.masked($0.clabe))." }
-  }
+  public var accountProblemMessage: String? { accountProblem?.problemMessage }
 
   public func detail(for row: ChargeRow) -> RowDetail {
     Self.detail(for: row, today: page?.today ?? MXDate.provisionalToday(), period: page?.period)

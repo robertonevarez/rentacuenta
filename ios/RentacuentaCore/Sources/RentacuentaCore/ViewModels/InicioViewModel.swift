@@ -29,7 +29,8 @@ public final class InicioViewModel {
 
   /// Has a CLABE, a unit or a lease: Cobros shows, as setup steps or as the ledger.
   public var collects: Bool { me?.isLandlord == true }
-  public var payingRentals: [TenantRental] { paying ?? [] }
+  /// "Tu renta" shows only rentals still running; ended ones are history in Rentas.
+  public var payingRentals: [TenantRental] { (paying ?? []).filter(\.isActive) }
   public var pays: Bool { !payingRentals.isEmpty }
 
   /// Invites to collect a tenant's rent, waiting for an answer; their count is the Inicio badge.
@@ -52,7 +53,7 @@ public final class InicioViewModel {
   }
 
   /// The backend's date (the demo can move it), or the phone's before it arrives.
-  public var today: String { cobros.page?.today ?? MXDate.provisionalToday() }
+  public var today: String { cobros.page?.today ?? me?.today ?? MXDate.provisionalToday() }
 
   public func status(of rental: TenantRental) -> RentStatus { rental.status(today: today) }
 
@@ -105,8 +106,14 @@ extension Array where Element == LeaseCharge {
 }
 
 extension TenantRental {
-  /// The charge "Pagar" pays: the earliest unpaid one.
-  public var dueCharge: LeaseCharge? { charges.firstUnpaid }
+  /// The charge "Pagar" pays: the earliest unpaid one the backend still lets the tenant pay.
+  public var dueCharge: LeaseCharge? { charges.filter(\.payable).firstUnpaid }
+
+  /// "Terminó el 30 nov" for an ended rental; nil while it runs.
+  public var endedText: String? {
+    guard !isActive else { return nil }
+    return endDate.map { "Terminó el \(MXDate.short($0))" } ?? "Terminó"
+  }
 
   /// The earliest unpaid charge leads; with more than one, the amount is everything owed and the
   /// line counts the months. With none, the last payment and the next due date, or the end of the

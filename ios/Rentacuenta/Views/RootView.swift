@@ -3,6 +3,9 @@ import SwiftUI
 
 struct RootView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.scenePhase) private var scenePhase
+  /// Launch also turns the scene active; only a return from the background renews the session again.
+  @State private var wasInBackground = false
 
   var body: some View {
     Group {
@@ -24,6 +27,14 @@ struct RootView: View {
     // ink tint is set explicitly; sheets set it again because they are separate presentations.
     .tint(Palette.ink)
     .task { model.start() }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .background {
+        wasInBackground = true
+      } else if phase == .active, wasInBackground {
+        wasInBackground = false
+        model.didBecomeActive()
+      }
+    }
   }
 }
 

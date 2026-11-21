@@ -75,7 +75,7 @@ struct ReceivedInviteView: View {
           .accessibilityIdentifier("invite.decline")
           .canvasRows()
       }
-      if let message = vm.errorMessage {
+      if let message = vm.otherErrorMessage {
         Section { ErrorText(message: message).canvasBlock() }
       }
     }
@@ -125,6 +125,8 @@ struct ReceivedInviteView: View {
     } footer: {
       if vm.needsAccount {
         HelpText("Para aceptar, agrega la CLABE donde quieres recibir la renta.")
+      } else if let message = vm.accountErrorMessage {
+        ErrorText(message: message, identifier: "invite.accountError")
       }
     }
   }

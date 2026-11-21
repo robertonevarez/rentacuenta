@@ -114,18 +114,22 @@ public struct MeInfo: Decodable, Sendable, Equatable {
   public let pendingInvites: [PendingInvite]
   /// True while the backend talks to fake Pey: the payment sheets offer "Simular pago".
   public let fakePey: Bool
+  /// The backend's date, "YYYY-MM-DD" (the demo can move it); nil from older backends.
+  public let today: String?
 
   public init(
-    user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = [], fakePey: Bool = false
+    user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = [], fakePey: Bool = false,
+    today: String? = nil
   ) {
     self.user = user
     self.isLandlord = isLandlord
     self.isTenant = isTenant
     self.pendingInvites = pendingInvites
     self.fakePey = fakePey
+    self.today = today
   }
 
-  enum CodingKeys: String, CodingKey { case user, isLandlord, isTenant, pendingInvites, fakePey }
+  enum CodingKeys: String, CodingKey { case user, isLandlord, isTenant, pendingInvites, fakePey, today }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -135,6 +139,7 @@ public struct MeInfo: Decodable, Sendable, Equatable {
     pendingInvites = try c.decodeIfPresent([PendingInvite].self, forKey: .pendingInvites) ?? []
     // Older backends don't send it.
     fakePey = try c.decodeIfPresent(Bool.self, forKey: .fakePey) ?? false
+    today = try c.decodeIfPresent(String.self, forKey: .today)
   }
 }
 
@@ -352,6 +357,16 @@ public enum BankAccountStatus: String, Decodable, Sendable {
   }
 }
 
+/// Why an account that can't be used failed, as `bankAccounts.listMine` reports it.
+public enum BankAccountFailure: String, Sendable {
+  /// CoDi rejected the CLABE.
+  case rejected = "CLABE_RECHAZADA"
+  /// CoDi never answered; adding it again may work.
+  case noAnswer = "SIN_RESPUESTA"
+  /// Added while the backend ran in test mode; it has to be added again.
+  case testMode = "MODO_PRUEBA"
+}
+
 public struct BankAccount: Decodable, Sendable, Equatable, Identifiable {
   public let id: String
   public let alias: String
@@ -359,12 +374,15 @@ public struct BankAccount: Decodable, Sendable, Equatable, Identifiable {
   public let entity: BankEntity
   public let clabe: String
   public let status: BankAccountStatus
-  public let errorMessage: String?
+  /// Set only while the account can't be used; an unknown code reads as `.rejected`.
+  public let failure: BankAccountFailure?
+  /// Active rentals paying into this account.
+  public let activeLeaseCount: Int
   public let isPeyTestAccount: Bool
 
   public init(
     id: String, alias: String, holderName: String, entity: BankEntity, clabe: String, status: BankAccountStatus,
-    errorMessage: String? = nil, isPeyTestAccount: Bool = false
+    failure: BankAccountFailure? = nil, activeLeaseCount: Int = 0, isPeyTestAccount: Bool = false
   ) {
     self.id = id
     self.alias = alias
@@ -372,12 +390,43 @@ public struct BankAccount: Decodable, Sendable, Equatable, Identifiable {
     self.entity = entity
     self.clabe = clabe
     self.status = status
-    self.errorMessage = errorMessage
+    self.failure = failure
+    self.activeLeaseCount = activeLeaseCount
     self.isPeyTestAccount = isPeyTestAccount
   }
 
   enum CodingKeys: String, CodingKey {
-    case id = "_id", alias, holderName, entity, clabe, status, errorMessage, isPeyTestAccount
+    case id = "_id", alias, holderName, entity, clabe, status, failureCode, activeLeaseCount, isPeyTestAccount
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    alias = try c.decode(String.self, forKey: .alias)
+    holderName = try c.decode(String.self, forKey: .holderName)
+    entity = try c.decode(BankEntity.self, forKey: .entity)
+    clabe = try c.decode(String.self, forKey: .clabe)
+    status = try c.decode(BankAccountStatus.self, forKey: .status)
+    failure = try c.decodeIfPresent(String.self, forKey: .failureCode).map { BankAccountFailure(rawValue: $0) ?? .rejected }
+    // Older backends don't send it.
+    activeLeaseCount = try c.wireIntIfPresent(.activeLeaseCount) ?? 0
+    isPeyTestAccount = try c.decodeIfPresent(Bool.self, forKey: .isPeyTestAccount) ?? false
+  }
+
+  /// What the status means; for one that can't be used, why it failed.
+  public var explanation: String {
+    guard !status.isUsable else { return status.explanation }
+    return Messages.accountFailure(failure)
+  }
+
+  /// The alert and "Primero, tu CLABE" line naming this account: "CoDi no aceptó la CLABE Rentas •••• 5713."
+  public var problemMessage: String {
+    let name = "\(alias) \(CLABE.masked(clabe))"
+    switch failure {
+    case .noAnswer?: return "No pudimos agregar la CLABE \(name). Agrégala de nuevo."
+    case .testMode?: return "La CLABE \(name) se agregó en modo de prueba. Agrégala de nuevo."
+    case .rejected?, nil: return "CoDi no aceptó la CLABE \(name)."
+    }
   }
 }
 
@@ -453,10 +502,13 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
   public let paidVia: String?
   public let paidDate: String?
   public let latestAttempt: AttemptSummary?
+  /// From `charges.listForTenant`: the tenant may pay it now. Lists without it (the landlord's, older
+  /// backends) count every unpaid charge.
+  public let payable: Bool
 
   public init(
     id: String, period: String, dueDate: String, amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil,
-    paidDate: String? = nil, latestAttempt: AttemptSummary? = nil
+    paidDate: String? = nil, latestAttempt: AttemptSummary? = nil, payable: Bool? = nil
   ) {
     self.id = id
     self.period = period
@@ -466,10 +518,11 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     self.paidVia = paidVia
     self.paidDate = paidDate
     self.latestAttempt = latestAttempt
+    self.payable = payable ?? (status != .paid)
   }
 
   enum CodingKeys: String, CodingKey {
-    case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate, latestAttempt
+    case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate, latestAttempt, payable
   }
 
   public init(from decoder: Decoder) throws {
@@ -482,13 +535,14 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     paidVia = try c.decodeIfPresent(String.self, forKey: .paidVia)
     paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
     latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
+    payable = try c.decodeIfPresent(Bool.self, forKey: .payable) ?? (status != .paid)
   }
 
   public var badge: Badge { Badge(status: status, paidVia: paidVia) }
 }
 
-/// A rental the signed-in person pays, from `charges.listForTenant`, with its last 12 charges
-/// newest first. It never carries the landlord's phone or CLABE.
+/// A rental the signed-in person pays or paid, from `charges.listForTenant` (active ones first), with
+/// its last 12 charges newest first. It never carries the landlord's phone or CLABE.
 public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
   public let leaseId: String
   public let unitLabel: String
@@ -496,15 +550,18 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
   public let rentCentavos: Int
   public let dueDay: Int
   public let startDate: String
-  /// The last day of a rental that is ending; nil while it runs with no end.
+  /// The last day of a rental that is ending or ended; nil while it runs with no end.
   public let endDate: String?
+  /// "active" or "ended".
+  public let status: String
   public let charges: [LeaseCharge]
 
   public var id: String { leaseId }
+  public var isActive: Bool { status == "active" }
 
   public init(
     leaseId: String, unitLabel: String, landlordName: String, rentCentavos: Int, dueDay: Int, startDate: String,
-    endDate: String? = nil, charges: [LeaseCharge] = []
+    endDate: String? = nil, status: String = "active", charges: [LeaseCharge] = []
   ) {
     self.leaseId = leaseId
     self.unitLabel = unitLabel
@@ -513,11 +570,12 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
     self.dueDay = dueDay
     self.startDate = startDate
     self.endDate = endDate
+    self.status = status
     self.charges = charges
   }
 
   enum CodingKeys: String, CodingKey {
-    case leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, endDate, charges
+    case leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, endDate, status, charges
   }
 
   public init(from decoder: Decoder) throws {
@@ -530,7 +588,26 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
     startDate = try c.decode(String.self, forKey: .startDate)
     // Older backends don't send it.
     endDate = try c.decodeIfPresent(String.self, forKey: .endDate)
+    // Older backends list only active rentals and don't send it.
+    status = try c.decodeIfPresent(String.self, forKey: .status) ?? "active"
     charges = try c.decode([LeaseCharge].self, forKey: .charges)
+  }
+}
+
+/// Result of `auth.renewSession`.
+public struct SessionRenewal: Decodable, Sendable, Equatable {
+  public let expiresAt: Date
+
+  public init(expiresAt: Date) { self.expiresAt = expiresAt }
+
+  enum CodingKeys: String, CodingKey { case expiresAt }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    guard let expiresAt = try c.wireDateIfPresent(.expiresAt) else {
+      throw DecodingError.keyNotFound(CodingKeys.expiresAt, .init(codingPath: c.codingPath, debugDescription: "expiresAt"))
+    }
+    self.expiresAt = expiresAt
   }
 }
 

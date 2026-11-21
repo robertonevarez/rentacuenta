@@ -98,14 +98,25 @@ public final class AddTenantViewModel {
 @MainActor
 @Observable
 public final class AddClabeViewModel {
+  /// The questions in order; "Guardar" is on the last one.
+  public enum Step: Hashable, CaseIterable, Sendable { case clabe, holder, entity, alias }
+
   public var alias = "Cuenta de rentas"
   public var holderName = ""
   public var clabe = "" {
-    didSet { if clabe != Digits.sanitize(clabe, max: CLABE.length) { clabe = Digits.sanitize(clabe, max: CLABE.length) } }
+    didSet {
+      if clabe != Digits.sanitize(clabe, max: CLABE.length) { clabe = Digits.sanitize(clabe, max: CLABE.length) }
+      if clabe != oldValue, errorStep == .clabe {
+        errorMessage = nil
+        errorStep = nil
+      }
+    }
   }
   public var entity: BankEntity = .person
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  /// The step where the answer behind `errorMessage` is typed; nil when no single answer caused it.
+  public private(set) var errorStep: Step?
 
   private let session: SessionContext
 
@@ -131,10 +142,19 @@ public final class AddClabeViewModel {
 
   public var canSave: Bool { isAliasValid && isHolderValid && CLABE.isValid(clabe) && !isSaving }
 
+  /// The error on the step where its answer is typed, and on the last step with where to go back to.
+  public func footerError(for step: Step) -> String? {
+    guard let errorMessage else { return nil }
+    if errorStep == step { return errorMessage }
+    guard step == .alias else { return nil }
+    return errorStep == .clabe ? "\(errorMessage) Regresa a la CLABE." : errorMessage
+  }
+
   public func save() async -> String? {
     guard canSave else { return nil }
     isSaving = true
     errorMessage = nil
+    errorStep = nil
     defer { isSaving = false }
     do {
       return try await session.api.registerBankAccount(
@@ -144,6 +164,10 @@ public final class AddClabeViewModel {
           holderName: holderName.trimmingCharacters(in: .whitespacesAndNewlines), clabe: clabe, entity: entity))
     } catch {
       errorMessage = session.onError(error)
+      switch (error as? APIError)?.code {
+      case "CLABE_REPETIDA", "CLABE_INVALIDA": errorStep = .clabe
+      default: errorStep = nil
+      }
       return nil
     }
   }

@@ -112,7 +112,7 @@ struct AddClabeView: View {
   @State private var vm: AddClabeViewModel
   @Environment(\.dismiss) private var dismiss
 
-  enum Step: CaseIterable { case clabe, holder, entity, alias }
+  typealias Step = AddClabeViewModel.Step
 
   init(session: SessionContext, holderName: String) {
     _vm = State(initialValue: AddClabeViewModel(session: session, holderName: holderName))
@@ -137,6 +137,7 @@ struct AddClabeView: View {
           } footer: {
             FooterStack {
               ErrorText(message: vm.clabeHint, identifier: "clabe.hint")
+              ErrorText(message: vm.footerError(for: .clabe), identifier: "clabe.error")
               if vm.isTestClabe { HelpText("Esta es la CLABE de prueba de Pey. Solo acepta cobros de $0.01.") }
             }
           }
@@ -178,7 +179,7 @@ struct AddClabeView: View {
           } footer: {
             FooterStack {
               ErrorText(message: vm.aliasHint)
-              ErrorText(message: vm.errorMessage)
+              ErrorText(message: vm.footerError(for: .alias))
               HelpText(Messages.clabeValidation)
             }
           }
@@ -366,6 +367,7 @@ struct NewRentalView: View {
             HelpText("Cobrarás \(Money.short(centavos: rent)) cada mes.").accessibilityIdentifier("rental.rentPreview")
           }
           ErrorText(message: vm.rentHint, identifier: "rental.rentHint")
+          ErrorText(message: vm.footerError(for: step))
         }
       }
     case .dueDay:

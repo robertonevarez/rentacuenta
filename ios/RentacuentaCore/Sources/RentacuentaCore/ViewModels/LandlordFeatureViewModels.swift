@@ -10,10 +10,18 @@ public final class ReceivedInviteViewModel {
   public internal(set) var invite: ReceivedInvite?
   public private(set) var invitesLoaded = false
   public internal(set) var accounts: [BankAccount]? { didSet { autoselect() } }
-  public var bankAccountId: String?
+  public var bankAccountId: String? {
+    // Only a pick clears the error; the list dropping a failed account must not hide why.
+    didSet { if bankAccountId != oldValue, isAccountError, !isAutoselecting { errorMessage = nil } }
+  }
+  private var isAutoselecting = false
   public private(set) var isAccepting = false
   public private(set) var isDeclining = false
-  public private(set) var errorMessage: String?
+  public private(set) var errorMessage: String? { didSet { if errorMessage == nil { isAccountError = false } } }
+  /// `errorMessage` is about the chosen CLABE, so it shows under "Cuenta para cobrar".
+  public private(set) var isAccountError = false
+  public var accountErrorMessage: String? { isAccountError ? errorMessage : nil }
+  public var otherErrorMessage: String? { isAccountError ? nil : errorMessage }
   /// The backend's date, or the phone's until it arrives.
   public internal(set) var today = MXDate.provisionalToday()
   /// Set once accepted, so the screen can open the new rental.
@@ -49,6 +57,8 @@ public final class ReceivedInviteViewModel {
   }
 
   private func autoselect() {
+    isAutoselecting = true
+    defer { isAutoselecting = false }
     if bankAccountId == nil || !usableAccounts.contains(where: { $0.id == bankAccountId }) {
       bankAccountId = (usableAccounts.first { $0.status == .active } ?? usableAccounts.first)?.id
     }
@@ -87,6 +97,7 @@ public final class ReceivedInviteViewModel {
       return leaseId
     } catch {
       errorMessage = session.onError(error)
+      isAccountError = ["CLABE_DE_PRUEBA", "CUENTA_NO_VALIDA"].contains((error as? APIError)?.code)
       return nil
     }
   }

@@ -8,6 +8,9 @@ public protocol RentacuentaAPI: Sendable {
   func verifyCode(phone: String, code: String) async throws -> VerifyOutcome
   func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess
   func logOut(token: String) async throws
+  /// Extends the session; queries can't, so the app calls it on launch and on returning to the
+  /// foreground. Returns when the session now expires.
+  func renewSession(token: String) async throws -> Date
   func me(token: String) -> AsyncThrowingStream<MeInfo, Error>
   /// The backend's Mexico City date, "YYYY-MM-DD" (the demo can move it).
   func today(token: String) -> AsyncThrowingStream<String, Error>
@@ -81,6 +84,7 @@ public enum ConvexFunction {
   public static let verifyCode = "auth:verifyCode"
   public static let completeSignUp = "auth:completeSignUp"
   public static let logOut = "auth:logOut"
+  public static let renewSession = "auth:renewSession"
   public static let me = "auth:me"
   public static let today = "appState:today"
   public static let chargesForLandlord = "charges:listForLandlord"
@@ -149,6 +153,12 @@ public struct ConvexAPI: RentacuentaAPI {
 
   public func logOut(token: String) async throws {
     let _: WireNull? = try await transport.mutation(ConvexFunction.logOut, args: ["sessionToken": .string(token)])
+  }
+
+  public func renewSession(token: String) async throws -> Date {
+    let renewal: SessionRenewal = try await transport.mutation(
+      ConvexFunction.renewSession, args: ["sessionToken": .string(token)])
+    return renewal.expiresAt
   }
 
   public func me(token: String) -> AsyncThrowingStream<MeInfo, Error> {

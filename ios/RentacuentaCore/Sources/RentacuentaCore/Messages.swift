@@ -15,6 +15,8 @@ public enum Messages {
     case "SMS_NO_DISPONIBLE": return "Por ahora no podemos enviar SMS. Intenta más tarde."
     case "CLABE_INVALIDA": return "La CLABE no es válida. Revisa los 18 dígitos."
     case "CUENTA_NO_VALIDA": return "Esa CLABE no se puede usar. Agrega otra."
+    case "CLABE_REPETIDA": return "Ya agregaste esta CLABE."
+    case "CLABE_DE_PRUEBA": return "La CLABE de prueba solo acepta rentas de $0.01."
     case "INQUILINO_EXISTE": return "Ya tienes un inquilino con ese celular."
     case "TELEFONO_PROPIO": return ownPhone
     case "UNIDAD_OCUPADA": return "Esa propiedad ya tiene una renta activa."
@@ -63,6 +65,15 @@ public enum Messages {
   public static let clabeValidation = "CoDi valida tu CLABE en hasta 5 días hábiles."
   public static let clabeRejected = "CoDi no aceptó esta CLABE."
   public static let codiUnavailable = "CoDi no está disponible. Intenta de nuevo."
+
+  /// Why an account can't be used, from its `failureCode`. Pey's own messages are never shown.
+  public static func accountFailure(_ failure: BankAccountFailure?) -> String {
+    switch failure {
+    case .noAnswer?: return "No pudimos agregar esta CLABE. Agrégala de nuevo."
+    case .testMode?: return "Esta CLABE se agregó en modo de prueba. Agrégala de nuevo."
+    case .rejected?, nil: return clabeRejected
+    }
+  }
 
   /// Why a CoDi request failed. Pey's own messages are never shown.
   public static func attemptFailure(_ failureCode: String?) -> String {

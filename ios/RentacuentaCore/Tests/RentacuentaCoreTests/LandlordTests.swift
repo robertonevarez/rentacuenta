@@ -97,26 +97,24 @@ import Testing
   @Test func accountAlertFollowsTheAccountsActiveLeasesUse() {
     let vm = CobrosViewModel(session: makeSession(FakeAPI()))
     vm.page = ChargesPage(today: "2026-11-17", period: "2026-11", rows: [])
-    let old = account(.active, id: "b1", alias: "Vieja")
+    let old = account(.active, id: "b1", alias: "Vieja", activeLeases: 1)
     let new = account(.registerFailed, id: "b2", alias: "Nueva")
 
     // A newer CLABE failing doesn't matter while the lease's account works.
     vm.accounts = [new, old]
-    vm.leases = [lease(start: "2026-01-01", accountId: "b1", accountStatus: .active)]
+    vm.leases = [lease(start: "2026-01-01", accountId: "b1")]
     #expect(vm.accountProblem == nil)
 
     // The lease's own account failing does, even when another one works.
-    let oldFailed = account(.error, id: "b1", alias: "Vieja")
+    let oldFailed = account(.error, id: "b1", alias: "Vieja", activeLeases: 1)
     vm.accounts = [account(.active, id: "b2", alias: "Nueva"), oldFailed]
-    vm.leases = [lease(start: "2026-01-01", accountId: "b1", accountStatus: .error)]
     #expect(vm.accountProblem?.id == "b1")
     #expect(vm.accountProblemMessage == "CoDi no aceptó la CLABE Vieja •••• 5713.")
 
-    // With only ended leases: an alert only when no account is usable.
-    vm.leases = [lease(start: "2026-01-01", accountId: "b1", accountStatus: .error, status: "ended")]
+    // Once no active rental pays into it (only ended leases), there is nothing to warn about.
+    vm.leases = [lease(start: "2026-01-01", accountId: "b1", status: "ended")]
+    vm.accounts = [new, account(.error, id: "b1", alias: "Vieja")]
     #expect(vm.accountProblem == nil)
-    vm.accounts = [new]
-    #expect(vm.accountProblem?.id == "b2")
   }
 
   @Test func failedClabeDuringSetupIsExplainedInTheStep() {
@@ -286,7 +284,7 @@ import Testing
       account: NewBankAccount(alias: "Rentas", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
     _ = try await api.registerBankAccount(
       token: session.token,
-      account: NewBankAccount(alias: "Otra", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+      account: NewBankAccount(alias: "Otra", holderName: "R", clabe: "002010077777777771", entity: .person))
     let unitId = try await api.createUnit(token: session.token, label: "Casa", address: nil)
     let tenantId = try await api.createTenant(token: session.token, name: "Luis", phone: "5511112222")
     let vm = NewRentalViewModel(session: session)
@@ -485,7 +483,7 @@ import Testing
     api.setAccountStatus(id: active, status: .active)
     _ = try await api.registerBankAccount(
       token: session.token,
-      account: NewBankAccount(alias: "Nueva", holderName: "R", clabe: CLABE.peyTestClabe, entity: .person))
+      account: NewBankAccount(alias: "Nueva", holderName: "R", clabe: "002010077777777771", entity: .person))
     let vm = NewRentalViewModel(session: session)
     vm.start()
     defer { vm.stop() }
@@ -620,9 +618,12 @@ import Testing
   }
 }
 
-private func account(_ status: BankAccountStatus, id: String = "b", alias: String = "Cuenta de rentas") -> BankAccount {
+private func account(
+  _ status: BankAccountStatus, id: String = "b", alias: String = "Cuenta de rentas", activeLeases: Int = 0
+) -> BankAccount {
   BankAccount(
-    id: id, alias: alias, holderName: "Roberto", entity: .person, clabe: "012180015826225713", status: status)
+    id: id, alias: alias, holderName: "Roberto", entity: .person, clabe: "012180015826225713", status: status,
+    activeLeaseCount: activeLeases)
 }
 
 private func lease(

@@ -34,6 +34,7 @@ public final class AppModel {
     guard phase == .launching else { return }
     if let saved = store.load() {
       enter(token: saved)
+      renewSession()
     } else {
       phase = .signedOut
     }
@@ -62,6 +63,8 @@ public final class AppModel {
     meTask = Task { [weak self, api] in
       do {
         for try await info in api.me(token: token) {
+          // A value already in flight when the session ended must not bring `me` back.
+          guard !Task.isCancelled else { return }
           self?.me = info
         }
       } catch is CancellationError {
@@ -70,6 +73,24 @@ public final class AppModel {
         let message = self.handle(error, token: token)
         if self.token == token { self.errorMessage = message }
       }
+    }
+  }
+
+  /// The app came back to the foreground.
+  public func didBecomeActive() {
+    renewSession()
+  }
+
+  /// Keeps a session that is only read from alive. Only a dead session matters (it signs out as
+  /// usual); any other failure is retried on the next launch or return to the foreground.
+  private func renewSession() {
+    guard phase == .signedIn, let token else { return }
+    Task { [weak self, api] in
+      do {
+        _ = try await api.renewSession(token: token)
+      } catch where error.isUnauthorized {
+        self?.handle(error, token: token)
+      } catch {}
     }
   }
 

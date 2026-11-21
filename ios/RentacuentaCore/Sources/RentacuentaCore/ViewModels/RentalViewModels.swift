@@ -26,9 +26,15 @@ public final class RentasViewModel {
 
   public var freeUnits: [UnitItem] { (units ?? []).filter { !$0.archived && $0.activeLeaseId == nil } }
 
-  public var payingRentals: [TenantRental] { paying ?? [] }
+  /// Rentals you pay that are still running.
+  public var payingRentals: [TenantRental] { (paying ?? []).filter(\.isActive) }
 
-  public var isEmpty: Bool { isLoaded && rentals.isEmpty && freeUnits.isEmpty && payingRentals.isEmpty }
+  /// Rentals you paid that ended, kept as history (and for months still payable).
+  public var endedRentals: [TenantRental] { (paying ?? []).filter { !$0.isActive } }
+
+  public var isEmpty: Bool {
+    isLoaded && rentals.isEmpty && freeUnits.isEmpty && payingRentals.isEmpty && endedRentals.isEmpty
+  }
 
   /// Section labels only when both kinds are on screen.
   public var labelsSections: Bool { !rentals.isEmpty && !payingRentals.isEmpty }
@@ -38,8 +44,12 @@ public final class RentasViewModel {
     detail(unitLabel: lease.unitLabel, dueDay: lease.dueDay, startDate: lease.startDate, today: today)
   }
 
+  /// "Casa · día 5", or "Casa · terminó el 30 nov" once the rental ended.
   public static func detail(for rental: TenantRental, today: String) -> String {
-    detail(unitLabel: rental.unitLabel, dueDay: rental.dueDay, startDate: rental.startDate, today: today)
+    if !rental.isActive {
+      return "\(rental.unitLabel) · \(rental.endDate.map { "terminó el \(MXDate.short($0))" } ?? "terminó")"
+    }
+    return detail(unitLabel: rental.unitLabel, dueDay: rental.dueDay, startDate: rental.startDate, today: today)
   }
 
   private static func detail(unitLabel: String, dueDay: Int, startDate: String, today: String) -> String {
@@ -134,19 +144,26 @@ public final class RentalDetailViewModel {
     }
   }
 
-  /// The rental is still running, so its unpaid charges can be collected or paid.
+  /// The rental is still running.
   public var isActive: Bool {
     if let lease { return lease.status == "active" }
-    return paidRental != nil
+    return paidRental?.isActive == true
   }
 
-  /// The charge the "Cobrar ahora" or "Pagar" block leads with: the earliest unpaid one.
-  public var dueCharge: LeaseCharge? { isActive ? charges?.firstUnpaid : nil }
+  /// The charge the "Cobrar ahora" or "Pagar" block leads with: the earliest unpaid one that can be
+  /// collected (the rental runs) or paid (the backend says it is payable, even after the rental ended).
+  public var dueCharge: LeaseCharge? {
+    if isPaying { return paidRental?.dueCharge }
+    return isActive ? charges?.firstUnpaid : nil
+  }
 
   public var dueStatus: RentStatus? { dueCharge.map { RentStatus(due: $0, today: today) } }
 
   /// Whether an unpaid month in "Pagos" opens the "Cobrar ahora" or "Pagar" sheet.
-  public func canRequest(_ charge: LeaseCharge) -> Bool { isActive && charge.status != .paid }
+  public func canRequest(_ charge: LeaseCharge) -> Bool {
+    guard charge.status != .paid else { return false }
+    return isPaying ? paidRental != nil && charge.payable : isActive
+  }
 
   /// The sheet's subject: the tenant and their celular when collecting, the landlord and your own
   /// celular when paying.
@@ -335,7 +352,11 @@ public final class NewRentalViewModel {
   public var rentText = "" { didSet { if rentText != oldValue { answerChanged() } } }
   public var dueDay: Int { didSet { if dueDay != oldValue { answerChanged() } } }
   public var bankAccountId: String? {
-    didSet { if let bankAccountId { bankAccountIdBeforeLoss = bankAccountId } }
+    didSet {
+      if let bankAccountId { bankAccountIdBeforeLoss = bankAccountId }
+      // Only a pick clears the error; the list dropping a failed account must not hide why.
+      if bankAccountId != oldValue, !isAutoselecting { answerChanged() }
+    }
   }
   /// The last account chosen, kept after it stops being usable so the flow can name it.
   private var bankAccountIdBeforeLoss: String?
@@ -390,7 +411,7 @@ public final class NewRentalViewModel {
   public var needsAccountMessage: String? {
     guard needsAccount else { return nil }
     if let rejected = accounts.first(where: { $0.id == bankAccountIdBeforeLoss }) ?? accounts.first {
-      return "CoDi no aceptó la CLABE \(rejected.alias) \(CLABE.masked(rejected.clabe))."
+      return rejected.problemMessage
     }
     return errorMessage
   }
@@ -513,6 +534,7 @@ public final class NewRentalViewModel {
     case .unit?, .unitLabel?: return "\(errorMessage) Regresa a la propiedad."
     case .tenantPhone?: return "\(errorMessage) Regresa al celular de tu inquilino."
     case .account?: return "\(errorMessage) Regresa a la cuenta."
+    case .rent?: return "\(errorMessage) Regresa a la renta."
     default: return errorMessage
     }
   }
@@ -525,6 +547,8 @@ public final class NewRentalViewModel {
       if case .existing? = unitChoice { return .unit }
       return .unitLabel
     case "CUENTA_NO_VALIDA": return step(after: .dueDay) == .account ? .account : .dueDay
+    // Another account or a $0.01 rent fixes it; without an account question, only the rent can change.
+    case "CLABE_DE_PRUEBA": return step(after: .dueDay) == .account ? .account : .rent
     default: return nil
     }
   }
