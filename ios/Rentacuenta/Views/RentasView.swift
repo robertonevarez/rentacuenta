@@ -318,7 +318,8 @@ struct RentalDetailView: View {
     }
   }
 
-  /// "Cobrar ahora" or "Pagar" for the earliest unpaid month, under its amount and status.
+  /// The earliest unpaid month's amount and status; its "Cobrar ahora" or "Pagar" is pinned at the
+  /// bottom (`detail`).
   @ViewBuilder private var dueSection: some View {
     if let charge = vm.dueCharge, let status = vm.dueStatus {
       Section {
@@ -327,12 +328,6 @@ struct RentalDetailView: View {
           detail: MXDate.monthTitle(charge.period).capitalized(with: Money.locale), isLate: status.isLate,
           identifier: "rental.due"
         )
-        .canvasBlock()
-        Button { request(charge) } label: {
-          Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onInk)
-        }
-        .primaryActionStyle()
-        .accessibilityIdentifier(vm.isPaying ? "rental.pay" : "rental.collect")
         .canvasBlock()
       }
     }
@@ -435,6 +430,16 @@ struct RentalDetailView: View {
       }
     }
     .canvasList()
+    // Pushed inside a tab, so the tab bar stays under the button.
+    .tabBottomAction {
+      if let charge = vm.dueCharge, vm.dueStatus != nil {
+        Button { request(charge) } label: {
+          Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier(vm.isPaying ? "rental.pay" : "rental.collect")
+      }
+    }
     .refreshable {
       vm.stop()
       vm.start()

@@ -129,10 +129,61 @@ struct InicioView: View {
       }
       .tint(Palette.ink)
     }
+    .tabBottomAction {
+      switch primary {
+      case .setup(let next):
+        Button { sheet = sheetFor(next.kind) } label: {
+          Text(next.actionTitle).foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("setup.next")
+      case .newRental:
+        Button { sheet = .rental } label: {
+          Text("Nueva renta").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("cobros.none.add")
+      case .pay(let target):
+        Button { payTarget = target } label: {
+          Text("Pagar").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("inicio.pay.now")
+      case nil:
+        EmptyView()
+      }
+    }
     .animation(.smooth, value: cobros.paidRows.map(\.id))
     .animation(.smooth, value: vm.payingRentals.map { $0.dueCharge?.id })
     .sensoryFeedback(trigger: cobros.paidRows.count) { old, new in new > old ? .success : nil }
     .refreshable { restartSubscriptions() }
+  }
+
+  /// The home's one primary button, pinned above the tab bar.
+  private enum Primary {
+    case setup(CobrosViewModel.SetupStep)
+    case newRental
+    case pay(PaymentTarget)
+  }
+
+  /// Cobros setup's next step leads, then "Nueva renta" once there is nothing to collect, then
+  /// "Pagar" when exactly one rent is due. With several rents due no "Pagar" is pinned: a pinned
+  /// button couldn't say which rent it pays, so each keeps its own under its amount.
+  private var primary: Primary? {
+    if vm.collects {
+      if let next = cobros.nextStep { return .setup(next) }
+      if cobros.hasNothingToCollect { return .newRental }
+    }
+    let due = vm.payingRentals.compactMap(payTarget(for:))
+    if due.count == 1 { return .pay(due[0]) }
+    return nil
+  }
+
+  private func payTarget(for rental: TenantRental) -> PaymentTarget? {
+    rental.dueCharge.map {
+      PaymentTarget(
+        charge: $0, name: rental.landlordName, phone: model.me?.user.phone ?? "", unitLabel: rental.unitLabel)
+    }
   }
 
   // MARK: Tu renta
@@ -154,27 +205,21 @@ struct InicioView: View {
         }
         .navigationLinkIndicatorVisibility(.hidden)
         .canvasBlock()
-        if let due = rental.dueCharge {
-          payButton(
-            PaymentTarget(
-              charge: due, name: rental.landlordName, phone: model.me?.user.phone ?? "", unitLabel: rental.unitLabel))
+        if let target = payTarget(for: rental), !pinsPay {
+          Button { payTarget = target } label: { Text("Pagar") }
+            .secondaryActionStyle()
+            .accessibilityIdentifier("inicio.pay.now")
+            .canvasBlock()
         }
       }
     }
   }
 
-  /// "Pagar" under an unpaid "Tu renta". Cobros setup keeps the one prominent button when both show.
-  @ViewBuilder private func payButton(_ target: PaymentTarget) -> some View {
-    let label = Text("Pagar")
-    Group {
-      if vm.collects && cobros.nextStep != nil {
-        Button { payTarget = target } label: { label }.secondaryActionStyle()
-      } else {
-        Button { payTarget = target } label: { label.foregroundStyle(Palette.onInk) }.primaryActionStyle()
-      }
-    }
-    .accessibilityIdentifier("inicio.pay.now")
-    .canvasBlock()
+  /// Whether "Pagar" is the pinned primary; otherwise each unpaid rent keeps a secondary "Pagar"
+  /// under its amount.
+  private var pinsPay: Bool {
+    if case .pay = primary { return true }
+    return false
   }
 
   // MARK: Cobros
@@ -200,22 +245,11 @@ struct InicioView: View {
           .canvasRows()
         }
       }
-      if let next = cobros.nextStep {
-        Section {
-          Button {
-            sheet = sheetFor(next.kind)
-          } label: {
-            Text(next.actionTitle).foregroundStyle(Palette.onInk)
-          }
-          .primaryActionStyle()
-          .accessibilityIdentifier("setup.next")
-          .canvasBlock()
-        }
-      }
     }
   }
 
-  /// Every rental ended: no "$0 cobrado de $0", and the next step is a new rental.
+  /// Every rental ended: no "$0 cobrado de $0", and the next step is a new rental (the pinned
+  /// "Nueva renta").
   private var nothingToCollect: some View {
     Group {
       Section {
@@ -227,14 +261,6 @@ struct InicioView: View {
           .canvasBlock()
       } header: {
         if vm.pays { SectionLabel("Cobros") }
-      }
-      Section {
-        Button { sheet = .rental } label: {
-          Text("Nueva renta").foregroundStyle(Palette.onInk)
-        }
-        .primaryActionStyle()
-        .accessibilityIdentifier("cobros.none.add")
-        .canvasBlock()
       }
     }
   }

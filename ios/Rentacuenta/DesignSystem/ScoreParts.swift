@@ -61,8 +61,7 @@ struct ScoreHero: View {
             Text(tier)
           }
         }
-        .serifFont(Typography.scoreHero)
-        .monospacedDigit()
+        .font(Typography.scoreHero)
         .foregroundStyle(Palette.ink)
         .lineLimit(1)
         .minimumScaleFactor(0.5)

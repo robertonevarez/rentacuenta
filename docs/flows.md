@@ -30,7 +30,7 @@ flowchart TD
   Rentas -- "Pago una renta" --> PayingHelp
   Inicio -- "Tu puntaje row" --> Puntaje
   Puntaje -- "Pago una renta (no rentals)" --> InviteLandlord[["Invitar a mi arrendador"]]
-  Puntaje -- "Compartir con un banco o una financiera" --> NewLink[["Nuevo enlace (11)"]]
+  Puntaje -- "Compartir mi puntaje" --> NewLink[["Nuevo enlace (11)"]]
   Puntaje -- "Lo que ve el banco" --> Preview["Lo que ve el banco (11)"]
   Cuenta -- "Agregar CLABE" --> AddClabe
   Cuenta -- "Cerrar sesión, confirm" --> Welcome
@@ -226,8 +226,8 @@ flowchart TD
   Counted -- no --> First["En construcción in the number-first hero, Faltan 3 meses para tu primer nivel; rows Cómo se calcula, Lo que ve el banco (sample)"]
   First -- "Lo que ve el banco" --> Sample
   First -- "Cómo se calcula" --> Calc
-  Counted -- yes --> Page["Score, de 100 and tier, nothing else; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir (pinned)"]
-  Page -- "Compartir con un banco o una financiera" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
+  Counted -- yes --> Page["Score, de 100 and tier, nothing else; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir mi puntaje (pinned)"]
+  Page -- "Compartir mi puntaje" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
   Page -- "Enlaces · 2 activos" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
   AllLinks -- "a link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
   Page -- "Lo que ve el banco" --> Preview["Lo que ve el banco: preview of /r/token with Pagos verificados, nothing shared"]

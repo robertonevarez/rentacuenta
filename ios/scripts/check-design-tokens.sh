@@ -38,6 +38,12 @@
 #    (systemImage:, systemName:) are flagged everywhere, so every icon has the same hand.
 # 9. Shared states come from DesignSystem/: screens in Views/ show loading with LoadingState (not
 #    ProgressView) and close sheets with CloseButton (not Button(role: .close)).
+# 10. Primary buttons are within thumb reach. In a screen, `.primaryActionStyle()` must sit inside a
+#    `.bottomAction { }` or `.tabBottomAction { }` closure (DesignSystem/Surfaces.swift), never inline
+#    in scrolling content. A helper (`func` or `var ...: some View`) that holds one is allowed when
+#    every use of its name in the file is inside such a closure (PaymentSheet's `actions(phase)`).
+#    QuestionStep pins its own button in DesignSystem/. The one exception is WelcomeView, whose
+#    buttons sit at the bottom of a fixed, non-scrolling screen (see INLINE_PRIMARY_TYPES).
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -129,6 +135,80 @@ def empty_state_violations(path, text):
         for m in EMPTY_STATE_RULE.finditer(code)
     ]
 
+PRIMARY_STYLE = re.compile(r"\.primaryActionStyle\(\)")
+BOTTOM_BAR = re.compile(r"\.(?:bottomAction|tabBottomAction)\s*\{")
+HELPER_FUNC = re.compile(r"\bfunc\s+(\w+)")
+HELPER_VAR = re.compile(r"\bvar\s+(\w+)\s*:\s*some\s+View\s*\{")
+TYPE_DECL = re.compile(r"\b(?:struct|extension|enum|class)\s+(\w+)[^{]*\{")
+# Screens allowed to place a primary button outside the bottom bar, by file and type. WelcomeView is
+# a fixed screen (no scrolling) whose button stack Spacers already push to the bottom edge.
+INLINE_PRIMARY_TYPES = {"AuthViews.swift": {"WelcomeView"}}
+
+def closing_brace(code, open_index):
+    """The index of the brace that closes the one at open_index (code is comment- and string-free)."""
+    depth = 0
+    for i in range(open_index, len(code)):
+        if code[i] == "{":
+            depth += 1
+        elif code[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(code)
+
+def primary_placement_violations(path, text):
+    """Primary buttons outside a bottomAction / tabBottomAction closure."""
+    code = strip_code(text)
+    if not PRIMARY_STYLE.search(code):
+        return []
+    bars = []
+    for m in BOTTOM_BAR.finditer(code):
+        bars.append((m.end() - 1, closing_brace(code, m.end() - 1)))
+    in_bar = lambda offset: any(s < offset < e for s, e in bars)
+    helpers = []  # (name, declaration start, body open, body close)
+    for m in HELPER_FUNC.finditer(code):
+        # The body opens at the first brace after the parameter list's closing paren.
+        paren = code.find("(", m.end())
+        if paren < 0:
+            continue
+        depth, i = 0, paren
+        while i < len(code):
+            depth += code[i] == "("
+            depth -= code[i] == ")"
+            if depth == 0:
+                break
+            i += 1
+        body = code.find("{", i)
+        if body >= 0:
+            helpers.append((m.group(1), m.start(), body, closing_brace(code, body)))
+    for m in HELPER_VAR.finditer(code):
+        helpers.append((m.group(1), m.start(), m.end() - 1, closing_brace(code, m.end() - 1)))
+    types = [(m.group(1), m.end() - 1, closing_brace(code, m.end() - 1)) for m in TYPE_DECL.finditer(code)]
+    allowed_types = INLINE_PRIMARY_TYPES.get(os.path.basename(path), set())
+
+    def helper_used_only_in_bars(offset):
+        enclosing = [h for h in helpers if h[2] < offset < h[3]]
+        if not enclosing:
+            return False
+        name, decl, body, end = max(enclosing, key=lambda h: h[2])
+        uses = [u.start() for u in re.finditer(r"(?<![\w])" + name + r"\b", code) if not decl <= u.start() < body]
+        return bool(uses) and all(in_bar(u) for u in uses)
+
+    found = []
+    for m in PRIMARY_STYLE.finditer(code):
+        offset = m.start()
+        if in_bar(offset) or helper_used_only_in_bars(offset):
+            continue
+        if any(name in allowed_types and s < offset < e for name, s, e in types):
+            continue
+        found.append(code.count("\n", 0, offset) + 1)
+    return [
+        f"{path}:{n}: error: primary button outside the bottom bar; put it in .bottomAction {{ }} (sheets, flows) "
+        "or .tabBottomAction { } (screens with the tab bar) so it is within thumb reach "
+        "(docs/design-system.md, Primary action placement)"
+        for n in found
+    ]
+
 SHARED_STATE_RULES = [
     ("ProgressView in a screen; use LoadingState", re.compile(r"(?<![\w.])ProgressView\s*\(")),
     ("close button built in a screen; use CloseButton", re.compile(r"role:\s*\.close\b")),
@@ -161,6 +241,7 @@ for root_arg in sys.argv[1:]:
                     source = f.read()
                     violations.extend(input_violations(path, source))
                     violations.extend(empty_state_violations(path, source))
+                    violations.extend(primary_placement_violations(path, source))
             with open(path, encoding="utf-8") as f:
                 for lineno, line in enumerate(f, 1):
                     code = line.split("//", 1)[0]
@@ -225,5 +306,5 @@ for v in violations:
 if violations:
     print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen, icons are sketchyicons.")
+print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen, icons are sketchyicons, primary buttons sit in the bottom bar.")
 PY

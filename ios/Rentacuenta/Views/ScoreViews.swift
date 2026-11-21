@@ -160,7 +160,7 @@ struct PuntajeView: View {
     .refreshable { restart() }
     .tabBottomAction {
       Button { creates = true } label: {
-        Text("Compartir con un banco o una financiera").foregroundStyle(Palette.onInk)
+        Text("Compartir mi puntaje").foregroundStyle(Palette.onInk)
       }
       .primaryActionStyle()
       .disabled(!vm.canShare)
@@ -381,7 +381,7 @@ struct ShareLinksView: View {
     .navigationTitle("Compartir con un banco o una financiera")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(removing: .title)
-    .bottomAction {
+    .tabBottomAction {
       Button { creates = true } label: {
         Text("Crear enlace").foregroundStyle(Palette.onInk)
       }

@@ -99,6 +99,16 @@ struct ChargeDetailView: View {
       }
     }
     .canvasList()
+    // Pushed inside a tab, so the tab bar stays under the button.
+    .tabBottomAction {
+      if vm.canCollect, let target = vm.paymentTarget {
+        Button { paymentTarget = target } label: {
+          Text("Cobrar ahora").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("charge.collect")
+      }
+    }
   }
 
   private func declarationSection(_ declaration: Declaration) -> some View {
@@ -131,16 +141,8 @@ struct ChargeDetailView: View {
   }
 
   @ViewBuilder private var actionSection: some View {
-    if vm.canDeclare || vm.canCollect || vm.hasOpenRequest {
+    if vm.canDeclare || vm.hasOpenRequest {
       Section {
-        if vm.canCollect, let target = vm.paymentTarget {
-          Button { paymentTarget = target } label: {
-            Text("Cobrar ahora").foregroundStyle(Palette.onInk)
-          }
-          .primaryActionStyle()
-          .accessibilityIdentifier("charge.collect")
-          .canvasBlock()
-        }
         if vm.canDeclare {
           Button {
             vm.resetDeclaration()
