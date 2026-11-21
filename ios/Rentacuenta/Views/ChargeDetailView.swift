@@ -266,7 +266,10 @@ struct EditTenantView: View {
               .focused(focus)
               .accessibilityIdentifier("editTenant.name")
           } footer: {
-            ErrorText(message: vm.footerError(for: .name))
+            FooterStack {
+              ErrorText(message: vm.nameHint)
+              ErrorText(message: vm.footerError(for: .name))
+            }
           }
         case .phone:
           QuestionStep(

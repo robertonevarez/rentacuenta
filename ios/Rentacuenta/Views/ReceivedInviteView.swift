@@ -63,7 +63,7 @@ struct ReceivedInviteView: View {
         LabeledContent("Propiedad", value: invite.unitLabel).canvasRows()
         LabeledContent("Renta", value: Money.short(centavos: invite.rentCentavos)).canvasRows()
         LabeledContent("Día de pago", value: "Día \(invite.dueDay)").canvasRows()
-        LabeledContent("Empieza", value: vm.startText(today: MXDate.string(from: Date()))).canvasRows()
+        LabeledContent("Empieza", value: vm.startText).canvasRows()
       } header: {
         SectionLabel("La renta")
       }

@@ -108,7 +108,8 @@ import Testing
   }
 
   @Test func rentasAndDetailIncludeRentalsYouPay() async throws {
-    let session = makeSession(FakeAPI(seed: .both))
+    // María's pay day is 3 days after the seed's date, so November isn't due yet and doesn't count.
+    let session = makeSession(FakeAPI(seed: .both, now: { MXDate.date(from: "2026-11-10")! }))
     let rentas = RentasViewModel(session: session)
     rentas.start()
     defer { rentas.stop() }
@@ -122,7 +123,7 @@ import Testing
     defer { detail.stop() }
     #expect(await eventually { detail.paidRental != nil && detail.charges?.count == 6 })
     #expect(detail.lease == nil && !detail.isGone)
-    #expect(detail.summary == "5 de 6 meses pagados")
+    #expect(detail.summary == "5 de 5 meses pagados")
   }
 
   @Test func tenantRentalsNeverIncludeOtherPeoplesLeases() async throws {

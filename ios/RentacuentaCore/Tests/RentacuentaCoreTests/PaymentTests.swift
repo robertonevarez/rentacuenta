@@ -506,6 +506,8 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         LeaseCharge(id: "oct", period: "2026-10", dueDate: "2026-10-05", amountCentavos: 980_000, status: .late),
       ])
     #expect(rental.dueCharge?.id == "oct")
-    #expect(rental.status(today: "2026-11-02").text == "28 días tarde")
+    let status = rental.status(today: "2026-11-02")
+    #expect(status.text == "28 días tarde · 2 meses por pagar")
+    #expect(status.amountCentavos == 1_960_000 && status.isLate)
   }
 }

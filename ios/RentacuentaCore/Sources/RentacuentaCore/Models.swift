@@ -496,13 +496,15 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
   public let rentCentavos: Int
   public let dueDay: Int
   public let startDate: String
+  /// The last day of a rental that is ending; nil while it runs with no end.
+  public let endDate: String?
   public let charges: [LeaseCharge]
 
   public var id: String { leaseId }
 
   public init(
     leaseId: String, unitLabel: String, landlordName: String, rentCentavos: Int, dueDay: Int, startDate: String,
-    charges: [LeaseCharge] = []
+    endDate: String? = nil, charges: [LeaseCharge] = []
   ) {
     self.leaseId = leaseId
     self.unitLabel = unitLabel
@@ -510,10 +512,13 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
     self.rentCentavos = rentCentavos
     self.dueDay = dueDay
     self.startDate = startDate
+    self.endDate = endDate
     self.charges = charges
   }
 
-  enum CodingKeys: String, CodingKey { case leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, charges }
+  enum CodingKeys: String, CodingKey {
+    case leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, endDate, charges
+  }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -523,6 +528,8 @@ public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
     rentCentavos = try c.wireInt(.rentCentavos)
     dueDay = try c.wireInt(.dueDay)
     startDate = try c.decode(String.self, forKey: .startDate)
+    // Older backends don't send it.
+    endDate = try c.decodeIfPresent(String.self, forKey: .endDate)
     charges = try c.decode([LeaseCharge].self, forKey: .charges)
   }
 }

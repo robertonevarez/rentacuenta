@@ -99,6 +99,12 @@ public final class CobrosViewModel {
     return (leases ?? []).filter { $0.status == "active" && !charged.contains($0.id) }
   }
 
+  /// Collects nothing now: no charge this month, none overdue and no active rental, for example
+  /// once every rental ended. Inicio offers "Nueva renta" instead of "$0 cobrado de $0".
+  public var hasNothingToCollect: Bool {
+    content == .list && rows.isEmpty && overdueRows.isEmpty && upcomingLeases.isEmpty
+  }
+
   public var monthName: String { page.map { MXDate.monthName($0.period).capitalized(with: Money.locale) } ?? "" }
 
   public var totalCentavos: Int { rows.reduce(0) { $0 + $1.amountCentavos } }
@@ -127,7 +133,7 @@ public final class CobrosViewModel {
   }
 
   public func detail(for row: ChargeRow) -> RowDetail {
-    Self.detail(for: row, today: page?.today ?? MXDate.string(from: Date()), period: page?.period)
+    Self.detail(for: row, today: page?.today ?? MXDate.provisionalToday(), period: page?.period)
   }
 
   public static func detail(for row: ChargeRow, today: String) -> RowDetail {
@@ -140,7 +146,8 @@ public final class CobrosViewModel {
       ?? row.unitLabel
     if row.status == .paid {
       let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
-      return RowDetail(text: "\(label) · \(row.paidVia == "declared" ? "pagado sin CoDi" : when)", isLate: false)
+      // Same wording as the badge, "Pagado · sin CoDi".
+      return RowDetail(text: "\(label) · \(when)\(row.paidVia == "declared" ? " · sin CoDi" : "")", isLate: false)
     }
     let days = MXDate.days(from: row.dueDate, to: today)
     // An expired CoDi request is still inside the grace period; only "late" is overdue.

@@ -25,6 +25,8 @@ struct AddUnitView: View {
               .autocorrectionDisabled()
               .focused(focus)
               .accessibilityIdentifier("unit.label")
+          } footer: {
+            ErrorText(message: vm.labelHint)
           }
         case .address:
           QuestionStep(
@@ -36,7 +38,10 @@ struct AddUnitView: View {
               .focused(focus)
               .accessibilityIdentifier("unit.address")
           } footer: {
-            ErrorText(message: vm.errorMessage)
+            FooterStack {
+              ErrorText(message: vm.addressHint)
+              ErrorText(message: vm.errorMessage)
+            }
           }
         }
       }
@@ -74,6 +79,8 @@ struct AddTenantView: View {
               .autocorrectionDisabled()
               .focused(focus)
               .accessibilityIdentifier("tenant.name")
+          } footer: {
+            ErrorText(message: vm.nameHint)
           }
         case .phone:
           QuestionStep(
@@ -144,6 +151,8 @@ struct AddClabeView: View {
               .autocorrectionDisabled()
               .focused(focus)
               .accessibilityIdentifier("clabe.holder")
+          } footer: {
+            ErrorText(message: vm.holderHint)
           }
         case .entity:
           QuestionStep(
@@ -168,6 +177,7 @@ struct AddClabeView: View {
               .accessibilityIdentifier("clabe.alias")
           } footer: {
             FooterStack {
+              ErrorText(message: vm.aliasHint)
               ErrorText(message: vm.errorMessage)
               HelpText(Messages.clabeValidation)
             }
@@ -230,8 +240,8 @@ struct NewRentalView: View {
         icon: .landmark, title: "Agregar CLABE", detail: Messages.clabeValidation,
         identifier: "rental.addClabe"
       ) { addsClabe = true }
-      // Says why the flow came back here when the chosen CLABE failed while saving.
-      if let message = vm.errorMessage {
+      // Says why the flow came back here when the chosen CLABE failed while it was open.
+      if let message = vm.needsAccountMessage {
         ErrorText(message: message).canvasBlock()
       }
     }
@@ -290,7 +300,10 @@ struct NewRentalView: View {
           .focused(focus)
           .accessibilityIdentifier("rental.unitLabel")
       } footer: {
-        ErrorText(message: vm.footerError(for: step))
+        FooterStack {
+          ErrorText(message: vm.unitLabelHint)
+          ErrorText(message: vm.footerError(for: step))
+        }
       }
     case .tenant:
       QuestionStep(
@@ -316,6 +329,8 @@ struct NewRentalView: View {
           .autocorrectionDisabled()
           .focused(focus)
           .accessibilityIdentifier("rental.tenantName")
+      } footer: {
+        ErrorText(message: vm.tenantNameHint)
       }
     case .tenantPhone:
       QuestionStep(

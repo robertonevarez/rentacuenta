@@ -20,12 +20,18 @@ struct KeychainSessionStore: SessionStore {
     return String(data: data, encoding: .utf8)
   }
 
+  /// Throws when the token can't be kept; `AppModel` then warns that the next launch asks to sign in.
   func save(_ token: String) throws {
     clear()
     var query = baseQuery
     query[kSecValueData as String] = Data(token.utf8)
     query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    let status = SecItemAdd(query as CFDictionary, nil)
+    var status = SecItemAdd(query as CFDictionary, nil)
+    if status == errSecDuplicateItem {
+      // The delete above can fail (for example while the device is locked); overwrite instead.
+      let update: [String: Any] = [kSecValueData as String: Data(token.utf8)]
+      status = SecItemUpdate(baseQuery as CFDictionary, update as CFDictionary)
+    }
     guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
   }
 

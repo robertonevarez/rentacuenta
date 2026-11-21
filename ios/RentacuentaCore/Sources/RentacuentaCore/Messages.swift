@@ -41,6 +41,21 @@ public enum Messages {
   }
 
   public static let codeExpired = "El código venció. Pide uno nuevo."
+  public static let tooManyAttempts = "Escribiste mal el código 5 veces. Pide uno nuevo."
+  public static let codeResent = "Te mandamos un código nuevo."
+  /// On the name step, when the verified code is no longer good for creating the account.
+  public static let signupExpired = "Pasó mucho tiempo desde el código. Regresa y pide uno nuevo."
+  public static let sessionNotSaved =
+    "No pudimos guardar tu sesión en este celular. La próxima vez que abras la app tendrás que volver a entrar."
+
+  /// Under a rent field: why the amount can't be used; nil when it is fine or empty.
+  public static func rentHint(_ text: String, max: Int) -> String? {
+    guard !text.isEmpty else { return nil }
+    guard let centavos = Money.parsePesos(text) else { return "Escribe la renta en pesos, por ejemplo 12500." }
+    if centavos == 0 { return "La renta tiene que ser mayor a $0." }
+    if centavos > max { return "La renta puede ser de hasta \(Money.short(centavos: max))." }
+    return nil
+  }
   public static let ownPhone = "Ese es tu celular. Escribe el de tu inquilino."
   public static let ownPhoneLandlord = "Ese es tu celular. Escribe el de tu arrendador."
   public static let noHistory =

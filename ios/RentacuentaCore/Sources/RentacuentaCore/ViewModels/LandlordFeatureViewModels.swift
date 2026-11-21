@@ -14,6 +14,8 @@ public final class ReceivedInviteViewModel {
   public private(set) var isAccepting = false
   public private(set) var isDeclining = false
   public private(set) var errorMessage: String?
+  /// The backend's date, or the phone's until it arrives.
+  public internal(set) var today = MXDate.provisionalToday()
   /// Set once accepted, so the screen can open the new rental.
   public private(set) var acceptedLeaseId: String?
   /// True once declined here, so the screen can close instead of reading as gone.
@@ -39,6 +41,8 @@ public final class ReceivedInviteViewModel {
   public var isBusy: Bool { isAccepting || isDeclining }
 
   /// "Empieza el 5 dic", the later of the invite's start and the earliest a rental can start today.
+  public var startText: String { startText(today: today) }
+
   public func startText(today: String) -> String {
     guard let invite else { return "" }
     return MXDate.short(max(invite.startDate, MXDate.earliestStart(today: today, dueDay: invite.dueDay)))
@@ -67,6 +71,7 @@ public final class ReceivedInviteViewModel {
         self.invitesLoaded = true
       }, onError: fail)
     queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)
+    queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
   }
 
   public func stop() { queries.cancel() }
@@ -109,7 +114,7 @@ public final class ReceivedInviteViewModel {
 public final class ChargeDetailViewModel {
   public enum DeclareStep: Hashable, CaseIterable, Sendable { case date, method, note }
 
-  public static let maxNote = 200
+  public static let maxNote = TextLimit.note
 
   public let chargeId: String
   public internal(set) var detail: ChargeDetail?
@@ -141,7 +146,7 @@ public final class ChargeDetailViewModel {
     self.session = session
     self.chargeId = chargeId
     self.now = now
-    let today = MXDate.string(from: now())
+    let today = MXDate.provisionalToday(now: now())
     self.today = today
     self.paidDate = today
   }
@@ -193,10 +198,8 @@ public final class ChargeDetailViewModel {
   // MARK: Declaring
 
   private var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
-  public var isNoteValid: Bool { trimmedNote.count <= Self.maxNote }
-  public var noteHint: String? {
-    isNoteValid ? nil : "Máximo \(Self.maxNote) caracteres. Llevas \(trimmedNote.count)."
-  }
+  public var isNoteValid: Bool { TextLimit.fits(note, Self.maxNote) }
+  public var noteHint: String? { TextLimit.hint(note, Self.maxNote) }
   public var isPaidDateValid: Bool { MXDate.date(from: paidDate) != nil && paidDate <= today }
 
   public var canSubmitDeclaration: Bool { canDeclare && isPaidDateValid && isNoteValid && !isDeclaring }
@@ -338,7 +341,8 @@ public final class EditTenantViewModel {
 
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  public var isNameValid: Bool { !trimmedName.isEmpty && trimmedName.count <= 120 }
+  public var isNameValid: Bool { !trimmedName.isEmpty && TextLimit.fits(name, TextLimit.personName) }
+  public var nameHint: String? { TextLimit.hint(name, TextLimit.personName) }
   public var nameChanged: Bool { trimmedName != originalName }
   public var phoneChanged: Bool { Phone.normalize(phone) != originalPhone }
   public var isOwnPhone: Bool { Phone.isValid(phone) && Phone.normalize(phone) == ownPhone }

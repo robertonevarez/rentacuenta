@@ -1,5 +1,29 @@
 import Foundation
 
+/// The text limits the backend checks. It measures UTF-16 code units (JavaScript's `length`), not
+/// characters, so an emoji can count as 2; trimming happens first, as on the server.
+public enum TextLimit {
+  public static let personName = 120
+  public static let unitLabel = 80
+  public static let address = 300
+  public static let accountAlias = 255
+  public static let holderName = 255
+  public static let shareLabel = 60
+  public static let note = 200
+
+  public static func length(_ text: String) -> Int {
+    text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+  }
+
+  public static func fits(_ text: String, _ max: Int) -> Bool { length(text) <= max }
+
+  /// "Máximo 80 caracteres. Llevas 95." once the text is over `max`; nil otherwise.
+  public static func hint(_ text: String, _ max: Int) -> String? {
+    let n = length(text)
+    return n > max ? "Máximo \(max) caracteres. Llevas \(n)." : nil
+  }
+}
+
 public enum Digits {
   /// Keeps only ASCII digits, capped at `max` characters.
   public static func sanitize(_ text: String, max: Int) -> String {

@@ -105,7 +105,8 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     }
     vm.code = "000000"
     #expect(await vm.verify() == nil)
-    #expect(vm.errorMessage == Messages.codeExpired)
+    #expect(vm.errorMessage == Messages.tooManyAttempts)
+    #expect(vm.canResend(at: Date()))
     vm.code = FakeAPI.demoCode
     #expect(await vm.verify() == nil)
     #expect(vm.errorMessage == Messages.codeExpired)

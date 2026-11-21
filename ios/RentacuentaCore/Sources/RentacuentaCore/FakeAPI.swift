@@ -213,15 +213,17 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   // MARK: - Auth
 
   public func requestCode(phone: String) async throws -> CodeRequest {
-    try await mutate { state in
-      guard Phone.isValid(phone), phone.count == Phone.length else { throw APIError.app(code: "TELEFONO_INVALIDO") }
+    let phone = Phone.normalize(phone)
+    return try await mutate { state in
+      guard Phone.isValid(phone) else { throw APIError.app(code: "TELEFONO_INVALIDO") }
       state.codeAttempts[phone] = 0
       return CodeRequest(isNewUser: !state.users.contains { $0.phone == phone }, demoCode: Self.demoCode)
     }
   }
 
   public func verifyCode(phone: String, code: String) async throws -> VerifyOutcome {
-    try await mutate { state in
+    let phone = Phone.normalize(phone)
+    return try await mutate { state in
       guard let attempts = state.codeAttempts[phone] else { return .expired }
       guard code == Self.demoCode else {
         if attempts + 1 >= 5 {
@@ -246,7 +248,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   public func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess {
     try await mutate { state in
       let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !name.isEmpty else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard !name.isEmpty, TextLimit.fits(name, TextLimit.personName) else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard let phone = state.signupTokens.removeValue(forKey: signupToken) else {
         throw APIError.app(code: "CODIGO_VENCIDO")
       }
@@ -398,6 +400,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         let account = state.accounts.first(where: { $0.item.id == input.bankAccountId && $0.landlordId == user.id })
       else { throw APIError.app(code: "NO_ENCONTRADO") }
       guard account.item.status.isUsable else { throw APIError.app(code: "CUENTA_NO_VALIDA") }
+      guard !state.units[unitIndex].item.archived else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard input.rentCentavos > 0, (1...31).contains(input.dueDay), MXDate.date(from: input.startDate) != nil else {
         throw APIError.app(code: "DATOS_INVALIDOS")
       }
@@ -437,8 +440,9 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     try await mutate { state in
       let user = try Self.requireUser(token, state)
       let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !label.isEmpty, label.count <= 80 else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard !label.isEmpty, TextLimit.fits(label, TextLimit.unitLabel) else { throw APIError.app(code: "DATOS_INVALIDOS") }
       let address = address?.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard TextLimit.fits(address ?? "", TextLimit.address) else { throw APIError.app(code: "DATOS_INVALIDOS") }
       let unit = UnitItem(id: state.newId("units"), label: label, address: address?.isEmpty == true ? nil : address)
       state.units.append((user.id, unit))
       return unit.id
@@ -457,8 +461,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let user = try Self.requireUser(token, state)
       let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
       let phone = Phone.normalize(phone)
-      guard !name.isEmpty, name.count <= 120 else { throw APIError.app(code: "DATOS_INVALIDOS") }
-      guard phone.count == Phone.length else { throw APIError.app(code: "TELEFONO_INVALIDO") }
+      guard !name.isEmpty, TextLimit.fits(name, TextLimit.personName) else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard Phone.isValid(phone) else { throw APIError.app(code: "TELEFONO_INVALIDO") }
       guard phone != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
       guard !state.tenants.contains(where: { $0.landlordId == user.id && $0.item.phone == phone }) else {
         throw APIError.app(code: "INQUILINO_EXISTE")
@@ -482,21 +486,32 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       let alias = input.alias.trimmingCharacters(in: .whitespacesAndNewlines)
       let holder = input.holderName.trimmingCharacters(in: .whitespacesAndNewlines)
       let clabe = input.clabe.filter { !$0.isWhitespace }
-      guard !alias.isEmpty, !holder.isEmpty else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard !alias.isEmpty, TextLimit.fits(alias, TextLimit.accountAlias), !holder.isEmpty,
+        TextLimit.fits(holder, TextLimit.holderName)
+      else { throw APIError.app(code: "DATOS_INVALIDOS") }
       guard CLABE.isValid(clabe) else { throw APIError.app(code: "CLABE_INVALIDA") }
       let account = BankAccount(
         id: state.newId("bank_accounts"), alias: alias, holderName: holder, entity: input.entity, clabe: clabe,
-        status: .pending, isPeyTestAccount: clabe == CLABE.peyTestClabe)
+        status: .registering, isPeyTestAccount: clabe == CLABE.peyTestClabe)
       state.accounts.append((user.id, account))
       return account.id
     }
-    if let delay = bankActivationDelay {
-      Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        self?.setAccountStatus(id: id, status: .active)
-      }
+    // As the backend: "Registrando" until the scheduled Pey call returns, then "En validación", then
+    // (after `bankActivationDelay`) "Activa". A status set meanwhile, for example by a test, wins.
+    let delay = bankActivationDelay
+    Task { [weak self] in
+      await Task.yield()
+      self?.advanceAccount(id: id, from: [.registering], to: .pending)
+      guard let delay else { return }
+      try? await Task.sleep(for: delay)
+      self?.advanceAccount(id: id, from: [.registering, .pending, .processing], to: .active)
     }
     return id
+  }
+
+  private func advanceAccount(id: String, from: Set<BankAccountStatus>, to status: BankAccountStatus) {
+    let current = locked { state in state.accounts.first { $0.item.id == id }?.item.status }
+    if let current, from.contains(current) { setAccountStatus(id: id, status: status) }
   }
 
   // MARK: - Payments
@@ -643,6 +658,17 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
+  /// Test hook: the landlord archives a unit with no active rental; `units` stops listing it, as
+  /// `units:list` does without `includeArchived`.
+  public func archiveUnit(id: String) {
+    locked { state in
+      guard let i = state.units.firstIndex(where: { $0.item.id == id && $0.item.activeLeaseId == nil }) else { return }
+      let u = state.units[i].item
+      state.units[i].item = UnitItem(id: u.id, label: u.label, address: u.address, archived: true)
+    }
+    notify()
+  }
+
   /// Test hook: a CoDi payment arrives for a charge, as the Pey webhook would report it.
   public func markChargePaid(id: String) {
     let today = today()
@@ -680,6 +706,11 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   public func expireAllSessions() {
     locked { $0.sessions.removeAll() }
     notify()
+  }
+
+  /// Test hook: sign-up tokens outlive their time, so `completeSignUp` says CODIGO_VENCIDO.
+  public func expireSignupTokens() {
+    locked { $0.signupTokens.removeAll() }
   }
 
   // MARK: - Milestone 3
@@ -790,7 +821,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         throw APIError.app(code: "SIN_HISTORIAL")
       }
       let label = label?.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard (label?.count ?? 0) <= 60 else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard TextLimit.fits(label ?? "", TextLimit.shareLabel) else { throw APIError.app(code: "DATOS_INVALIDOS") }
       let link = ShareLinkRow(
         id: state.newId("share_links"), userId: user.id, label: label?.isEmpty == false ? label : nil,
         token: Self.linkToken(), createdAt: now, expiresAt: now.addingTimeInterval(30 * 86_400))
@@ -837,8 +868,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       guard phone != user.phone else { throw APIError.app(code: "TELEFONO_PROPIO") }
       let unitLabel = input.unitLabel.trimmingCharacters(in: .whitespacesAndNewlines)
       let name = input.landlordName?.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !unitLabel.isEmpty, unitLabel.count <= 80, (name?.count ?? 0) <= 120, input.rentCentavos > 0,
-        (1...31).contains(input.dueDay), MXDate.date(from: input.startDate) != nil,
+      guard !unitLabel.isEmpty, TextLimit.fits(unitLabel, TextLimit.unitLabel),
+        TextLimit.fits(name ?? "", TextLimit.personName), input.rentCentavos > 0, (1...31).contains(input.dueDay), MXDate.date(from: input.startDate) != nil,
         input.startDate >= MXDate.earliestStart(today: today, dueDay: input.dueDay),
         input.startDate <= MXDate.adding(days: 366, to: today)
       else { throw APIError.app(code: "DATOS_INVALIDOS") }
@@ -999,7 +1030,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         throw APIError.app(code: "NO_ENCONTRADO")
       }
       let note = note?.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard MXDate.date(from: paidDate) != nil, paidDate <= today, (note?.count ?? 0) <= 200 else {
+      guard MXDate.date(from: paidDate) != nil, paidDate <= today, TextLimit.fits(note ?? "", TextLimit.note) else {
         throw APIError.app(code: "DATOS_INVALIDOS")
       }
       guard state.charges[c].status != .paid else { throw APIError.app(code: "YA_PAGADO") }
@@ -1065,7 +1096,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       var newName = current.name
       if let name {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 120 else { throw APIError.app(code: "DATOS_INVALIDOS") }
+        guard !trimmed.isEmpty, TextLimit.fits(trimmed, TextLimit.personName) else { throw APIError.app(code: "DATOS_INVALIDOS") }
         newName = trimmed
       }
       var newPhone = current.phone

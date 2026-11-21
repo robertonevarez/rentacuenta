@@ -13,7 +13,7 @@ struct RootView: View {
         WelcomeView()
       case .signedIn:
         if let token = model.token {
-          SignedInView(session: SessionContext(api: model.api, token: token, onError: { model.handle($0) }))
+          SignedInView(session: SessionContext(api: model.api, token: token, onError: { model.handle($0, token: token) }))
             .id(token)
         }
       }

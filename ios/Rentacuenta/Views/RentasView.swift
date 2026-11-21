@@ -29,6 +29,11 @@ struct RentasView: View {
   var body: some View {
     NavigationStack {
       content
+        // The data is live; pulling to refresh reopens the subscriptions in case one went stale.
+        .refreshable {
+          vm.stop()
+          vm.start()
+        }
         .navigationTitle("Rentas")
         .background(Palette.canvas)
         .toolbar {
@@ -270,7 +275,7 @@ struct RentalDetailView: View {
     let isPaid = charge.status == .paid
     let row = LedgerRow(
       name: MXDate.monthTitle(charge.period).capitalized(with: Money.locale),
-      detail: vm.receiptLoadingId == charge.id ? "Preparando recibo…" : charge.badge.label,
+      detail: vm.receiptLoadingId == charge.id ? "Preparando recibo…" : RentalDetailViewModel.paymentDetail(for: charge),
       amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
       isPaid: isPaid, showsAvatar: false
     )
@@ -354,6 +359,10 @@ struct RentalDetailView: View {
       }
     }
     .canvasList()
+    .refreshable {
+      vm.stop()
+      vm.start()
+    }
     .confirmationDialog(
       vm.tenantLink == nil ? "¿Generar el enlace para tu inquilino?" : "¿Generar un nuevo enlace?",
       isPresented: $confirmNewLink, titleVisibility: .visible

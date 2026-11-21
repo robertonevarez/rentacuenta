@@ -10,6 +10,11 @@ public enum MXDate {
     return c
   }
 
+  /// The phone's date, shown only until the backend's date (`appState:today`, or a list's `today`)
+  /// arrives. Every screen that needs "today" starts here and switches to the server's value, so this
+  /// is the one place the app reads the phone's calendar for it.
+  public static func provisionalToday(now: Date = Date()) -> String { string(from: now) }
+
   public static func string(from date: Date) -> String {
     let parts = calendar.dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)

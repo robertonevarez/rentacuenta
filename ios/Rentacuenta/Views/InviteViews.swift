@@ -62,6 +62,8 @@ struct InviteLandlordView: View {
             .autocorrectionDisabled()
             .focused(focus)
             .accessibilityIdentifier("invite.name")
+        } footer: {
+          ErrorText(message: vm.nameHint)
         }
       case .unit:
         QuestionStep(
@@ -74,7 +76,10 @@ struct InviteLandlordView: View {
             .focused(focus)
             .accessibilityIdentifier("invite.unit")
         } footer: {
-          ErrorText(message: vm.footerError(for: .unit))
+          FooterStack {
+            ErrorText(message: vm.unitHint)
+            ErrorText(message: vm.footerError(for: .unit))
+          }
         }
       case .rent:
         QuestionStep(

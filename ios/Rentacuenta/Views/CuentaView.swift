@@ -21,7 +21,11 @@ struct CuentaView: View {
           Section {
             LedgerRow(name: user.name, detail: Phone.display(user.phone), amount: "")
               .canvasRows()
+          } footer: {
+            ErrorText(message: model.sessionWarning, identifier: "cuenta.sessionWarning")
           }
+        } else if let message = model.errorMessage {
+          Section { ErrorText(message: message).canvasBlock() }
         }
         if model.me?.isTenant == true {
           Section {
@@ -47,6 +51,11 @@ struct CuentaView: View {
         }
       }
       .canvasList()
+      .refreshable {
+        model.refreshMe()
+        accounts.stop()
+        accounts.start()
+      }
       .background(Palette.canvas)
       .navigationTitle("Cuenta")
       .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {

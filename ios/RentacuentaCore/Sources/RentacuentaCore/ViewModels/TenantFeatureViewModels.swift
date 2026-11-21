@@ -98,7 +98,7 @@ public final class ShareLinksViewModel {
 public final class NewShareLinkViewModel {
   public enum Step: Hashable, CaseIterable, Sendable { case label, consent }
 
-  public static let maxLabel = 60
+  public static let maxLabel = TextLimit.shareLabel
 
   public var label = "" { didSet { if label != oldValue { clearError() } } }
   /// Starts off on every new link; the person turns it on after reading `consent`.
@@ -116,11 +116,9 @@ public final class NewShareLinkViewModel {
 
   private var trimmedLabel: String { label.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  public var isLabelValid: Bool { trimmedLabel.count <= Self.maxLabel }
+  public var isLabelValid: Bool { TextLimit.fits(label, Self.maxLabel) }
 
-  public var labelHint: String? {
-    isLabelValid ? nil : "Máximo \(Self.maxLabel) caracteres. Llevas \(trimmedLabel.count)."
-  }
+  public var labelHint: String? { TextLimit.hint(label, Self.maxLabel) }
 
   public var canCreate: Bool { consent != nil && accepted && isLabelValid && !isCreating }
 
@@ -205,7 +203,15 @@ public final class InviteLandlordViewModel {
   /// "YYYY-MM-DD", never before `earliestStart` nor after `latestStart`.
   public var startDate: String { didSet { if startDate != oldValue { answerChanged() } } }
   /// The backend's date, or the phone's until it arrives.
-  public internal(set) var today: String { didSet { if today != oldValue { clampStart() } } }
+  public internal(set) var today: String {
+    didSet {
+      guard today != oldValue else { return }
+      // The suggested pay day follows the server's date until someone picks one.
+      let suggested = min(Int(today.suffix(2)) ?? 1, 28)
+      if dueDay == min(Int(oldValue.suffix(2)) ?? 1, 28) { dueDay = suggested }
+      clampStart()
+    }
+  }
 
   public private(set) var isSaving = false
   public private(set) var created: InviteCreated?
@@ -219,7 +225,7 @@ public final class InviteLandlordViewModel {
   public init(session: SessionContext, ownPhone: String? = nil, today: Date = Date()) {
     self.session = session
     self.ownPhone = ownPhone
-    let todayString = MXDate.string(from: today)
+    let todayString = MXDate.provisionalToday(now: today)
     self.today = todayString
     let day = min(MXDate.day(of: today), 28)
     self.dueDay = day
@@ -237,23 +243,18 @@ public final class InviteLandlordViewModel {
 
   public var isPhoneUsable: Bool { Phone.isValid(phone) && !isOwnPhone }
 
-  public var isNameValid: Bool { landlordName.trimmingCharacters(in: .whitespacesAndNewlines).count <= 120 }
+  public var isNameValid: Bool { TextLimit.fits(landlordName, TextLimit.personName) }
+  public var nameHint: String? { TextLimit.hint(landlordName, TextLimit.personName) }
 
-  public var isUnitValid: Bool {
-    let l = unitLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.count <= 80
-  }
+  public var isUnitValid: Bool { TextLimit.length(unitLabel) > 0 && TextLimit.fits(unitLabel, TextLimit.unitLabel) }
+  public var unitHint: String? { TextLimit.hint(unitLabel, TextLimit.unitLabel) }
 
   public var rentCentavos: Int? {
     guard let c = Money.parsePesos(rentText), c > 0, c <= Self.maxRentCentavos else { return nil }
     return c
   }
 
-  public var rentHint: String? {
-    guard !rentText.isEmpty, rentCentavos == nil else { return nil }
-    guard Money.parsePesos(rentText) != nil else { return "Escribe la renta en pesos, por ejemplo 12500." }
-    return "La renta va de $1 a \(Money.short(centavos: Self.maxRentCentavos))."
-  }
+  public var rentHint: String? { Messages.rentHint(rentText, max: Self.maxRentCentavos) }
 
   /// Today, or the 1st of next month once this month's pay day has passed.
   public var earliestStart: String { MXDate.earliestStart(today: today, dueDay: dueDay) }

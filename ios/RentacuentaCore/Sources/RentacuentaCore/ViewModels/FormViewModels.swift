@@ -26,12 +26,12 @@ public final class AddUnitViewModel {
 
   public init(session: SessionContext) { self.session = session }
 
-  public var isLabelValid: Bool {
-    let l = label.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.utf16.count <= 80
-  }
+  public var isLabelValid: Bool { TextLimit.length(label) > 0 && TextLimit.fits(label, TextLimit.unitLabel) }
+  public var labelHint: String? { TextLimit.hint(label, TextLimit.unitLabel) }
+  public var isAddressValid: Bool { TextLimit.fits(address, TextLimit.address) }
+  public var addressHint: String? { TextLimit.hint(address, TextLimit.address) }
 
-  public var canSave: Bool { isLabelValid && !isSaving }
+  public var canSave: Bool { isLabelValid && isAddressValid && !isSaving }
 
   public func save() async -> String? {
     guard canSave else { return nil }
@@ -75,10 +75,8 @@ public final class AddTenantViewModel {
     return Messages.phoneHint(for: phone)
   }
 
-  public var isNameValid: Bool {
-    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !n.isEmpty && n.utf16.count <= 120
-  }
+  public var isNameValid: Bool { TextLimit.length(name) > 0 && TextLimit.fits(name, TextLimit.personName) }
+  public var nameHint: String? { TextLimit.hint(name, TextLimit.personName) }
 
   public var canSave: Bool { isNameValid && Phone.isValid(phone) && !isOwnPhone && !isSaving }
 
@@ -124,8 +122,12 @@ public final class AddClabeViewModel {
 
   public var isTestClabe: Bool { clabe == CLABE.peyTestClabe }
 
-  public var isHolderValid: Bool { !holderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-  public var isAliasValid: Bool { !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  public var isHolderValid: Bool {
+    TextLimit.length(holderName) > 0 && TextLimit.fits(holderName, TextLimit.holderName)
+  }
+  public var holderHint: String? { TextLimit.hint(holderName, TextLimit.holderName) }
+  public var isAliasValid: Bool { TextLimit.length(alias) > 0 && TextLimit.fits(alias, TextLimit.accountAlias) }
+  public var aliasHint: String? { TextLimit.hint(alias, TextLimit.accountAlias) }
 
   public var canSave: Bool { isAliasValid && isHolderValid && CLABE.isValid(clabe) && !isSaving }
 

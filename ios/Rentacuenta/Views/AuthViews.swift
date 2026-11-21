@@ -25,7 +25,8 @@ struct WelcomeView: View {
           NavigationLink {
             PhoneSignInView(api: model.api)
           } label: {
-            Text("Empezar").foregroundStyle(Palette.onInk)
+            // After "Tu sesión terminó. Vuelve a entrar." the button says what the notice asks for.
+            Text(model.notice == nil ? "Empezar" : "Entrar").foregroundStyle(Palette.onInk)
           }
           .primaryActionStyle()
           .accessibilityIdentifier("welcome.start")
@@ -51,7 +52,7 @@ struct WelcomeView: View {
       VStack(spacing: Spacing.stackRegular) {
         Text("Tu renta ya es tu historial crediticio.")
           .serifFont(Typography.display)
-        Text("Cobra con CoDi, directo a tu cuenta. El banco confirma cada pago.")
+        Text("Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.")
           .font(Typography.body)
           .foregroundStyle(Palette.inkSecondary)
       }
@@ -88,7 +89,10 @@ struct PhoneSignInView: View {
             .focused(focus)
             .accessibilityIdentifier("signin.phone")
         } footer: {
-          ErrorText(message: vm.errorMessage, identifier: "signin.error")
+          FooterStack {
+            ErrorText(message: vm.phoneHint, identifier: "signin.phoneHint")
+            ErrorText(message: vm.errorMessage, identifier: "signin.error")
+          }
         }
         .onAppear { vm.clearError() }
       case .code:
@@ -106,6 +110,7 @@ struct PhoneSignInView: View {
         } footer: {
           VStack(alignment: .leading, spacing: Spacing.stackRegular) {
             ErrorText(message: vm.errorMessage, identifier: "signin.error")
+            if let notice = vm.notice { HelpText(notice).accessibilityIdentifier("signin.notice") }
             TimelineView(.periodic(from: .now, by: 1)) { context in
               Button(resendTitle(at: context.date)) {
                 Task { _ = await vm.requestCode() }
@@ -133,7 +138,10 @@ struct PhoneSignInView: View {
             .focused(focus)
             .accessibilityIdentifier("signin.name")
         } footer: {
-          ErrorText(message: vm.errorMessage, identifier: "signin.error")
+          FooterStack {
+            ErrorText(message: vm.nameHint, identifier: "signin.nameHint")
+            ErrorText(message: vm.errorMessage, identifier: "signin.error")
+          }
         }
       }
     }

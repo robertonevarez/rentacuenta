@@ -52,7 +52,7 @@ public final class InicioViewModel {
   }
 
   /// The backend's date (the demo can move it), or the phone's before it arrives.
-  public var today: String { cobros.page?.today ?? MXDate.string(from: Date()) }
+  public var today: String { cobros.page?.today ?? MXDate.provisionalToday() }
 
   public func status(of rental: TenantRental) -> RentStatus { rental.status(today: today) }
 
@@ -108,14 +108,29 @@ extension TenantRental {
   /// The charge "Pagar" pays: the earliest unpaid one.
   public var dueCharge: LeaseCharge? { charges.firstUnpaid }
 
-  /// The earliest unpaid charge leads; with none, the last payment and the next due date.
+  /// The earliest unpaid charge leads; with more than one, the amount is everything owed and the
+  /// line counts the months. With none, the last payment and the next due date, or the end of the
+  /// rental when no payment is left.
   public func status(today: String) -> RentStatus {
-    if let due = dueCharge { return RentStatus(due: due, today: today) }
-    let next = MXDate.short(nextDueDate(today: today))
+    let unpaid = charges.filter { $0.status != .paid }
+    if let due = dueCharge {
+      let lead = RentStatus(due: due, today: today)
+      guard unpaid.count > 1 else { return lead }
+      return RentStatus(
+        amountCentavos: unpaid.reduce(0) { $0 + $1.amountCentavos },
+        text: "\(lead.text) · \(unpaid.count) meses por pagar", isLate: lead.isLate, isPaid: false)
+    }
+    let nextDate = nextDueDate(today: today)
+    let next = MXDate.short(nextDate)
+    let ends = endDate.flatMap { nextDate > $0 ? $0 : nil }
     if let paid = charges.first(where: { $0.status == .paid }) {
       let when = paid.paidDate.map { "Pagada el \(MXDate.short($0))" } ?? "Pagada"
+      let after = ends.map { "tu renta termina el \(MXDate.short($0))" } ?? "la próxima vence el \(next)"
+      return RentStatus(amountCentavos: paid.amountCentavos, text: "\(when) · \(after)", isLate: false, isPaid: true)
+    }
+    if let ends {
       return RentStatus(
-        amountCentavos: paid.amountCentavos, text: "\(when) · la próxima vence el \(next)", isLate: false, isPaid: true)
+        amountCentavos: rentCentavos, text: "Tu renta termina el \(MXDate.short(ends))", isLate: false, isPaid: false)
     }
     return RentStatus(amountCentavos: rentCentavos, text: "Tu primer pago vence el \(next)", isLate: false, isPaid: false)
   }

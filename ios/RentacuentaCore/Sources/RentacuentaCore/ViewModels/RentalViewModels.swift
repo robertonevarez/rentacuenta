@@ -10,7 +10,7 @@ public final class RentasViewModel {
   public internal(set) var paying: [TenantRental]?
   public private(set) var errorMessage: String?
   /// The backend's date, or the phone's until it arrives.
-  public internal(set) var today = MXDate.string(from: Date())
+  public internal(set) var today = MXDate.provisionalToday()
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
@@ -34,11 +34,11 @@ public final class RentasViewModel {
   public var labelsSections: Bool { !rentals.isEmpty && !payingRentals.isEmpty }
 
   /// "Depto 3 · día 5", or the start date for a rental that hasn't begun.
-  public static func detail(for lease: LeaseItem, today: String = MXDate.string(from: Date())) -> String {
+  public static func detail(for lease: LeaseItem, today: String) -> String {
     detail(unitLabel: lease.unitLabel, dueDay: lease.dueDay, startDate: lease.startDate, today: today)
   }
 
-  public static func detail(for rental: TenantRental, today: String = MXDate.string(from: Date())) -> String {
+  public static func detail(for rental: TenantRental, today: String) -> String {
     detail(unitLabel: rental.unitLabel, dueDay: rental.dueDay, startDate: rental.startDate, today: today)
   }
 
@@ -104,20 +104,25 @@ public final class RentalDetailViewModel {
     self.session = session
     self.leaseId = leaseId
     self.isPaying = isPaying
-    self.today = MXDate.string(from: today)
+    self.today = MXDate.provisionalToday(now: today)
   }
 
   /// The rental ended or was removed while the screen was open.
   public var isGone: Bool { leasesLoaded && lease == nil && paidRental == nil }
 
+  private var chargesByPeriod: [String: LeaseCharge] {
+    Dictionary((charges ?? []).map { ($0.period, $0) }, uniquingKeysWith: { first, _ in first })
+  }
+
+  private var periods: [String] {
+    let current = MXDate.period(of: today)
+    return (0..<12).reversed().map { MXDate.addingMonths(-$0, to: current) }
+  }
+
   /// The twelve months ending with the current one, oldest first.
   public var months: [Month] {
-    let current = MXDate.period(of: today)
-    let byPeriod = Dictionary((charges ?? []).map { ($0.period, $0) }, uniquingKeysWith: { first, _ in first })
-    return (0..<12).reversed().map { back in
-      let period = MXDate.addingMonths(-back, to: current)
-      return Month(period: period, state: Self.state(of: byPeriod[period]))
-    }
+    let byPeriod = chargesByPeriod
+    return periods.map { Month(period: $0, state: Self.state(of: byPeriod[$0])) }
   }
 
   static func state(of charge: LeaseCharge?) -> MonthState {
@@ -157,6 +162,14 @@ public final class RentalDetailViewModel {
     return nil
   }
 
+  /// The line under a month in "Pagos": "Pagado el 5 nov", "Pagado el 5 nov · sin CoDi", "Pendiente"
+  /// or "Atrasado".
+  public static func paymentDetail(for charge: LeaseCharge) -> String {
+    guard charge.status == .paid, let paidDate = charge.paidDate else { return charge.badge.label }
+    let paid = "Pagado el \(MXDate.short(paidDate))"
+    return charge.badge == .paidDeclared ? "\(paid) · sin CoDi" : paid
+  }
+
   /// The paid month whose receipt is being fetched.
   public private(set) var receiptLoadingId: String?
 
@@ -175,11 +188,13 @@ public final class RentalDetailViewModel {
     return nil
   }
 
-  /// "5 de 6 meses pagados", or nil before the first charge.
+  /// "5 de 6 meses pagados", or nil before the first charge. A month counts once it is paid or its
+  /// due date has come; one that isn't due yet can't be behind.
   public var summary: String? {
-    let counted = months.filter { $0.state != .none }
+    let byPeriod = chargesByPeriod
+    let counted = periods.compactMap { byPeriod[$0] }.filter { $0.status == .paid || $0.dueDate <= today }
     guard !counted.isEmpty else { return nil }
-    let paid = counted.filter { $0.state == .paid }.count
+    let paid = counted.filter { $0.status == .paid }.count
     return "\(paid) de \(counted.count) \(counted.count == 1 ? "mes pagado" : "meses pagados")"
   }
 
@@ -280,10 +295,11 @@ public final class NewRentalViewModel {
   public internal(set) var tenants: [TenantItem] = [] { didSet { loaded.insert(.tenants); autoselect() } }
   public internal(set) var accounts: [BankAccount] = [] { didSet { loaded.insert(.accounts); autoselect() } }
 
-  private enum Source { case units, tenants, accounts }
+  private enum Source { case units, tenants, accounts, today }
   private var loaded: Set<Source> = []
-  /// True once units, tenants and accounts have each arrived, so an empty list means "none yet".
-  public var isLoaded: Bool { loaded.count == 3 }
+  /// True once units, tenants, accounts and the server's date have each arrived, so an empty list
+  /// means "none yet" and the start date never comes from the phone.
+  public var isLoaded: Bool { loaded.count == 4 }
 
   public var unitChoice: Choice? {
     didSet {
@@ -318,7 +334,11 @@ public final class NewRentalViewModel {
   }
   public var rentText = "" { didSet { if rentText != oldValue { answerChanged() } } }
   public var dueDay: Int { didSet { if dueDay != oldValue { answerChanged() } } }
-  public var bankAccountId: String?
+  public var bankAccountId: String? {
+    didSet { if let bankAccountId { bankAccountIdBeforeLoss = bankAccountId } }
+  }
+  /// The last account chosen, kept after it stops being usable so the flow can name it.
+  private var bankAccountIdBeforeLoss: String?
 
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
@@ -327,7 +347,13 @@ public final class NewRentalViewModel {
   /// The chosen property, dropped because it got a rental while this flow was open.
   public private(set) var lostUnitLabel: String?
   /// The backend's date, or the phone's (or the one passed to init) until it arrives.
-  public internal(set) var today: String
+  public internal(set) var today: String {
+    didSet {
+      loaded.insert(.today)
+      // The suggested pay day follows the server's date until someone picks one.
+      if dueDay == Self.suggestedDueDay(oldValue) { dueDay = Self.suggestedDueDay(today) }
+    }
+  }
 
   public static let maxRentCentavos = 100_000_000
 
@@ -346,13 +372,28 @@ public final class NewRentalViewModel {
   public init(session: SessionContext, ownPhone: String? = nil, today: Date = Date()) {
     self.session = session
     self.ownPhone = ownPhone
-    self.today = MXDate.string(from: today)
-    self.dueDay = min(MXDate.day(of: today), 28)
+    let todayString = MXDate.provisionalToday(now: today)
+    self.today = todayString
+    self.dueDay = Self.suggestedDueDay(todayString)
+  }
+
+  private static func suggestedDueDay(_ today: String) -> Int {
+    min(Int(today.suffix(2)) ?? 1, 28)
   }
 
   public var availableUnits: [UnitItem] { units.filter { !$0.archived && $0.activeLeaseId == nil } }
   public var usableAccounts: [BankAccount] { accounts.filter { $0.status.isUsable } }
   public var needsAccount: Bool { isLoaded && usableAccounts.isEmpty }
+
+  /// Why "Primero, tu CLABE" shows when there were CLABEs: CoDi rejected them, maybe while this flow
+  /// was open. "Agregar CLABE" sits right below, so the message doesn't repeat it.
+  public var needsAccountMessage: String? {
+    guard needsAccount else { return nil }
+    if let rejected = accounts.first(where: { $0.id == bankAccountIdBeforeLoss }) ?? accounts.first {
+      return "CoDi no aceptó la CLABE \(rejected.alias) \(CLABE.masked(rejected.clabe))."
+    }
+    return errorMessage
+  }
 
   // MARK: Steps
 
@@ -390,15 +431,13 @@ public final class NewRentalViewModel {
 
   // MARK: Answers
 
-  public var isUnitLabelValid: Bool {
-    let l = unitLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !l.isEmpty && l.utf16.count <= 80
-  }
+  public var isUnitLabelValid: Bool { TextLimit.length(unitLabel) > 0 && TextLimit.fits(unitLabel, TextLimit.unitLabel) }
+  public var unitLabelHint: String? { TextLimit.hint(unitLabel, TextLimit.unitLabel) }
 
   public var isTenantNameValid: Bool {
-    let n = tenantName.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !n.isEmpty && n.utf16.count <= 120
+    TextLimit.length(tenantName) > 0 && TextLimit.fits(tenantName, TextLimit.personName)
   }
+  public var tenantNameHint: String? { TextLimit.hint(tenantName, TextLimit.personName) }
 
   /// An existing tenant with the phone typed for a new one; the landlord should pick them instead.
   /// The tenant this form already created on a failed save is not a duplicate.
@@ -424,11 +463,7 @@ public final class NewRentalViewModel {
     return c
   }
 
-  public var rentHint: String? {
-    guard !rentText.isEmpty, rentCentavos == nil else { return nil }
-    guard Money.parsePesos(rentText) != nil else { return "Escribe la renta en pesos, por ejemplo 12500." }
-    return "La renta va de $1 a \(Money.short(centavos: Self.maxRentCentavos))."
-  }
+  public var rentHint: String? { Messages.rentHint(rentText, max: Self.maxRentCentavos) }
 
   /// The rental starts today, unless this month's pay day has already passed: then it starts on
   /// the 1st of next month, so a new rental never opens with a charge that is already overdue.

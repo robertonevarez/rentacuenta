@@ -217,7 +217,41 @@ struct InicioView: View {
     }
   }
 
+  /// Every rental ended: no "$0 cobrado de $0", and the next step is a new rental.
+  private var nothingToCollect: some View {
+    Group {
+      Section {
+        LeadingHeader(
+          title: "No tienes rentas activas",
+          message: "Cuando agregues una renta, aquí verás lo que cobras cada mes.")
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("cobros.none")
+          .canvasBlock()
+      } header: {
+        if vm.pays { SectionLabel("Cobros") }
+      }
+      Section {
+        Button { sheet = .rental } label: {
+          Text("Nueva renta").foregroundStyle(Palette.onInk)
+        }
+        .primaryActionStyle()
+        .accessibilityIdentifier("cobros.none.add")
+        .canvasBlock()
+      }
+    }
+  }
+
   private var ledger: some View {
+    Group {
+      if cobros.hasNothingToCollect {
+        nothingToCollect
+      } else {
+        summary
+      }
+    }
+  }
+
+  private var summary: some View {
     Group {
       Section {
         CollectedSummary(

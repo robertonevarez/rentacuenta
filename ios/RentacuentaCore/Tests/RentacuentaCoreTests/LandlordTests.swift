@@ -87,7 +87,8 @@ import Testing
     #expect(detail(row(.late), "2026-11-09") == .init(text: "Depto 3 · 4 días tarde", isLate: true))
     #expect(detail(row(.late, due: "2026-11-08"), "2026-11-09") == .init(text: "Depto 3 · 1 día tarde", isLate: true))
     #expect(detail(row(.paid, paid: "2026-11-04", via: "codi"), "2026-11-09").text == "Depto 3 · pagó el 4 nov")
-    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · pagado sin CoDi")
+    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · pagado · sin CoDi")
+    #expect(detail(row(.paid, paid: "2026-11-06", via: "declared"), "2026-11-09").text == "Depto 3 · pagó el 6 nov · sin CoDi")
     #expect(
       CobrosViewModel.detail(for: row(.scheduled), today: "2026-11-02", period: "2026-12").text
         == "Depto 3 · noviembre · vence el 5 nov")
@@ -499,9 +500,9 @@ import Testing
     #expect(vm.rentCentavos == 150_050)
     #expect(vm.rentHint == nil)
     vm.rentText = "0"
-    #expect(vm.rentHint == "La renta va de $1 a $1,000,000.")
+    #expect(vm.rentHint == "La renta tiene que ser mayor a $0.")
     vm.rentText = "2000000"
-    #expect(vm.rentHint == "La renta va de $1 a $1,000,000.")
+    #expect(vm.rentHint == "La renta puede ser de hasta $1,000,000.")
     vm.rentText = "doce"
     #expect(vm.rentHint == "Escribe la renta en pesos, por ejemplo 12500.")
   }
