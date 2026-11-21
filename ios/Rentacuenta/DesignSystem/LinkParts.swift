@@ -2,16 +2,18 @@ import RentacuentaCore
 import SwiftUI
 import UIKit
 
-/// The top of "Tu puntaje", left-aligned on the canvas like the Cobros total: a quiet title, the
-/// score as a large serif number out of 100, the tier and one detail line.
+/// The top of "Puntaje", left-aligned on the canvas like the Cobros total: a quiet title, the
+/// score as a large serif number out of 100, the tier and one detail line. The lender report
+/// preview and the sample use it with their own title.
 struct ScoreSummary: View {
+  var title = "Tu puntaje"
   let score: String
   let tier: String
   let detail: String
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-      Text("Tu puntaje")
+      Text(title)
         .font(Typography.eyebrow)
         .foregroundStyle(Palette.inkSecondary)
       VStack(alignment: .leading, spacing: Spacing.stackTight) {
@@ -30,7 +32,7 @@ struct ScoreSummary: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Tu puntaje. \(score) de 100. \(tier). \(detail)")
+    .accessibilityLabel("\(title). \(score) de 100. \(tier). \(detail)")
     .accessibilityIdentifier("score.summary")
   }
 }

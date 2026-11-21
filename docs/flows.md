@@ -15,6 +15,7 @@ flowchart TD
   subgraph Tabs["Tab bar (same for everyone)"]
     Inicio["Inicio (3)"]
     Rentas["Rentas (6)"]
+    Puntaje["Puntaje (11)"]
     Cuenta["Cuenta (7)"]
   end
 
@@ -27,6 +28,10 @@ flowchart TD
   Rentas -- "+ menu: Agregar propiedad" --> AddUnit[["Agregar propiedad"]]
   Rentas -- "+ menu: Agregar inquilino" --> AddTenant[["Agregar inquilino"]]
   Rentas -- "Pago una renta" --> PayingHelp
+  Inicio -- "Tu puntaje row" --> Puntaje
+  Puntaje -- "Pago una renta (no rentals)" --> InviteLandlord[["Invitar a mi arrendador"]]
+  Puntaje -- "Compartir con un banco o una financiera" --> NewLink[["Nuevo enlace (11)"]]
+  Puntaje -- "Ver lo que ve el banco" --> Preview["Lo que ve el banco (11)"]
   Cuenta -- "Agregar CLABE" --> AddClabe
   Cuenta -- "Cerrar sesión, confirm" --> Welcome
   PayingHelp -- "Invitar a mi arrendador" --> Share([Share sheet])
@@ -204,4 +209,25 @@ flowchart TD
   Home["rentacuenta.com: landing"] --> Sample["/r/ejemplo: sample lender report"]
   Home --> Privacy["/privacidad"]
   Tenant(["Tenant shares history (milestone 3)"]) -.-> Report["/r/token: real report, expires 30 days"]
+```
+
+## 11. Puntaje
+
+The fourth tab, for everyone (decided 2026-11-21). One `score.mine` subscription decides the state; `reports.sample` feeds the explainer and `shareLinks.listMine` the links on the page.
+
+```mermaid
+flowchart TD
+  P([Puntaje loads score.mine, reports.sample, shareLinks.listMine]) --> Has{hasRentals?}
+  Has -- "no (landlord only, or nobody yet)" --> Explainer["Tu renta puede ser tu historial; Pago una renta (primary); Cómo se calcula; Ejemplo · Ana López 83.0"]
+  Explainer -- "Pago una renta" --> Invite[["Invitar a mi arrendador"]]
+  Explainer -- "Ver lo que ve el banco" --> Sample["Reporte de ejemplo (in-app, usted)"]
+  Has -- yes --> Counted{Any counted month?}
+  Counted -- no --> First["Tu puntaje está en construcción; Tu próxima renta: vence ...; Cómo se calcula; Ejemplo"]
+  First -- "Ver lo que ve el banco" --> Sample
+  Counted -- yes --> Page["Score, Cómo subir, Cómo ha cambiado (2+ points), Compartir, Enlaces activos, Ver lo que ve el banco, Cómo se calcula, Meses que cuentan"]
+  Page -- "Compartir con un banco o una financiera" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
+  Page -- "active link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
+  Page -- "Ver todos (when some are expired or revoked)" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
+  Page -- "Ver lo que ve el banco" --> Preview["Lo que ve el banco: preview of /r/token, nothing shared"]
+  InicioRow(["Inicio: Tu puntaje row"]) -- tap --> P
 ```

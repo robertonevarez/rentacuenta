@@ -899,11 +899,124 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       streakMonths: s, totalDaysLate: l, components: components, months: months)
   }
 
+  /// The rentals the user pays (every lease of a tenant row with their celular) with their charges.
+  private static func rentals(of user: User, in state: State) -> [(lease: Lease, charges: [Charge])] {
+    let tenantIds = Set(state.tenants.filter { $0.item.phone == user.phone }.map(\.item.id))
+    return state.leases.filter { tenantIds.contains($0.tenantId) }.map { lease in
+      (lease, state.charges.filter { $0.leaseId == lease.id })
+    }
+  }
+
+  /// `countedMonth(...) !== null` from convex/lib/score.ts.
+  static func counts(_ charge: Charge, today: String) -> Bool {
+    if charge.status == .paid { return (charge.paidVia ?? "codi") == "codi" && charge.paidDate != nil }
+    return today > MXDate.adding(days: 3, to: charge.dueDate)
+  }
+
+  /// `scoreHistory` from convex/lib/score.ts.
+  static func scoreHistory(_ charges: [Charge], today: String) -> [ScoreHistoryPoint] {
+    let counted = charges.filter { counts($0, today: today) }
+    return Set(counted.map(\.period)).sorted().map { period in
+      let result = computeScore(counted.filter { $0.period <= period }, today: today, hasRentals: true)
+      return ScoreHistoryPoint(period: period, score: result.score ?? 0, tier: result.tier)
+    }
+  }
+
+  /// `nextChargeFor` from convex/lib/tenantScore.ts: the soonest-due month that does not count yet,
+  /// or an active lease's next month. `replaces` is the id of the existing charge it stands for.
+  static func nextCharge(_ rentals: [(lease: Lease, charges: [Charge])], today: String) -> (
+    charge: Charge, replaces: String?
+  )? {
+    var candidates: [(charge: Charge, replaces: String?)] = []
+    for (lease, charges) in rentals {
+      let open = charges.filter {
+        $0.status != .paid && today <= MXDate.adding(days: 3, to: $0.dueDate) && lease.allowsPayment(of: $0)
+      }
+      .sorted { $0.dueDate < $1.dueDate }
+      if let first = open.first {
+        candidates.append((first, first.id))
+        continue
+      }
+      guard lease.status == "active" else { continue }
+      var period: String
+      if let newest = charges.map(\.period).max() {
+        period = MXDate.addingMonths(1, to: newest)
+      } else {
+        period = MXDate.period(of: max(lease.startDate, today))
+      }
+      if MXDate.dueDate(period: period, dueDay: lease.dueDay) < lease.startDate {
+        period = MXDate.addingMonths(1, to: period)
+      }
+      let dueDate = MXDate.dueDate(period: period, dueDay: lease.dueDay)
+      if let end = lease.endDate, dueDate > end { continue }
+      guard MXDate.adding(days: 3, to: dueDate) >= today else { continue }
+      let upcoming = Charge(
+        id: "next_\(lease.id)", leaseId: lease.id, landlordId: lease.landlordId, period: period, dueDate: dueDate,
+        amountCentavos: lease.rentCentavos, status: .scheduled)
+      candidates.append((upcoming, nil))
+    }
+    return candidates.min { ($0.charge.dueDate, $0.charge.period) < ($1.charge.dueDate, $1.charge.period) }
+  }
+
+  /// `scoreOutlook` from convex/lib/score.ts.
+  static func nextStep(others: [Charge], next: Charge, today: String) -> ScoreNextStep {
+    func paid(on date: String) -> MyScore {
+      var month = next
+      month.status = .paid
+      month.paidVia = "codi"
+      month.paidDate = date
+      return computeScore(others + [month], today: today, hasRentals: true)
+    }
+    let onTime = paid(on: max(today, next.dueDate))
+    let late = paid(on: MXDate.adding(days: 15, to: next.dueDate))
+    return ScoreNextStep(
+      period: next.period, dueDate: next.dueDate, amountCentavos: next.amountCentavos,
+      scoreIfOnTime: onTime.score ?? 0, tierIfOnTime: onTime.tier, scoreIfLate: late.score ?? 0, tierIfLate: late.tier)
+  }
+
+  /// `score.mine`: the score with its history and next step.
+  static func scoreDetails(of user: User, in state: State, today: String) -> MyScore {
+    let rentals = rentals(of: user, in: state)
+    let charges = rentals.flatMap(\.charges)
+    let hasRentals = state.tenants.contains { $0.item.phone == user.phone }
+    let base = computeScore(charges, today: today, hasRentals: hasRentals)
+    let next = nextCharge(rentals, today: today).map { next in
+      nextStep(others: charges.filter { $0.id != next.replaces }, next: next.charge, today: today)
+    }
+    return MyScore(
+      today: base.today, hasRentals: base.hasRentals, score: base.score, tier: base.tier,
+      monthsCounted: base.monthsCounted, onTimeMonths: base.onTimeMonths, streakMonths: base.streakMonths,
+      totalDaysLate: base.totalDaysLate, components: base.components, months: base.months,
+      history: scoreHistory(charges, today: today), nextStep: next)
+  }
+
+  /// `reports.sample`: Ana's thirteen months through CoDi, the oldest 4 days late, due on the 1st.
+  static func sampleReport(today: String) -> LenderReport {
+    let current = MXDate.period(of: today)
+    let charges = (0..<13).map { i -> Charge in
+      let period = MXDate.addingMonths(i - 12, to: current)
+      let due = MXDate.dueDate(period: period, dueDay: 1)
+      return Charge(
+        id: "sample_\(i)", leaseId: "sample", landlordId: "sample", period: period, dueDate: due,
+        amountCentavos: 1_250_000, status: .paid, paidDate: MXDate.adding(days: i == 0 ? 4 : 0, to: due), paidVia: "codi")
+    }
+    var report = LenderReport(preview: computeScore(charges, today: today, hasRentals: true), tenantName: "Ana López")
+    report.isSample = true
+    return report
+  }
+
+  public func sampleReport() -> AsyncThrowingStream<LenderReport, Error> {
+    let today = today()
+    return AsyncThrowingStream { continuation in
+      continuation.yield(Self.sampleReport(today: today))
+      continuation.finish()
+    }
+  }
+
   public func myScore(token: String) -> AsyncThrowingStream<MyScore, Error> {
     let today = today()
     return stream(token: token) { state, user in
-      let (hasRentals, charges) = Self.paidCharges(of: user, in: state)
-      return Self.computeScore(charges, today: today, hasRentals: hasRentals)
+      Self.scoreDetails(of: user, in: state, today: today)
     }
   }
 

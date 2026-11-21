@@ -6,6 +6,8 @@ import SwiftUI
 struct InicioView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
+  /// Switches to the Puntaje tab.
+  let openScore: () -> Void
   @State private var vm: InicioViewModel
   @State private var sheet: Sheet?
   @State private var payTarget: PaymentTarget?
@@ -18,8 +20,9 @@ struct InicioView: View {
     var id: String { rawValue }
   }
 
-  init(session: SessionContext) {
+  init(session: SessionContext, openScore: @escaping () -> Void = {}) {
     self.session = session
+    self.openScore = openScore
     _vm = State(initialValue: InicioViewModel(session: session))
   }
 
@@ -342,17 +345,15 @@ struct InicioView: View {
     }
   }
 
-  /// "Tu puntaje" leads to the score detail, for anyone a landlord has added as a tenant.
+  /// "Tu puntaje", for anyone a landlord has added as a tenant: a shortcut to the Puntaje tab.
   private var scoreSection: some View {
     Section {
-      NavigationLink {
-        ScoreView(session: session)
-      } label: {
+      Button(action: openScore) {
         LedgerRow(
           name: "Tu puntaje", detail: vm.scoreSummary.isEmpty ? "Tu historial de renta verificado" : vm.scoreSummary,
           amount: "", showsAvatar: false)
       }
-      .navigationLinkIndicatorVisibility(.hidden)
+      .accessibilityHint("Abre Puntaje")
       .accessibilityIdentifier("inicio.score")
       .canvasRows()
     }

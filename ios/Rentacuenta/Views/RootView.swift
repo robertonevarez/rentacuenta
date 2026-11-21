@@ -38,19 +38,25 @@ struct RootView: View {
   }
 }
 
-/// The native tab bar, the same three tabs for everyone: whether you collect rent, pay it or both
+/// The native tab bar, the same four tabs for everyone: whether you collect rent, pay it or both
 /// only changes what each tab shows.
 struct SignedInView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
+  @State private var tab = AppTab.inicio
+
+  enum AppTab: Hashable { case inicio, rentas, puntaje, cuenta }
 
   var body: some View {
-    TabView {
+    TabView(selection: $tab) {
       // The badge counts invites to collect a tenant's rent that wait for an answer.
-      Tab("Inicio", image: IconName.house.rawValue) { InicioView(session: session) }
-        .badge(model.me?.pendingInvites.count ?? 0)
-      Tab("Rentas", image: IconName.building.rawValue) { RentasView(session: session) }
-      Tab("Cuenta", image: IconName.circleUser.rawValue) { CuentaView(session: session) }
+      Tab("Inicio", image: IconName.house.rawValue, value: AppTab.inicio) {
+        InicioView(session: session, openScore: { tab = .puntaje })
+      }
+      .badge(model.me?.pendingInvites.count ?? 0)
+      Tab("Rentas", image: IconName.building.rawValue, value: AppTab.rentas) { RentasView(session: session) }
+      Tab("Puntaje", image: IconName.chartLine.rawValue, value: AppTab.puntaje) { PuntajeView(session: session) }
+      Tab("Cuenta", image: IconName.circleUser.rawValue, value: AppTab.cuenta) { CuentaView(session: session) }
     }
   }
 }

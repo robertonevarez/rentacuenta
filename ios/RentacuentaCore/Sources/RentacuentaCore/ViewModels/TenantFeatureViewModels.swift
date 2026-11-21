@@ -1,27 +1,45 @@
 import Foundation
 import Observation
 
-/// "Mi puntaje": the signed-in person's rent score across every rental they pay.
+/// The "Puntaje" tab: the signed-in person's rent score across every rental they pay, how to raise
+/// it, how it changed, the lender links and a preview of what a bank sees. Someone who pays no rent
+/// gets the explainer with the sample report instead.
 @MainActor
 @Observable
 public final class ScoreViewModel {
   public enum Content: Equatable, Sendable {
     case loading
-    /// No rental is linked to this celular. Inicio links here only once one is, so this shows when it
-    /// stops being linked while open (the landlord changed the tenant's celular).
+    /// No rental is linked to this celular (a landlord, or nobody yet): the explainer and the sample.
     case noRentals
     /// Rentals exist but no month counts yet (none paid with CoDi or past its grace days).
     case noMonths
     case score
   }
 
+  /// The next step under the score, as the page says it.
+  public struct NextStepCopy: Equatable, Sendable {
+    /// "Paga hoy para llegar a 83.0."
+    public let title: String
+    /// "Pasarías a Excelente.", or nil when the tier stays.
+    public let tierChange: String?
+    /// "Si no pagas a más tardar el 24 nov, bajaría a 59.1."
+    public let late: String
+  }
+
   public internal(set) var score: MyScore?
+  /// `reports.sample`, for the explainer and the first-month state.
+  public internal(set) var sample: LenderReport?
   public private(set) var errorMessage: String?
+  /// The lender links listed on the page; the same model drives each link's detail.
+  public let shares: ShareLinksViewModel
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
 
-  public init(session: SessionContext) { self.session = session }
+  public init(session: SessionContext) {
+    self.session = session
+    self.shares = ShareLinksViewModel(session: session)
+  }
 
   public var content: Content {
     guard let score else { return .loading }
@@ -32,17 +50,43 @@ public final class ScoreViewModel {
   /// A lender link needs at least one counted month (`SIN_HISTORIAL` otherwise).
   public var canShare: Bool { score?.score != nil }
 
+  public var activeLinks: [ShareLinkItem] { shares.activeLinks }
+  /// "Ver todos" shows once there are links that are not on the page (expired or revoked).
+  public var hasPastLinks: Bool { !shares.pastLinks.isEmpty }
+
+  public var nextStep: NextStepCopy? {
+    guard let score, let current = score.score, let step = score.nextStep else { return nil }
+    return NextStepCopy(
+      title: step.title(today: score.today, currentScore: current),
+      tierChange: step.tierChangeText(currentTier: score.tier), late: step.lateText(currentScore: current))
+  }
+
+  /// Before the first counted month: when the next rent is due ("Tu renta de noviembre vence hoy.").
+  public var firstMonthDueText: String? {
+    guard let score, score.score == nil, let step = score.nextStep else { return nil }
+    return step.dueText(today: score.today)
+  }
+
+  /// What a bank or a lender would see from a link made now. Nil until a month counts.
+  public func reportPreview(tenantName: String) -> LenderReport? {
+    guard let score, score.score != nil else { return nil }
+    return LenderReport(preview: score, tenantName: tenantName)
+  }
+
   public func start() {
     guard !queries.isRunning else { return }
     errorMessage = nil
-    queries.add(
-      session.api.myScore(token: session.token), onValue: { [weak self] in self?.score = $0 },
-      onError: { [weak self] in self?.errorMessage = self?.session.onError($0) })
+    let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    queries.add(session.api.myScore(token: session.token), onValue: { [weak self] in self?.score = $0 }, onError: fail)
+    queries.add(session.api.sampleReport(), onValue: { [weak self] in self?.sample = $0 }, onError: fail)
+    shares.start()
   }
 
-  public func stop() { queries.cancel() }
+  public func stop() {
+    queries.cancel()
+    shares.stop()
+  }
 }
-
 /// "Compartir con un banco o una financiera": the lender links the person made, newest first.
 @MainActor
 @Observable

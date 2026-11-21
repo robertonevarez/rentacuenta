@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { computeScore, type ScoreCharge } from "./score";
+import { computeScore, scoreHistory, scoreOutlook, type ScoreCharge } from "./score";
 import { GRACE_DAYS, addDays, dueDateFor } from "./time";
 
 const TODAY = "2026-11-15";
@@ -205,5 +205,65 @@ describe("computeScore: definitions", () => {
     expect(result.components[1].explanation).toBe("12 meses de historial; cuentan hasta 24.");
     expect(result.components[2].explanation).toBe("11 meses seguidos a tiempo; cuentan hasta 12.");
     expect(result.components[3].explanation).toContain("0.3 días de atraso por mes");
+  });
+});
+
+describe("scoreHistory: the score after each counted month", () => {
+  test("each point is computeScore over that month and the ones before it; the last is the current score", () => {
+    const charges = [...anaHistory(), charge("2026-11")];
+    const history = scoreHistory(charges, TODAY);
+    expect(history).toHaveLength(12);
+    expect(history.map((h) => h.period)).toEqual(Array.from({ length: 12 }, (_, i) => shift("2026-11", -12 + i)));
+    history.forEach((point, i) => {
+      const prefix = anaHistory().slice(0, i + 1);
+      const expected = computeScore(prefix, TODAY);
+      expect(point).toEqual({ period: prefix[i].period, score: expected.score, tier: expected.tier });
+    });
+    expect(history.at(-1)).toEqual({ period: "2026-10", score: 79.8, tier: "Bueno" });
+    // The first month alone: 0 on time of 1, 4 days late.
+    expect(history[0]).toMatchObject({ score: computeScore([anaHistory()[0]], TODAY).score, tier: "En construcción" });
+  });
+
+  test("unpaid months past grace count; months in grace, declared months and nothing at all do not", () => {
+    expect(scoreHistory([], TODAY)).toEqual([]);
+    expect(scoreHistory([charge("2026-11"), charge("2026-10", { paidAfter: 0, via: "declared" })], TODAY)).toEqual([]);
+    const withUnpaid = [charge("2026-09", { paidAfter: 0 }), charge("2026-10")];
+    const history = scoreHistory(withUnpaid, TODAY);
+    expect(history.map((h) => h.period)).toEqual(["2026-09", "2026-10"]);
+    expect(history[1].score).toBe(computeScore(withUnpaid, TODAY).score);
+  });
+
+  test("two rentals in one month make one point with both", () => {
+    const charges = [
+      charge("2026-09", { paidAfter: 0 }),
+      charge("2026-09", { dueDay: 5, paidAfter: 0 }),
+      charge("2026-10", { paidAfter: 2 }),
+    ];
+    const history = scoreHistory(charges, TODAY);
+    expect(history.map((h) => h.period)).toEqual(["2026-09", "2026-10"]);
+    expect(history[0].score).toBe(computeScore(charges.slice(0, 2), TODAY).score);
+    expect(history[1].score).toBe(computeScore(charges, TODAY).score);
+  });
+});
+
+describe("scoreOutlook: one more month, on time or late", () => {
+  test("Ana's month due today: 83.0 Excelente on time, 59.1 when it goes 15 days late", () => {
+    const due = charge("2026-11");
+    const outlook = scoreOutlook(anaHistory(), due, TODAY);
+    expect(outlook).toEqual({ scoreIfOnTime: 83, tierIfOnTime: "Excelente", scoreIfLate: 59.1, tierIfLate: "En construcción" });
+    expect(outlook.scoreIfOnTime).toBe(computeScore([...anaHistory(), charge("2026-11", { paidAfter: 0 })], TODAY).score);
+    expect(outlook.scoreIfLate).toBe(computeScore([...anaHistory(), charge("2026-11", { paidAfter: 15 })], TODAY).score);
+  });
+
+  test("inside grace the on-time score is for paying today, with today's days late", () => {
+    const outlook = scoreOutlook(anaHistory(), charge("2026-11"), "2026-11-16");
+    expect(outlook.scoreIfOnTime).toBe(82.9);
+  });
+
+  test("before the due date paying counts 0 days late, and a first month gives a score", () => {
+    expect(scoreOutlook(anaHistory(), charge("2026-12"), TODAY).scoreIfOnTime).toBe(
+      computeScore([...anaHistory(), charge("2026-12", { paidAfter: 0 })], TODAY).score,
+    );
+    expect(scoreOutlook([], charge("2026-11"), TODAY)).toMatchObject({ scoreIfOnTime: 52.9, tierIfOnTime: "En construcción" });
   });
 });

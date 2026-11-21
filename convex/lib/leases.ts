@@ -35,7 +35,7 @@ export async function usableAccount(
 }
 
 /** The tenant may pay the charge: the lease is active, or ended with the charge due on or before its end date (decided 2026-11-20). */
-export function leaseAllowsPayment(lease: Doc<"leases">, charge: Pick<Doc<"charges">, "dueDate">): boolean {
+export function leaseAllowsPayment(lease: Pick<Doc<"leases">, "status" | "endDate">, charge: Pick<Doc<"charges">, "dueDate">): boolean {
   if (lease.status === "active") return true;
   return lease.endDate !== undefined && charge.dueDate <= lease.endDate;
 }

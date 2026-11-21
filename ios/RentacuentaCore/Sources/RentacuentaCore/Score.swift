@@ -92,10 +92,15 @@ public struct MyScore: Decodable, Sendable, Equatable {
   public let totalDaysLate: Int
   public let components: [ScoreComponent]
   public let months: [ScoreMonth]
+  /// The score after each counted month, oldest first; the last point is `score`.
+  public let history: [ScoreHistoryPoint]
+  /// The next month to pay and what paying it on time, or late, makes the score. Nil with no month coming.
+  public let nextStep: ScoreNextStep?
 
   public init(
     today: String, hasRentals: Bool, score: Double?, tier: String, monthsCounted: Int = 0, onTimeMonths: Int = 0,
-    streakMonths: Int = 0, totalDaysLate: Int = 0, components: [ScoreComponent] = [], months: [ScoreMonth] = []
+    streakMonths: Int = 0, totalDaysLate: Int = 0, components: [ScoreComponent] = [], months: [ScoreMonth] = [],
+    history: [ScoreHistoryPoint] = [], nextStep: ScoreNextStep? = nil
   ) {
     self.today = today
     self.hasRentals = hasRentals
@@ -107,10 +112,13 @@ public struct MyScore: Decodable, Sendable, Equatable {
     self.totalDaysLate = totalDaysLate
     self.components = components
     self.months = months
+    self.history = history
+    self.nextStep = nextStep
   }
 
   enum CodingKeys: String, CodingKey {
     case today, hasRentals, score, tier, monthsCounted, onTimeMonths, streakMonths, totalDaysLate, components, months
+    case history, nextStep
   }
 
   public init(from decoder: Decoder) throws {
@@ -125,6 +133,8 @@ public struct MyScore: Decodable, Sendable, Equatable {
     totalDaysLate = try c.wireIntIfPresent(.totalDaysLate) ?? 0
     components = try c.decodeIfPresent([ScoreComponent].self, forKey: .components) ?? []
     months = try c.decodeIfPresent([ScoreMonth].self, forKey: .months) ?? []
+    history = try c.decodeIfPresent([ScoreHistoryPoint].self, forKey: .history) ?? []
+    nextStep = try c.decodeIfPresent(ScoreNextStep.self, forKey: .nextStep)
   }
 
   /// "79.8", always with one decimal like the lender report; nil while no month counts.

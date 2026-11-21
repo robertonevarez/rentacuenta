@@ -42,6 +42,10 @@ enum Spacing {
   /// The circle above a payment phase's message (waiting, paid), and the icon inside it.
   static let paymentMarkSize: CGFloat = 88
   static let paymentMarkIcon: CGFloat = 40
+  /// The score chart in "Puntaje": its plot height, the line and the area of each month's point.
+  static let chartHeight: CGFloat = 180
+  static let chartLineWidth: CGFloat = 2
+  static let chartPointArea: CGFloat = 36
 
   // The printed receipt, in PDF points on a US Letter page (the "carta" size used in Mexico).
   static let receiptPageWidth: CGFloat = 612

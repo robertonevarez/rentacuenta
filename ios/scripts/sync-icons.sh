@@ -13,6 +13,7 @@ VERSION="0.5.0"
 ICONS=(
   banknote
   building-2
+  chart-line
   check
   chevron-right
   circle-alert

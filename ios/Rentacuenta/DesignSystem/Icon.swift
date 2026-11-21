@@ -6,6 +6,7 @@ import SwiftUI
 enum IconName: String {
   case banknote, check, house, info, landmark, plus
   case building = "building-2"
+  case chartLine = "chart-line"
   case chevronRight = "chevron-right"
   case circleAlert = "circle-alert"
   case circleUser = "circle-user"

@@ -1,5 +1,5 @@
 import type { Doc } from "../_generated/dataModel";
-import { daysBetween } from "./time";
+import { addDays, daysBetween } from "./time";
 
 /**
  * The rent score (docs/architecture.md section 7). Pure: no I/O, so vitest checks it directly and
@@ -146,4 +146,43 @@ export function computeScore(charges: readonly ScoreCharge[], today: string): Sc
     },
   ];
   return { score, tier: tierFor(score, n), ...counts, components, months };
+}
+
+export type ScoreHistoryPoint = { period: string; score: number; tier: Tier };
+
+/**
+ * The score as it stood after each counted month, oldest first: for every period with a counted
+ * month, `computeScore` over the counted charges of that period and the ones before it. The last
+ * point is always the current score.
+ */
+export function scoreHistory(charges: readonly ScoreCharge[], today: string): ScoreHistoryPoint[] {
+  const counted = charges.filter((c) => countedMonth(c, today) !== null);
+  const periods = [...new Set(counted.map((c) => c.period))].sort();
+  return periods.map((period) => {
+    const result = computeScore(
+      counted.filter((c) => c.period <= period),
+      today,
+    );
+    return { period, score: result.score ?? 0, tier: result.tier };
+  });
+}
+
+export type ScoreOutlook = { scoreIfOnTime: number; tierIfOnTime: Tier; scoreIfLate: number; tierIfLate: Tier };
+
+/**
+ * What one more month would do to the score: `next` (a charge that does not count yet) paid through
+ * CoDi today, or on its due date when that is later (0 days late), and paid 15 days late, which
+ * counts the same as never paying it. `others` are the rest of the tenant's charges.
+ */
+export function scoreOutlook(others: readonly ScoreCharge[], next: ScoreCharge, today: string): ScoreOutlook {
+  const paidOn = (paidDate: string) =>
+    computeScore([...others, { ...next, status: "paid", paidVia: "codi", paidDate }], today);
+  const onTime = paidOn(today > next.dueDate ? today : next.dueDate);
+  const late = paidOn(addDays(next.dueDate, MAX_DAYS_LATE));
+  return {
+    scoreIfOnTime: onTime.score ?? 0,
+    tierIfOnTime: onTime.tier,
+    scoreIfLate: late.score ?? 0,
+    tierIfLate: late.tier,
+  };
 }

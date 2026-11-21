@@ -49,6 +49,8 @@ public protocol RentacuentaAPI: Sendable {
 
   /// The signed-in person's rent score across every rental they pay.
   func myScore(token: String) -> AsyncThrowingStream<MyScore, Error>
+  /// The fixed sample lender report (Ana López, 83.0 Excelente). Needs no session.
+  func sampleReport() -> AsyncThrowingStream<LenderReport, Error>
   /// The consent text to show before creating a lender link. Needs no session.
   func shareConsent() -> AsyncThrowingStream<ShareConsent, Error>
   /// Creates a lender link; only call after the person accepted `shareConsent`.
@@ -114,6 +116,7 @@ public enum ConvexFunction {
   public static let simulatePayment = "devtools:simulatePayment"
   public static let receiptsGet = "receipts:get"
   public static let scoreMine = "score:mine"
+  public static let reportsSample = "reports:sample"
   public static let shareLinksConsent = "shareLinks:consent"
   public static let shareLinksCreate = "shareLinks:create"
   public static let shareLinksListMine = "shareLinks:listMine"
@@ -285,6 +288,10 @@ public struct ConvexAPI: RentacuentaAPI {
 
   public func myScore(token: String) -> AsyncThrowingStream<MyScore, Error> {
     transport.subscribe(ConvexFunction.scoreMine, args: ["sessionToken": .string(token)])
+  }
+
+  public func sampleReport() -> AsyncThrowingStream<LenderReport, Error> {
+    transport.subscribe(ConvexFunction.reportsSample, args: [:])
   }
 
   public func shareConsent() -> AsyncThrowingStream<ShareConsent, Error> {
