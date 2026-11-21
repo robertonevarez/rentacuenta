@@ -50,17 +50,7 @@ struct QuestionStep<Field: View, Footer: View>: View {
     .onSubmit(submit)
     .bottomAction {
       Button(action: submit) {
-        // The spinner sits in an overlay so the label alone sizes the button: the large button's
-        // control size would otherwise give the spinner a taller frame than the text and the
-        // button would grow while loading.
-        Text(actionTitle)
-          .opacity(isLoading ? 0 : 1)
-          .overlay {
-            if isLoading {
-              ProgressView().controlSize(.regular).tint(Palette.onInk)
-            }
-          }
-          .foregroundStyle(Palette.onInk)
+        PrimaryButtonLabel(title: actionTitle, isLoading: isLoading)
       }
       .primaryActionStyle()
       .disabled(!canContinue || isLoading)

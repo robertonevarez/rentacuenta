@@ -212,6 +212,10 @@ export const me = query({
       .query("invites")
       .withIndex("by_landlord_phone", (q) => q.eq("landlordPhone", user.phone).eq("status", "pending"))
       .collect();
+    const sent = await ctx.db
+      .query("invites")
+      .withIndex("by_from", (q) => q.eq("fromUserId", user._id))
+      .collect();
     const pendingInvites = [];
     for (const invite of invites) {
       if (invite.expiresAt <= now) continue;
@@ -231,6 +235,10 @@ export const me = query({
       isLandlord: Boolean(unit || account || lease),
       isTenant: Boolean(tenantRow),
       pendingInvites,
+      // Invites the caller sent to a landlord: any at all keeps "Invitaciones enviadas" in Cuenta, and a
+      // pending one (not answered, revoked or expired) keeps Inicio off the first-run choices.
+      sentInvitesTotal: sent.length,
+      sentInvitesPending: sent.filter((i) => i.status === "pending" && i.expiresAt > now).length,
       // The app shows "Simular pago" on pending requests while this deployment runs fake Pey.
       fakePey: peyMode() === "fake",
       // The server's date (Mexico City, or the demo date): the app's "today" for every date it shows or sends.

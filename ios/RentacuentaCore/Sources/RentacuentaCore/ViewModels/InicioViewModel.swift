@@ -17,6 +17,8 @@ public final class InicioViewModel {
   public internal(set) var me: MeInfo?
   public internal(set) var paying: [TenantRental]?
   public internal(set) var score: MyScore?
+  /// The invites this person sent to a landlord, for the "Invitación enviada" rows.
+  public internal(set) var sentInvites: [SentInvite]?
   public private(set) var errorMessage: String?
 
   private let session: SessionContext
@@ -29,12 +31,16 @@ public final class InicioViewModel {
 
   /// Has a CLABE, a unit or a lease: Cobros shows, as setup steps or as the ledger.
   public var collects: Bool { me?.isLandlord == true }
-  /// "Tu renta" shows only rentals still running; ended ones are history in Rentas.
-  public var payingRentals: [TenantRental] { (paying ?? []).filter(\.isActive) }
+  /// "Tu renta" shows rentals still running, and ended ones while a month is still payable; the rest
+  /// are history in Rentas.
+  public var payingRentals: [TenantRental] { (paying ?? []).filter { $0.isActive || $0.dueCharge != nil } }
   public var pays: Bool { !payingRentals.isEmpty }
 
   /// Invites to collect a tenant's rent, waiting for an answer; their count is the Inicio badge.
   public var pendingInvites: [PendingInvite] { me?.pendingInvites ?? [] }
+
+  /// Invites this person sent that the landlord hasn't answered yet, newest first.
+  public var pendingSentInvites: [SentInvite] { (sentInvites ?? []).filter { $0.status == .pending } }
 
   /// "Mi puntaje" shows for anyone a landlord has added as a tenant, even once those rentals ended.
   public var showsScore: Bool { pays || score?.hasRentals == true }
@@ -49,7 +55,8 @@ public final class InicioViewModel {
   public var content: Content {
     guard let me, paying != nil else { return .loading }
     if me.isLandlord { return cobros.content == .loading ? .loading : .home }
-    return pays || !me.pendingInvites.isEmpty || score?.hasRentals == true ? .home : .choices
+    let waitsForLandlord = me.sentInvitesPending > 0 || !pendingSentInvites.isEmpty
+    return pays || !me.pendingInvites.isEmpty || waitsForLandlord || score?.hasRentals == true ? .home : .choices
   }
 
   /// The backend's date (the demo can move it), or the phone's before it arrives.
@@ -66,6 +73,7 @@ public final class InicioViewModel {
     queries.add(api.me(token: token), onValue: { [weak self] in self?.me = $0 }, onError: fail)
     queries.add(api.tenantRentals(token: token), onValue: { [weak self] in self?.paying = $0 }, onError: fail)
     queries.add(api.myScore(token: token), onValue: { [weak self] in self?.score = $0 }, onError: fail)
+    queries.add(api.sentInvites(token: token), onValue: { [weak self] in self?.sentInvites = $0 }, onError: fail)
   }
 
   public func stop() {
@@ -120,6 +128,14 @@ extension TenantRental {
   /// rental when no payment is left.
   public func status(today: String) -> RentStatus {
     let unpaid = charges.filter { $0.status != .paid }
+    if !isActive, dueCharge != nil {
+      // An ended rental is never late; it stays in "Tu renta" only for what can still be paid.
+      let payable = charges.filter { $0.status != .paid && $0.payable }
+      let months = payable.count == 1 ? "1 mes por pagar" : "\(payable.count) meses por pagar"
+      return RentStatus(
+        amountCentavos: payable.reduce(0) { $0 + $1.amountCentavos }, text: "\(endedText ?? "Terminó") · \(months)",
+        isLate: false, isPaid: false)
+    }
     if let due = dueCharge {
       let lead = RentStatus(due: due, today: today)
       guard unpaid.count > 1 else { return lead }

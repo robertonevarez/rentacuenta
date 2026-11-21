@@ -66,6 +66,8 @@ struct RentasView: View {
         .accessibilityIdentifier("rentas.add.unit")
       Button { sheet = .tenant } label: { Label("Agregar inquilino", image: IconName.userPlus.rawValue) }
         .accessibilityIdentifier("rentas.add.tenant")
+      Button { sheet = .paying } label: { Label("Pago una renta", image: IconName.house.rawValue) }
+        .accessibilityIdentifier("rentas.add.pay")
     } label: {
       Label("Agregar", image: IconName.plus.rawValue)
     }
@@ -73,7 +75,12 @@ struct RentasView: View {
   }
 
   @ViewBuilder private var content: some View {
-    if !vm.isLoaded {
+    if let message = vm.loadFailedMessage {
+      LoadFailedState(message: message, identifier: "rentas.retry") {
+        vm.stop()
+        vm.start()
+      }
+    } else if !vm.isLoaded {
       LoadingState()
     } else if vm.isEmpty {
       EmptyState(
@@ -135,8 +142,18 @@ struct RentasView: View {
           if vm.labelsSections { SectionLabel("Pagas") }
         }
       }
-      if !vm.endedRentals.isEmpty {
+      if !vm.endedLeases.isEmpty || !vm.endedRentals.isEmpty {
         Section {
+          ForEach(vm.endedLeases) { lease in
+            NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
+              LedgerRow(
+                name: lease.tenantName, detail: RentasViewModel.detail(for: lease, today: vm.today),
+                amount: Money.short(centavos: lease.rentCentavos))
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityIdentifier("rental.endedCollected.row")
+            .canvasRows()
+          }
           ForEach(vm.endedRentals) { rental in
             NavigationLink(
               value: RentalRoute(
@@ -260,6 +277,11 @@ struct RentalDetailView: View {
             identifier: "rental.gone.back"
           ) { dismiss() }
         }
+      } else if let message = vm.loadFailedMessage {
+        LoadFailedState(message: message, identifier: "rental.retry") {
+          vm.stop()
+          vm.start()
+        }
       } else {
         LoadingState()
       }
@@ -336,12 +358,12 @@ struct RentalDetailView: View {
       .accessibilityHint("Abre el detalle del mes")
       .accessibilityIdentifier("rental.payment.detail")
       .canvasRows()
-    } else if isPaid {
+    } else if RentalDetailViewModel.hasReceipt(charge) {
       Button { showReceipt(charge) } label: { row }
         .accessibilityHint("Abre el recibo")
         .accessibilityIdentifier("rental.payment.paid")
         .canvasRows()
-    } else if vm.canRequest(charge) {
+    } else if !isPaid, vm.canRequest(charge) {
       Button { request(charge) } label: { row }
         .accessibilityHint("Paga este mes")
         .accessibilityIdentifier("rental.payment.due")
@@ -363,7 +385,14 @@ struct RentalDetailView: View {
             .canvasRows()
           CopyLinkButton(url: link.url, identifier: "rental.link.copy").buttonFont().canvasRows()
         }
-        Button(vm.tenantLink == nil ? "Generar enlace" : "Generar nuevo enlace") { confirmNewLink = true }
+        // Only replacing a link needs a confirmation: the first one breaks nothing.
+        Button(vm.tenantLink == nil ? "Generar enlace" : "Generar nuevo enlace") {
+          if vm.tenantLink == nil {
+            Task { _ = await vm.regenerateTenantLink() }
+          } else {
+            confirmNewLink = true
+          }
+        }
           .buttonFont()
           .disabled(vm.isRegeneratingLink)
           .accessibilityIdentifier("rental.link.regenerate")
@@ -396,8 +425,8 @@ struct RentalDetailView: View {
         } header: {
           SectionLabel("Pagos")
         } footer: {
-          if vm.isPaying, charges.contains(where: { $0.status == .paid }) {
-            HelpText("Toca un mes pagado para ver su recibo.")
+          if vm.isPaying, charges.contains(where: RentalDetailViewModel.hasReceipt) {
+            HelpText("Toca un mes pagado con CoDi para ver su recibo.")
           }
         }
       }
@@ -410,19 +439,14 @@ struct RentalDetailView: View {
       vm.stop()
       vm.start()
     }
-    .confirmationDialog(
-      vm.tenantLink == nil ? "¿Generar el enlace para tu inquilino?" : "¿Generar un nuevo enlace?",
-      isPresented: $confirmNewLink, titleVisibility: .visible
-    ) {
-      Button(vm.tenantLink == nil ? "Generar enlace" : "Generar nuevo enlace") {
+    .confirmationDialog("¿Generar un nuevo enlace?", isPresented: $confirmNewLink, titleVisibility: .visible) {
+      Button("Generar nuevo enlace") {
         Task { _ = await vm.regenerateTenantLink() }
       }
       .accessibilityIdentifier("rental.link.regenerate.confirm")
       Button("Cancelar", role: .cancel) {}
     } message: {
-      if vm.tenantLink != nil {
-        Text("El enlace anterior deja de funcionar.")
-      }
+      Text("El enlace anterior deja de funcionar.")
     }
   }
 }

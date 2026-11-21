@@ -308,8 +308,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
             unitLabel: invite.unitLabel, rentCentavos: invite.rentCentavos, dueDay: invite.dueDay,
             startDate: invite.startDate)
         }
+      let sent = state.invites.filter { $0.fromUserId == user.id }
       return MeInfo(
         user: Self.publicUser(user), isLandlord: isLandlord, isTenant: isTenant, pendingInvites: Array(invites),
+        sentInvitesTotal: sent.count, sentInvitesPending: sent.filter { Self.status(of: $0, now: now) == .pending }.count,
         fakePey: self.fakePey, today: MXDate.string(from: now))
     }
   }

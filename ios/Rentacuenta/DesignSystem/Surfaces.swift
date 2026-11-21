@@ -51,6 +51,30 @@ extension View {
   }
 }
 
+/// A first load that failed: the error and "Reintentar", which restarts the screen's subscriptions.
+/// Screens show it instead of `LoadingState` once an error arrives before their data, so a failed
+/// query never leaves them loading for good.
+struct LoadFailedState: View {
+  let message: String
+  var identifier = "load.retry"
+  let retry: () -> Void
+
+  var body: some View {
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
+          ErrorText(message: message)
+          Button("Reintentar", action: retry)
+            .buttonFont()
+            .accessibilityIdentifier(identifier)
+        }
+        .canvasBlock()
+      }
+    }
+    .canvasList()
+  }
+}
+
 /// The loading state of every screen: "Cargando…" in secondary ink, centered on the canvas.
 struct LoadingState: View {
   var body: some View {

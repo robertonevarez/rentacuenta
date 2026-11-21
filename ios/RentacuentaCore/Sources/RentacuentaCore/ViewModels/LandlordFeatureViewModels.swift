@@ -46,6 +46,9 @@ public final class ReceivedInviteViewModel {
   private var isListed = false
 
   public var canAccept: Bool { isListed && account != nil && !isAccepting && !isDeclining }
+
+  /// A load that failed before the invite arrived; the screen offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { invite == nil && !isGone ? errorMessage : nil }
   public var isBusy: Bool { isAccepting || isDeclining }
 
   /// "Empieza el 5 dic", the later of the invite's start and the earliest a rental can start today.
@@ -148,6 +151,10 @@ public final class ChargeDetailViewModel {
   public private(set) var isUndoing = false
   public private(set) var receiptLoading = false
   @ObservationIgnored private var allLeases: [LeaseItem] = []
+  /// Bumped when the open CoDi request reaches its expiry, so `hasOpenRequest` is read again and
+  /// "Marcar como pagado sin CoDi" appears without any data changing.
+  private var expiryTick = 0
+  @ObservationIgnored private var expiryTask: Task<Void, Never>?
 
   private let session: SessionContext
   private let now: () -> Date
@@ -165,7 +172,23 @@ public final class ChargeDetailViewModel {
   public var row: ChargeRow? { detail?.row }
 
   /// A push or QR still open: declaring would fail with `SOLICITUD_PENDIENTE`.
-  public var hasOpenRequest: Bool { row?.latestAttempt?.isOpen(at: now()) ?? false }
+  public var hasOpenRequest: Bool {
+    _ = expiryTick
+    return row?.latestAttempt?.isOpen(at: now()) ?? false
+  }
+
+  /// When the open request expires, the screen needs to look again.
+  private func scheduleExpiryRefresh() {
+    expiryTask?.cancel()
+    expiryTask = nil
+    guard let attempt = row?.latestAttempt, attempt.isOpen(at: now()), let expiresAt = attempt.expiresAt else { return }
+    let wait = max(expiresAt.timeIntervalSince(now()), 0) + 0.5
+    expiryTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(wait))
+      guard !Task.isCancelled else { return }
+      self?.expiryTick += 1
+    }
+  }
 
   public var canDeclare: Bool {
     guard let detail else { return false }
@@ -195,6 +218,17 @@ public final class ChargeDetailViewModel {
 
   public var isPaidWithCoDi: Bool { (detail?.isPaid ?? false) && !(detail?.isDeclared ?? false) }
 
+  /// The due date under the status line, in the tense the server's date gives: "Vence el 5 dic",
+  /// "Vence hoy" or "Venció el 5 dic". Nil when the status line already says it (unpaid, not late).
+  public var dueLine: String? {
+    guard let detail else { return nil }
+    let row = detail.row
+    if !detail.isPaid && row.status != .late { return nil }
+    let days = MXDate.days(from: row.dueDate, to: today)
+    if days == 0 { return "Vence hoy" }
+    return "\(days > 0 ? "Venció" : "Vence") el \(MXDate.short(row.dueDate))"
+  }
+
   /// "Pagado el 3 nov", "4 días tarde", "Vence el 5 dic", for the status line.
   public var statusText: String {
     guard let detail else { return "" }
@@ -218,7 +252,16 @@ public final class ChargeDetailViewModel {
   private var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
   public var isNoteValid: Bool { TextLimit.fits(note, Self.maxNote) }
   public var noteHint: String? { TextLimit.hint(note, Self.maxNote) }
-  public var isPaidDateValid: Bool { MXDate.date(from: paidDate) != nil && paidDate <= today }
+  /// The earliest payment date the form offers: the 1st of the month before the charge's month (rent paid
+  /// ahead). The backend only refuses dates after today; this keeps typos out of the record.
+  public var earliestPaidDate: String {
+    guard let period = row?.period else { return "2000-01-01" }
+    return MXDate.addingMonths(-1, to: period) + "-01"
+  }
+
+  public var isPaidDateValid: Bool {
+    MXDate.date(from: paidDate) != nil && paidDate <= today && paidDate >= earliestPaidDate
+  }
 
   public var canSubmitDeclaration: Bool { canDeclare && isPaidDateValid && isNoteValid && !isDeclaring }
 
@@ -310,6 +353,7 @@ public final class ChargeDetailViewModel {
         guard let self else { return }
         self.detail = detail
         self.lease = self.allLeases.first { $0.id == detail.row.leaseId }
+        self.scheduleExpiryRefresh()
       }, onError: fail)
     queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
     queries.add(
@@ -321,7 +365,11 @@ public final class ChargeDetailViewModel {
       }, onError: fail)
   }
 
-  public func stop() { queries.cancel() }
+  public func stop() {
+    queries.cancel()
+    expiryTask?.cancel()
+    expiryTask = nil
+  }
 }
 
 /// "Editar inquilino": the name and celular a landlord keeps for a tenant.

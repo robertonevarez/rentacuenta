@@ -2,7 +2,7 @@ import RentacuentaCore
 import SwiftUI
 import UIKit
 
-/// The top of "Mi puntaje", left-aligned on the canvas like the Cobros total: a quiet title, the
+/// The top of "Tu puntaje", left-aligned on the canvas like the Cobros total: a quiet title, the
 /// score as a large serif number out of 100, the tier and one detail line.
 struct ScoreSummary: View {
   let score: String

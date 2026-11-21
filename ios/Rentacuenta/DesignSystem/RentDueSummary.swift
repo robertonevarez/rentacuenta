@@ -8,7 +8,7 @@ struct RentDueSummary: View {
   let title: String
   let amountCentavos: Int
   let status: String
-  let detail: String
+  let detail: String?
   var isLate = false
   var isPaid = false
   var identifier = "inicio.rent"
@@ -37,14 +37,16 @@ struct RentDueSummary: View {
           Text(status).font(Typography.body)
         }
         .foregroundStyle(isLate ? StatusColor.lateText : Palette.inkSecondary)
-        Text(detail)
-          .font(Typography.subheadline)
-          .foregroundStyle(Palette.inkSecondary)
+        if let detail {
+          Text(detail)
+            .font(Typography.subheadline)
+            .foregroundStyle(Palette.inkSecondary)
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(title). \(amount). \(status). \(detail)")
+    .accessibilityLabel([title, amount, status, detail].compactMap { $0 }.joined(separator: ". "))
     .accessibilityIdentifier(identifier)
   }
 }

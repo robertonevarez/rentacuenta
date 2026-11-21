@@ -218,6 +218,12 @@ struct NewRentalView: View {
         flow(from: firstStep)
       } else if vm.needsAccount {
         needsAccount
+      } else if let message = vm.loadFailedMessage {
+        LoadFailedState(message: message, identifier: "rental.retry") {
+          vm.stop()
+          vm.start()
+        }
+        .toolbar { closeButton }
       } else {
         LoadingState()
           .toolbar { closeButton }

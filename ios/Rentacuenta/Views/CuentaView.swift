@@ -8,6 +8,7 @@ struct CuentaView: View {
   @State private var accounts: AccountsViewModel
   @State private var confirmLogout = false
   @State private var addsClabe = false
+  @State private var invitesLandlord = false
 
   init(session: SessionContext) {
     self.session = session
@@ -27,20 +28,7 @@ struct CuentaView: View {
         } else if let message = model.errorMessage {
           Section { ErrorText(message: message).canvasBlock() }
         }
-        if model.me?.isTenant == true {
-          Section {
-            NavigationLink {
-              SentInvitesView(session: session)
-            } label: {
-              LedgerRow(
-                name: "Invitaciones enviadas", detail: "Las invitaciones que mandaste a tu arrendador", amount: "",
-                showsAvatar: false)
-            }
-            .navigationLinkIndicatorVisibility(.hidden)
-            .accessibilityIdentifier("cuenta.invites")
-            .canvasRows()
-          }
-        }
+        if let me = model.me { invitesSection(me) }
         if model.me?.isLandlord == true { bankSection }
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
@@ -68,9 +56,35 @@ struct CuentaView: View {
       .sheet(isPresented: $addsClabe) {
         AddClabeView(session: session, holderName: model.me?.user.name ?? "")
       }
+      .sheet(isPresented: $invitesLandlord) {
+        InviteLandlordView(session: session, ownPhone: model.me?.user.phone)
+      }
     }
     .task { accounts.start() }
     .onDisappear { accounts.stop() }
+  }
+
+  /// "Invitar a mi arrendador" for anyone (a rent you pay can start from your side at any time), and
+  /// the invites already sent, once there is one.
+  private func invitesSection(_ me: MeInfo) -> some View {
+    Section {
+      if me.sentInvitesTotal > 0 {
+        NavigationLink {
+          SentInvitesView(session: session)
+        } label: {
+          LedgerRow(
+            name: "Invitaciones enviadas", detail: "Las invitaciones que mandaste a tu arrendador", amount: "",
+            showsAvatar: false)
+        }
+        .navigationLinkIndicatorVisibility(.hidden)
+        .accessibilityIdentifier("cuenta.invites")
+        .canvasRows()
+      }
+      Button("Invitar a mi arrendador") { invitesLandlord = true }
+        .buttonFont()
+        .accessibilityIdentifier("cuenta.inviteLandlord")
+        .canvasRows()
+    }
   }
 
   @ViewBuilder private var bankSection: some View {

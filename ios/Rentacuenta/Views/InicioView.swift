@@ -10,6 +10,8 @@ struct InicioView: View {
   @State private var sheet: Sheet?
   @State private var payTarget: PaymentTarget?
   @State private var openInvite: InviteRoute?
+  /// Pushed routes, so accepting an invite can open the new rental.
+  @State private var path = NavigationPath()
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -24,7 +26,7 @@ struct InicioView: View {
   private var cobros: CobrosViewModel { vm.cobros }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $path) {
       content
         .navigationTitle("Inicio")
         .background(Palette.canvas)
@@ -72,18 +74,7 @@ struct InicioView: View {
   }
 
   private func loadFailed(_ message: String) -> some View {
-    List {
-      Section {
-        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
-          ErrorText(message: message)
-          Button("Reintentar") { restartSubscriptions() }
-            .buttonFont()
-            .accessibilityIdentifier("inicio.retry")
-        }
-        .canvasBlock()
-      }
-    }
-    .canvasList()
+    LoadFailedState(message: message, identifier: "inicio.retry") { restartSubscriptions() }
   }
 
   private var choices: some View {
@@ -109,6 +100,7 @@ struct InicioView: View {
     List {
       if vm.collects, let problem = cobros.accountProblemMessage { accountAlert(problem) }
       if !vm.pendingInvites.isEmpty { invitesSection }
+      if !vm.pendingSentInvites.isEmpty { sentInvitesSection }
       if vm.pays { payingSection }
       if vm.showsScore { scoreSection }
       if vm.collects {
@@ -126,8 +118,11 @@ struct InicioView: View {
     }
     .sheet(item: $openInvite) { invite in
       NavigationStack {
-        ReceivedInviteView(session: session, inviteId: invite.id)
-          .toolbar { CloseButton { openInvite = nil } }
+        ReceivedInviteView(session: session, inviteId: invite.id) { route in
+          openInvite = nil
+          path.append(route)
+        }
+        .toolbar { CloseButton { openInvite = nil } }
       }
       .tint(Palette.ink)
     }
@@ -316,26 +311,45 @@ struct InicioView: View {
       ForEach(vm.pendingInvites) { invite in
         Button { openInvite = InviteRoute(id: invite.id) } label: {
           LedgerRow(
-            name: invite.fromName,
-            detail: "\(invite.unitLabel) · \(Money.short(centavos: invite.rentCentavos)) · día \(invite.dueDay)",
-            amount: "")
+            name: invite.fromName, detail: "Quiere pagarte la renta de \(invite.unitLabel) con CoDi",
+            amount: Money.short(centavos: invite.rentCentavos))
         }
+        .accessibilityHint("Abre la invitación")
         .accessibilityIdentifier("inicio.invite")
         .canvasRows()
       }
     } header: {
-      SectionLabel(vm.pendingInvites.count == 1 ? "1 invitación" : "\(vm.pendingInvites.count) invitaciones")
+      SectionLabel("Te invitan a cobrar")
     }
   }
 
-  /// "Mi puntaje" leads to the score detail, for anyone a landlord has added as a tenant.
+  /// Invites this person sent that the landlord hasn't answered; they open the sent invites, where
+  /// each can be shared again or cancelled.
+  private var sentInvitesSection: some View {
+    Section {
+      ForEach(vm.pendingSentInvites) { invite in
+        NavigationLink {
+          SentInvitesView(session: session)
+        } label: {
+          LedgerRow(
+            name: "Invitación enviada a \(invite.title)", detail: "\(invite.unitLabel) · \(invite.status.label)",
+            amount: Money.short(centavos: invite.rentCentavos), showsAvatar: false)
+        }
+        .navigationLinkIndicatorVisibility(.hidden)
+        .accessibilityIdentifier("inicio.sentInvite")
+        .canvasRows()
+      }
+    }
+  }
+
+  /// "Tu puntaje" leads to the score detail, for anyone a landlord has added as a tenant.
   private var scoreSection: some View {
     Section {
       NavigationLink {
         ScoreView(session: session)
       } label: {
         LedgerRow(
-          name: "Mi puntaje", detail: vm.scoreSummary.isEmpty ? "Tu historial de renta verificado" : vm.scoreSummary,
+          name: "Tu puntaje", detail: vm.scoreSummary.isEmpty ? "Tu historial de renta verificado" : vm.scoreSummary,
           amount: "", showsAvatar: false)
       }
       .navigationLinkIndicatorVisibility(.hidden)

@@ -112,24 +112,32 @@ public struct MeInfo: Decodable, Sendable, Equatable {
   public let isLandlord: Bool
   public let isTenant: Bool
   public let pendingInvites: [PendingInvite]
+  /// Invites this person sent to a landlord, in any status; any keeps "Invitaciones enviadas" in Cuenta.
+  public let sentInvitesTotal: Int
+  /// Sent invites still waiting for the landlord (not answered, cancelled or expired).
+  public let sentInvitesPending: Int
   /// True while the backend talks to fake Pey: the payment sheets offer "Simular pago".
   public let fakePey: Bool
   /// The backend's date, "YYYY-MM-DD" (the demo can move it); nil from older backends.
   public let today: String?
 
   public init(
-    user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = [], fakePey: Bool = false,
-    today: String? = nil
+    user: UserSummary, isLandlord: Bool, isTenant: Bool, pendingInvites: [PendingInvite] = [],
+    sentInvitesTotal: Int = 0, sentInvitesPending: Int = 0, fakePey: Bool = false, today: String? = nil
   ) {
     self.user = user
     self.isLandlord = isLandlord
     self.isTenant = isTenant
     self.pendingInvites = pendingInvites
+    self.sentInvitesTotal = sentInvitesTotal
+    self.sentInvitesPending = sentInvitesPending
     self.fakePey = fakePey
     self.today = today
   }
 
-  enum CodingKeys: String, CodingKey { case user, isLandlord, isTenant, pendingInvites, fakePey, today }
+  enum CodingKeys: String, CodingKey {
+    case user, isLandlord, isTenant, pendingInvites, sentInvitesTotal, sentInvitesPending, fakePey, today
+  }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -137,6 +145,8 @@ public struct MeInfo: Decodable, Sendable, Equatable {
     isLandlord = try c.decode(Bool.self, forKey: .isLandlord)
     isTenant = try c.decode(Bool.self, forKey: .isTenant)
     pendingInvites = try c.decodeIfPresent([PendingInvite].self, forKey: .pendingInvites) ?? []
+    sentInvitesTotal = try c.wireIntIfPresent(.sentInvitesTotal) ?? 0
+    sentInvitesPending = try c.wireIntIfPresent(.sentInvitesPending) ?? 0
     // Older backends don't send it.
     fakePey = try c.decodeIfPresent(Bool.self, forKey: .fakePey) ?? false
     today = try c.decodeIfPresent(String.self, forKey: .today)

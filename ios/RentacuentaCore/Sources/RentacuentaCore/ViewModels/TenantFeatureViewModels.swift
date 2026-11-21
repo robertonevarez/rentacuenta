@@ -7,7 +7,8 @@ import Observation
 public final class ScoreViewModel {
   public enum Content: Equatable, Sendable {
     case loading
-    /// No landlord has added this person's celular yet.
+    /// No rental is linked to this celular. Inicio links here only once one is, so this shows when it
+    /// stops being linked while open (the landlord changed the tenant's celular).
     case noRentals
     /// Rentals exist but no month counts yet (none paid with CoDi or past its grace days).
     case noMonths
@@ -135,8 +136,13 @@ public final class NewShareLinkViewModel {
     return nil
   }
 
+  /// The consent text failed to load; the sheet offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { consent == nil ? errorMessage : nil }
+
   public func start() {
     guard !queries.isRunning else { return }
+    errorMessage = nil
+    errorStep = nil
     queries.add(
       session.api.shareConsent(), onValue: { [weak self] in self?.consent = $0 },
       onError: { [weak self] in self?.errorMessage = self?.session.onError($0) })

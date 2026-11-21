@@ -40,7 +40,10 @@ struct ChargeDetailView: View {
       if vm.detail != nil {
         content
       } else if let message = vm.errorMessage {
-        List { Section { ErrorText(message: message).canvasBlock() } }.canvasList()
+        LoadFailedState(message: message, identifier: "charge.retry") {
+          vm.stop()
+          vm.start()
+        }
       } else {
         LoadingState()
       }
@@ -66,7 +69,7 @@ struct ChargeDetailView: View {
           title: "Renta",
           amountCentavos: vm.row?.amountCentavos ?? 0,
           status: vm.statusText,
-          detail: "Vencía el \(vm.row.map { MXDate.short($0.dueDate) } ?? "") · \(Money.short(centavos: vm.row?.amountCentavos ?? 0)) al mes",
+          detail: vm.dueLine,
           isLate: vm.row?.status == .late,
           isPaid: vm.detail?.isPaid ?? false,
           identifier: "charge.summary"
@@ -187,7 +190,7 @@ struct DeclarePaymentView: View {
             DatePicker(
               "Fecha de pago",
               selection: dateBinding,
-              in: Date.distantPast...(MXDate.pickerDate(from: vm.today) ?? Date()),
+              in: (MXDate.pickerDate(from: vm.earliestPaidDate) ?? .distantPast)...(MXDate.pickerDate(from: vm.today) ?? Date()),
               displayedComponents: .date
             )
             .labelsHidden()
@@ -208,7 +211,7 @@ struct DeclarePaymentView: View {
         case .note:
           QuestionStep(
             title: "¿Quieres dejar una nota?", message: "Opcional. Solo tú la ves.",
-            actionTitle: "Marcar como pagado", isLoading: vm.isDeclaring,
+            actionTitle: "Guardar", isLoading: vm.isDeclaring,
             canContinue: vm.canContinue(.note), identifier: "declare.save", action: save
           ) { focus in
             TextField("Nota", text: $vm.note, prompt: Text("Por ejemplo, Me pagó en la oficina"), axis: .vertical)

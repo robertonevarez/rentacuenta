@@ -35,7 +35,7 @@ struct InviteLandlordView: View {
       case .phone:
         QuestionStep(
           title: "¿Cuál es el celular de tu arrendador?",
-          message: "Ahí le llega tu invitación para cobrarte con CoDi.",
+          message: "Con este celular tu arrendador entra a la app y acepta tu invitación.",
           actionTitle: "Continuar", canContinue: vm.canContinue(.phone), identifier: "invite.phone.next",
           action: next
         ) { focus in
@@ -67,7 +67,7 @@ struct InviteLandlordView: View {
         }
       case .unit:
         QuestionStep(
-          title: "¿Qué rentas?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.",
+          title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.",
           actionTitle: "Continuar", canContinue: vm.canContinue(.unit), identifier: "invite.unit.next",
           action: next
         ) { focus in
@@ -152,24 +152,82 @@ struct InviteLandlordView: View {
   }
 }
 
-/// The invites the tenant sent, newest first, with "Cancelar invitación" on the pending ones.
+/// The invites the tenant sent, newest first, with "Compartir enlace" and "Cancelar invitación" on
+/// the pending ones.
 struct SentInvitesView: View {
+  @Environment(AppModel.self) private var model
   @State private var vm: SentInvitesViewModel
   @State private var revokeTarget: SentInvite?
+  @State private var invitesLandlord = false
+  private let session: SessionContext
 
   init(session: SessionContext) {
+    self.session = session
     _vm = State(initialValue: SentInvitesViewModel(session: session))
   }
 
   var body: some View {
-    List {
-      if let invites = vm.invites, invites.isEmpty {
-        Section {
-          HelpText("Aún no has invitado a tu arrendador.").canvasBlock()
+    content
+      .background(Palette.canvas)
+      .navigationTitle("Invitaciones")
+      .navigationBarTitleDisplayMode(.inline)
+      .confirmationDialog("¿Cancelar esta invitación?", isPresented: revokeDialog, titleVisibility: .visible) {
+        if let invite = revokeTarget {
+          Button("Cancelar invitación", role: .destructive) {
+            Task {
+              _ = await vm.revoke(invite.id)
+              revokeTarget = nil
+            }
+          }
+          .accessibilityIdentifier("invites.revoke.confirm")
         }
+        Button("No cancelar", role: .cancel) { revokeTarget = nil }
+      } message: {
+        Text("El enlace deja de funcionar y tu arrendador ya no podrá aceptarla.")
       }
+      .sheet(isPresented: $invitesLandlord) {
+        InviteLandlordView(session: session, ownPhone: model.me?.user.phone)
+      }
+      .task { vm.start() }
+      .onDisappear { vm.stop() }
+  }
+
+  /// Dismissing the dialog any way (swipe, tap outside) clears the target.
+  private var revokeDialog: Binding<Bool> {
+    Binding(get: { revokeTarget != nil }, set: { if !$0 { revokeTarget = nil } })
+  }
+
+  @ViewBuilder private var content: some View {
+    if let invites = vm.invites {
+      if invites.isEmpty {
+        EmptyState(
+          title: "Todavía no has invitado a tu arrendador",
+          message: "Invítalo con su celular y cuando acepte, pagas tu renta con CoDi.",
+          identifier: "invites.empty"
+        ) {
+          ChoiceButton(
+            icon: .userPlus, title: "Invitar a mi arrendador",
+            detail: "Le mandas un enlace para que cobre tu renta con CoDi.", identifier: "invites.empty.invite"
+          ) { invitesLandlord = true }
+          if let message = vm.errorMessage { ErrorText(message: message).canvasBlock() }
+        }
+      } else {
+        list(invites)
+      }
+    } else if let message = vm.errorMessage {
+      LoadFailedState(message: message, identifier: "invites.retry") {
+        vm.stop()
+        vm.start()
+      }
+    } else {
+      LoadingState()
+    }
+  }
+
+  private func list(_ invites: [SentInvite]) -> some View {
+    List {
       Section {
-        ForEach(vm.invites ?? []) { invite in
+        ForEach(invites) { invite in
           row(invite)
         }
       }
@@ -178,27 +236,6 @@ struct SentInvitesView: View {
       }
     }
     .canvasList()
-    .background(Palette.canvas)
-    .navigationTitle("Invitaciones")
-    .navigationBarTitleDisplayMode(.inline)
-    .confirmationDialog(
-      "¿Cancelar esta invitación?", isPresented: .constant(revokeTarget != nil), titleVisibility: .visible
-    ) {
-      if let invite = revokeTarget {
-        Button("Cancelar invitación", role: .destructive) {
-          Task {
-            _ = await vm.revoke(invite.id)
-            revokeTarget = nil
-          }
-        }
-        .accessibilityIdentifier("invites.revoke.confirm")
-      }
-      Button("No cancelar", role: .cancel) { revokeTarget = nil }
-    } message: {
-      Text("El enlace deja de funcionar y tu arrendador ya no podrá aceptarla.")
-    }
-    .task { vm.start() }
-    .onDisappear { vm.stop() }
   }
 
   private func row(_ invite: SentInvite) -> some View {
@@ -209,7 +246,7 @@ struct SentInvitesView: View {
         badge: invite.status.label, tone: invite.status.tone)
       if invite.status == .pending {
         HStack(spacing: Spacing.inlineGap) {
-          ShareLink(item: InviteLandlordViewModel.shareText(url: invite.url)) { Text("Compartir") }
+          ShareLink(item: InviteLandlordViewModel.shareText(url: invite.url)) { Text("Compartir enlace") }
             .buttonFont()
             .accessibilityIdentifier("invites.share")
           Button("Cancelar invitación", role: .destructive) { revokeTarget = invite }

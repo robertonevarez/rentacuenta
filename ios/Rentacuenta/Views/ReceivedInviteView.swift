@@ -2,7 +2,7 @@ import RentacuentaCore
 import SwiftUI
 
 /// One invite to collect a tenant's rent: who sent it, the terms, "Aceptar" with the CLABE the
-/// rent goes to, and "Rechazar".
+/// rent goes to, and "Rechazar". Once accepted, `onAccepted` gets the new rental to open.
 struct ReceivedInviteView: View {
   @Environment(AppModel.self) private var model
   @State private var vm: ReceivedInviteViewModel
@@ -10,9 +10,11 @@ struct ReceivedInviteView: View {
   @State private var addsClabe = false
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
+  private let onAccepted: (RentalRoute) -> Void
 
-  init(session: SessionContext, inviteId: String) {
+  init(session: SessionContext, inviteId: String, onAccepted: @escaping (RentalRoute) -> Void) {
     self.session = session
+    self.onAccepted = onAccepted
     _vm = State(initialValue: ReceivedInviteViewModel(session: session, inviteId: inviteId))
   }
 
@@ -31,6 +33,11 @@ struct ReceivedInviteView: View {
             identifier: "invite.gone.back"
           ) { dismiss() }
         }
+      } else if let message = vm.loadFailedMessage {
+        LoadFailedState(message: message, identifier: "invite.retry") {
+          vm.stop()
+          vm.start()
+        }
       } else {
         LoadingState()
       }
@@ -41,8 +48,10 @@ struct ReceivedInviteView: View {
     .sheet(isPresented: $addsClabe) {
       AddClabeView(session: session, holderName: model.me?.user.name ?? "")
     }
-    .onChange(of: vm.acceptedLeaseId != nil) { _, accepted in
-      if accepted { dismiss() }
+    .onChange(of: vm.acceptedLeaseId) { _, leaseId in
+      guard let leaseId else { return }
+      onAccepted(
+        RentalRoute(leaseId: leaseId, title: vm.invite?.fromName ?? "", subtitle: vm.invite?.unitLabel ?? ""))
     }
     .onChange(of: vm.didDecline) { _, declined in
       if declined { dismiss() }
@@ -60,6 +69,11 @@ struct ReceivedInviteView: View {
         .canvasBlock()
       }
       Section {
+        if !invite.fromPhone.isEmpty {
+          LabeledContent("Celular", value: Phone.display(invite.fromPhone))
+            .accessibilityIdentifier("invite.fromPhone")
+            .canvasRows()
+        }
         LabeledContent("Propiedad", value: invite.unitLabel).canvasRows()
         LabeledContent("Renta", value: Money.short(centavos: invite.rentCentavos)).canvasRows()
         LabeledContent("Día de pago", value: "Día \(invite.dueDay)").canvasRows()
@@ -86,11 +100,13 @@ struct ReceivedInviteView: View {
       }
       .accessibilityIdentifier("invite.decline.confirm")
       Button("Cancelar", role: .cancel) {}
+    } message: {
+      Text("\(invite.fromName) verá que la rechazaste y tendrá que mandarte otra.")
     }
     .bottomAction {
       if !vm.needsAccount {
         Button { Task { _ = await vm.accept() } } label: {
-          Text("Aceptar").foregroundStyle(Palette.onInk)
+          PrimaryButtonLabel(title: "Aceptar", isLoading: vm.isAccepting)
         }
         .primaryActionStyle()
         .disabled(!vm.canAccept)
@@ -111,6 +127,7 @@ struct ReceivedInviteView: View {
             }
           }
         }
+        .accessibilityAddTraits(vm.bankAccountId == account.id ? .isSelected : [])
         .accessibilityIdentifier("invite.account")
         .canvasRows()
       }

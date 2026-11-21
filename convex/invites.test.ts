@@ -66,6 +66,38 @@ describe("invites.create", () => {
     expect(mine[0]).toMatchObject({ _id: i.inviteId, status: "pending", url: i.url, landlordPhone: i.landlordPhone });
   });
 
+  test("auth.me counts the caller's sent invites, pending only while open", async () => {
+    const t = setup();
+    const i = await invited(t);
+    expect(await t.query(api.auth.me, { sessionToken: i.tenant.token })).toMatchObject({
+      sentInvitesTotal: 1,
+      sentInvitesPending: 1,
+    });
+    const second = await t.mutation(api.invites.create, {
+      sessionToken: i.tenant.token,
+      landlordPhone: nextPhone(),
+      unitLabel: "Casa",
+      rentCentavos: 900_000,
+      dueDay: 20,
+      startDate: "2026-11-17",
+    });
+    await t.mutation(api.invites.revoke, { sessionToken: i.tenant.token, inviteId: second.inviteId });
+    expect(await t.query(api.auth.me, { sessionToken: i.tenant.token })).toMatchObject({
+      sentInvitesTotal: 2,
+      sentInvitesPending: 1,
+    });
+    vi.setSystemTime(NOW + 15 * DAY);
+    expect(await t.query(api.auth.me, { sessionToken: i.tenant.token })).toMatchObject({
+      sentInvitesTotal: 2,
+      sentInvitesPending: 0,
+    });
+    const stranger = await signUp(t);
+    expect(await t.query(api.auth.me, { sessionToken: stranger.token })).toMatchObject({
+      sentInvitesTotal: 0,
+      sentInvitesPending: 0,
+    });
+  });
+
   test("refusals", async () => {
     const t = setup();
     const tenant = await signUp(t);

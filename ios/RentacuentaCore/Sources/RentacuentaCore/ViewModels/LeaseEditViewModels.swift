@@ -49,6 +49,9 @@ public final class EditRentalViewModel {
   /// the person.
   public var isLoaded: Bool { accounts != nil && charges != nil && todayLoaded }
 
+  /// A load that failed before everything arrived; the sheet offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { isLoaded ? nil : errorMessage }
+
   // MARK: Answers
 
   public var rentCentavos: Int? {
@@ -167,6 +170,7 @@ public final class EditRentalViewModel {
     guard !queries.isRunning else { return }
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    errorMessage = nil
     queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)
     queries.add(
       api.leaseCharges(token: token, leaseId: lease.id), onValue: { [weak self] in self?.charges = $0 }, onError: fail)

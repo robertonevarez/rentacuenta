@@ -24,6 +24,12 @@ public final class RentasViewModel {
       .sorted { $0.unitLabel.localizedStandardCompare($1.unitLabel) == .orderedAscending }
   }
 
+  /// Rentals you collected that ended, most recent end first. The landlord can still open them for the
+  /// tenant link and the months that are left.
+  public var endedLeases: [LeaseItem] {
+    (leases ?? []).filter { $0.status != "active" }.sorted { ($0.endDate ?? "") > ($1.endDate ?? "") }
+  }
+
   public var freeUnits: [UnitItem] { (units ?? []).filter { !$0.archived && $0.activeLeaseId == nil } }
 
   /// Rentals you pay that are still running.
@@ -34,14 +40,21 @@ public final class RentasViewModel {
 
   public var isEmpty: Bool {
     isLoaded && rentals.isEmpty && freeUnits.isEmpty && payingRentals.isEmpty && endedRentals.isEmpty
+      && endedLeases.isEmpty
   }
+
+  /// A load that failed before every list arrived; the screen offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { isLoaded ? nil : errorMessage }
 
   /// Section labels only when both kinds are on screen.
   public var labelsSections: Bool { !rentals.isEmpty && !payingRentals.isEmpty }
 
-  /// "Depto 3 · día 5", or the start date for a rental that hasn't begun.
+  /// "Depto 3 · día 5", the start date for a rental that hasn't begun, or "Depto 3 · terminó el 30 nov".
   public static func detail(for lease: LeaseItem, today: String) -> String {
-    detail(unitLabel: lease.unitLabel, dueDay: lease.dueDay, startDate: lease.startDate, today: today)
+    if lease.status != "active" {
+      return "\(lease.unitLabel) · \(lease.endDate.map { "terminó el \(MXDate.short($0))" } ?? "terminó")"
+    }
+    return detail(unitLabel: lease.unitLabel, dueDay: lease.dueDay, startDate: lease.startDate, today: today)
   }
 
   /// "Casa · día 5", or "Casa · terminó el 30 nov" once the rental ended.
@@ -120,6 +133,9 @@ public final class RentalDetailViewModel {
   /// The rental ended or was removed while the screen was open.
   public var isGone: Bool { leasesLoaded && lease == nil && paidRental == nil }
 
+  /// A load that failed before the rental arrived; the screen offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { lease == nil && paidRental == nil && !isGone ? errorMessage : nil }
+
   private var chargesByPeriod: [String: LeaseCharge] {
     Dictionary((charges ?? []).map { ($0.period, $0) }, uniquingKeysWith: { first, _ in first })
   }
@@ -182,6 +198,9 @@ public final class RentalDetailViewModel {
     return nil
   }
 
+  /// A month paid with CoDi has a receipt; one the landlord marked paid without CoDi has none.
+  public static func hasReceipt(_ charge: LeaseCharge) -> Bool { charge.status == .paid && charge.badge == .paid }
+
   /// The line under a month in "Pagos": "Pagado el 5 nov", "Pagado el 5 nov · sin CoDi", "Pendiente"
   /// or "Atrasado".
   public static func paymentDetail(for charge: LeaseCharge) -> String {
@@ -195,7 +214,7 @@ public final class RentalDetailViewModel {
 
   /// Fetches a paid month's receipt once, for the PDF; nil (with `errorMessage` set) when it fails.
   public func receipt(for charge: LeaseCharge) async -> Receipt? {
-    guard charge.status == .paid, receiptLoadingId == nil else { return nil }
+    guard Self.hasReceipt(charge), receiptLoadingId == nil else { return nil }
     receiptLoadingId = charge.id
     errorMessage = nil
     defer { receiptLoadingId = nil }
@@ -320,6 +339,9 @@ public final class NewRentalViewModel {
   /// True once units, tenants, accounts and the server's date have each arrived, so an empty list
   /// means "none yet" and the start date never comes from the phone.
   public var isLoaded: Bool { loaded.count == 4 }
+
+  /// A load that failed before everything arrived; the sheet offers "Reintentar" instead of loading for good.
+  public var loadFailedMessage: String? { isLoaded ? nil : errorMessage }
 
   public var unitChoice: Choice? {
     didSet {
@@ -582,6 +604,10 @@ public final class NewRentalViewModel {
     guard !queries.isRunning else { return }
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
+    if !isLoaded {
+      errorMessage = nil
+      errorStep = nil
+    }
     queries.add(api.units(token: token), onValue: { [weak self] in self?.units = $0 }, onError: fail)
     queries.add(api.tenants(token: token), onValue: { [weak self] in self?.tenants = $0 }, onError: fail)
     queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)

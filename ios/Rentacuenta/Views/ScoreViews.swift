@@ -1,7 +1,7 @@
 import RentacuentaCore
 import SwiftUI
 
-/// "Mi puntaje": the score, its four components and the months that count, with the way to share
+/// "Tu puntaje": the score, its four components and the months that count, with the way to share
 /// it with a bank or a lender.
 struct ScoreView: View {
   @Environment(AppModel.self) private var model
@@ -17,7 +17,7 @@ struct ScoreView: View {
 
   var body: some View {
     content
-      .navigationTitle("Mi puntaje")
+      .navigationTitle("Tu puntaje")
       .background(Palette.canvas)
       .navigationDestination(isPresented: $shares) { ShareLinksView(session: session) }
       .sheet(isPresented: $invites) { InviteLandlordView(session: session, ownPhone: model.me?.user.phone) }
@@ -29,7 +29,10 @@ struct ScoreView: View {
     switch vm.content {
     case .loading:
       if let message = vm.errorMessage {
-        List { Section { ErrorText(message: message).canvasBlock() } }.canvasList()
+        LoadFailedState(message: message, identifier: "score.retry") {
+          vm.stop()
+          vm.start()
+        }
       } else {
         LoadingState()
       }
@@ -123,6 +126,8 @@ struct ShareLinksView: View {
       }
       if vm.score != nil && !vm.hasHistory {
         Section { HelpText(Messages.noHistory).canvasBlock() }
+      } else if vm.links?.isEmpty == true {
+        Section { HelpText("Todavía no has creado enlaces.").accessibilityIdentifier("share.none").canvasBlock() }
       }
       if !vm.activeLinks.isEmpty {
         Section {
@@ -144,8 +149,10 @@ struct ShareLinksView: View {
     }
     .canvasList()
     .background(Palette.canvas)
-    .navigationTitle("Compartir")
+    // The header names the screen; the title stays for VoiceOver and the back menu.
+    .navigationTitle("Compartir con un banco o una financiera")
     .navigationBarTitleDisplayMode(.inline)
+    .toolbar(removing: .title)
     .bottomAction {
       Button { creates = true } label: {
         Text("Crear enlace").foregroundStyle(Palette.onInk)
@@ -260,6 +267,12 @@ struct NewShareLinkView: View {
           url: created.url, shareItem: created.url, identifier: "share.ready")
       } else if let consent = vm.consent {
         flow(consent)
+      } else if let message = vm.loadFailedMessage {
+        LoadFailedState(message: message, identifier: "share.retry") {
+          vm.stop()
+          vm.start()
+        }
+        .toolbar { CloseButton { dismiss() } }
       } else {
         LoadingState()
           .toolbar { CloseButton { dismiss() } }
@@ -291,7 +304,7 @@ struct NewShareLinkView: View {
         }
       case .consent:
         QuestionStep(
-          title: "Autoriza compartir tu historial", actionTitle: "Crear enlace", isLoading: vm.isCreating,
+          title: "¿Autorizas compartir tu historial?", actionTitle: "Crear enlace", isLoading: vm.isCreating,
           canContinue: vm.canContinue(.consent), identifier: "share.create.confirm", action: create
         ) { _ in
           Text(consent.text)

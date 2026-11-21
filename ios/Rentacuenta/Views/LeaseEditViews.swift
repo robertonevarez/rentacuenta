@@ -17,6 +17,12 @@ struct EditRentalView: View {
         QuestionFlow(first: EditRentalViewModel.Step.rent, following: { vm.step(after: $0) }) { step, next in
           stepView(step, next: next)
         }
+      } else if let message = vm.loadFailedMessage {
+        LoadFailedState(message: message, identifier: "editRental.retry") {
+          vm.stop()
+          vm.start()
+        }
+        .toolbar { CloseButton { dismiss() } }
       } else {
         LoadingState()
           .toolbar { CloseButton { dismiss() } }
