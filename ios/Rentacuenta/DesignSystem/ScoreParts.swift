@@ -29,6 +29,7 @@ struct ScoreHero: View {
   @State private var visible = false
   @State private var rises = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ScaledMetric(relativeTo: .largeTitle) private var scoreTracking = Typography.scoreHeroTracking
 
   static let fill = Animation.smooth(duration: 0.9)
 
@@ -61,7 +62,8 @@ struct ScoreHero: View {
             Text(tier)
           }
         }
-        .font(Typography.scoreHero)
+        .serifFont(Typography.scoreHero)
+        .tracking(scoreTracking)
         .foregroundStyle(Palette.ink)
         .lineLimit(1)
         .minimumScaleFactor(0.5)

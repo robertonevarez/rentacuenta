@@ -21,9 +21,11 @@ enum Typography {
   /// The month's collected total on Cobros, larger than the navigation title so the number leads.
   /// A single figure with no column to line up with, so it keeps Lora's proportional numerals.
   static let hero = Font.custom(FontFamily.lora, size: 48, relativeTo: .largeTitle).weight(.medium)
-  /// The score at the center of Puntaje, larger than the Cobros total. Allo, not Lora: the product
-  /// owner preferred sans numerals here. Proportional figures, no tabular spacing.
-  static let scoreHero = Font.custom(FontFamily.alloMedium, size: 64, relativeTo: .largeTitle)
+  /// The score at the center of Puntaje, larger than the Cobros total. Lora's proportional numerals,
+  /// tightened by `scoreHeroTracking`: at 64 pt the default spacing reads loose.
+  static let scoreHero = Font.custom(FontFamily.lora, size: 64, relativeTo: .largeTitle).weight(.medium)
+  /// About -2.5% of the size; scaled with Dynamic Type where it is applied.
+  static let scoreHeroTracking: CGFloat = -1.6
   /// Allo medium, so no sans text is heavier than the Lora headings.
   static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)
