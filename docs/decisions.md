@@ -110,6 +110,15 @@ Rebuilt on 2026-11-17 from the earlier planning transcript. The original researc
 - The "Cobrar ahora" and "Pagar" sheets are full sheets (changed 2026-11-20 from half height, which was too cramped for the QR code); the row behind turns green when the sheet closes. They are the one centered screen in the signed-in app (a payment moment, like Apple Pay): a fixed header with the month, unit, amount and the other person, and only the middle changes by phase. Details in docs/design-system.md.
 - Accessibility: large tap targets, Dynamic Type, enough color contrast.
 - Demo seed: tenant "Ana López", landlord Roberto. The lease rent is $12,500 MXN, and the live charge on stage is 0.01 pesos.
+- Milestone 3 rules (confirmed by Roberto 2026-11-20):
+  - Ended leases: the landlord can still regenerate the tenant link, and an unpaid month still counts in the score as 15 days late, even when the lease ended or the CLABE is not Activa.
+  - Sharing with a lender needs at least one counted month (`SIN_HISTORIAL` otherwise). Consent text version `2026-11-21` is shown and accepted before every new link.
+  - "Pagado sin CoDi" is refused while a push or QR request is open; it never counts in the score.
+  - Changing a tenant's celular moves the rental and its score months to the account with the new number.
+  - Invites: the start date is the later of the invited date and today (or the 1st of next month when this month's pay day has passed), at most 366 days ahead; invites expire after 14 days.
+  - In Inicio, a Cobros row opens the charge detail (mark paid without CoDi, undo, receipt); the rental is in Rentas. The tenant's "Tu arrendador te agrega" helper is replaced by the invite flow.
+  - Web: the landing's report card uses a stored copy of the sample; the invite page links to the landing until TestFlight exists.
+  - Copy as built (consent text, score explanations, report tier sentences, error messages) is accepted.
 
 ## Testing
 1. **Automatic tests:**
