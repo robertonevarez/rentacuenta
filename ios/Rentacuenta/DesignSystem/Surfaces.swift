@@ -49,6 +49,18 @@ extension View {
       action().scenePadding()
     }
   }
+
+  /// The one primary action of a tab whose page scrolls (Puntaje), pinned above the tab bar. The bar
+  /// joins the list's safe area, so the last row scrolls clear of the button, and the fixed vertical
+  /// gaps keep the button off the tab bar whatever the scene padding is.
+  func tabBottomAction(@ViewBuilder _ action: () -> some View) -> some View {
+    safeAreaBar(edge: .bottom) {
+      action()
+        .scenePadding(.horizontal)
+        .padding(.top, Spacing.stackRegular)
+        .padding(.bottom, Spacing.inlineGap)
+    }
+  }
 }
 
 /// A first load that failed: the error and "Reintentar", which restarts the screen's subscriptions.

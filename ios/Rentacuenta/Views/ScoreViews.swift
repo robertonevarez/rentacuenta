@@ -1,17 +1,21 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The "Puntaje" tab, for everyone. With a score: the score centered with its bar to the next tier,
-/// the one next step, how it changed, then three rows (what a bank sees, how it is calculated, the
+/// The "Puntaje" tab, for everyone. With a score: the score on its gauge, the one next step and how
+/// it changed, in one centered block, then three rows (what a bank sees, how it is calculated, the
 /// links) and "Compartir con un banco o una financiera" pinned at the bottom. Before the first
-/// counted month, the same shape around "En construcción"; for someone who pays no rent, what the
-/// score is with the sample as its picture.
+/// counted month, the same shape around "En construcción" on an empty gauge; for someone who pays no
+/// rent, what the score is with the sample as its picture.
 struct PuntajeView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
   @State private var vm: ScoreViewModel
   @State private var invites = false
   @State private var creates = false
+  /// The scores the gauges last drew this session, so the fill and count-up play once and then only
+  /// on a change (see `ScoreHero`).
+  @State private var shownScore: Double?
+  @State private var shownSample: Double?
 
   init(session: SessionContext) {
     self.session = session
@@ -60,10 +64,11 @@ struct PuntajeView: View {
           )
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("score.explainer")
-          if let sample = vm.sample, let progress = vm.sampleProgress {
+          if let sample = vm.sample {
             ScoreHero(
-              eyebrow: "Ejemplo", value: sample.scoreText, tier: sample.tier, progress: progress.fraction,
-              footnote: "\(sample.tenantName) · \(sample.monthsCounted) meses verificados con CoDi"
+              eyebrow: "Ejemplo", score: sample.score, tier: sample.tier,
+              footnote: "\(sample.tenantName) · \(sample.monthsCounted) meses verificados con CoDi",
+              lastShown: $shownSample
             )
             .accessibilityIdentifier("score.sample")
           }
@@ -78,7 +83,7 @@ struct PuntajeView: View {
     }
     .canvasList()
     .refreshable { restart() }
-    .bottomAction {
+    .tabBottomAction {
       Button { invites = true } label: {
         Text("Pago una renta").foregroundStyle(Palette.onInk)
       }
@@ -95,8 +100,8 @@ struct PuntajeView: View {
         VStack(spacing: Spacing.sectionGap) {
           if let progress = vm.progress {
             ScoreHero(
-              value: "En construcción", isScore: false, progress: progress.fraction, progressText: progress.text,
-              footnote: "Solo cuentan los pagos con CoDi"
+              score: nil, progressText: progress.text, footnote: "Solo cuentan los pagos con CoDi",
+              lastShown: $shownScore
             )
             .accessibilityIdentifier("score.building")
           }
@@ -121,18 +126,16 @@ struct PuntajeView: View {
       Section {
         VStack(spacing: Spacing.sectionGap) {
           ScoreHero(
-            value: score.scoreText ?? "", tier: score.tier, progress: score.progress.fraction,
-            progressText: score.progress.text, footnote: score.verifiedText
+            score: score.score, tier: score.tier, progressText: score.progress.text, footnote: score.verifiedText,
+            lastShown: $shownScore
           )
           .accessibilityIdentifier("score.summary")
           if let line = vm.nextStepLine { ScoreNextStepLine(text: line) }
+          if score.showsChart {
+            ScoreTrendChart(points: score.chartPoints, summary: score.chartSummary)
+          }
         }
         .canvasBlock()
-      }
-      if score.showsChart {
-        Section {
-          ScoreTrendChart(points: score.chartPoints, summary: score.chartSummary).canvasBlock()
-        }
       }
       Section {
         NavigationLink {
@@ -159,7 +162,7 @@ struct PuntajeView: View {
     }
     .canvasList()
     .refreshable { restart() }
-    .bottomAction {
+    .tabBottomAction {
       Button { creates = true } label: {
         Text("Compartir con un banco o una financiera").foregroundStyle(Palette.onInk)
       }

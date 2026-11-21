@@ -34,13 +34,21 @@ enum Spacing {
   static let monthDotSize = space3
   /// The ring of a month that is still due.
   static let ringWidth: CGFloat = 1.5
-  /// Height of the segmented bar under the Cobros total and of the bar to the next tier in Puntaje.
+  /// Height of the segmented bar under the Cobros total.
   static let barHeight = space2
-  /// The thinner bar of each score component in "Cómo se calcula".
+  /// The thin bar of each score component in "Cómo se calcula" and the report preview.
   static let thinBarHeight = space1
-  /// The widest the bar to the next tier gets under the centered score, so it reads with the number
-  /// instead of spanning the screen.
-  static let scoreBarWidth: CGFloat = 240
+  /// The half-circle gauge at the center of Puntaje: its widest outer diameter (narrower columns fit
+  /// it, scaled with the score's Dynamic Type), the arc's stroke, the tier ticks (hairline width and
+  /// how far they cross past each edge of the arc), and the gap from the arc's outer edge to the tier
+  /// words.
+  static let scoreGaugeWidth: CGFloat = 256
+  static let scoreGaugeStroke = space3
+  static let scoreGaugeTickWidth: CGFloat = 1
+  static let scoreGaugeTickOverhang = space1
+  static let scoreGaugeLabelGap = space2
+  /// The share of the bowl's inner width the score may take, so its corners clear the curve.
+  static let scoreGaugeBowlShare: CGFloat = 0.8
   /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
   /// across a table.
   static let qrCodeSize: CGFloat = 280

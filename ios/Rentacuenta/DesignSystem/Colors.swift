@@ -20,6 +20,9 @@ enum Palette {
   static let fill = Color("Fill")
   /// Validation and server errors. Always paired with an icon and a message.
   static let danger = Color("Danger")
+  /// The soft fade under the score chart's line: ink at low opacity at the line, clear at the base.
+  static let chartFadeTop = ink.opacity(0.12)
+  static let chartFadeBottom = ink.opacity(0)
 }
 
 /// The palette for the printed receipt: always the light variants, since paper has no dark mode.
