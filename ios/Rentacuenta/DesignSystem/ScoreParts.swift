@@ -7,9 +7,9 @@ import SwiftUI
 
 /// The center of Puntaje, number-first like a credit score: an optional quiet label ("Ejemplo"), the
 /// score in `scoreHero` with a small "de 100" for scale (or "En construcción" in the number's place),
-/// then the tier as a serif `title` and one plain sentence (the next step when there is one,
-/// otherwise the line toward the next tier, never both). Only the sample carries an attribution
-/// footnote. Everything is centered and VoiceOver reads the hero as one element; accessibility text
+/// then the tier as a serif `title`. Like a credit app's score screen it gives no instructions:
+/// the only sentence is `progressText`, the months left before the first counted month. Only the
+/// sample carries an attribution footnote. Everything is centered and VoiceOver reads the hero as one element; accessibility text
 /// sizes simply grow the vertical stack.
 ///
 /// Motion: the first time a score shows this session the number counts up from 0; a later change
@@ -21,7 +21,6 @@ struct ScoreHero: View {
   var eyebrow: String?
   let score: Double?
   var tier: String
-  var nextStep: String?
   var progressText: String?
   var footnote: String?
   @Binding var lastShown: Double?
@@ -34,13 +33,12 @@ struct ScoreHero: View {
   static let fill = Animation.smooth(duration: 0.9)
 
   init(
-    eyebrow: String? = nil, score: Double?, tier: String = "En construcción", nextStep: String? = nil,
+    eyebrow: String? = nil, score: Double?, tier: String = "En construcción",
     progressText: String? = nil, footnote: String? = nil, lastShown: Binding<Double?>
   ) {
     self.eyebrow = eyebrow
     self.score = score
     self.tier = tier
-    self.nextStep = nextStep
     self.progressText = progressText
     self.footnote = footnote
     _lastShown = lastShown
@@ -77,9 +75,7 @@ struct ScoreHero: View {
           Text(tier).serifFont(Typography.title).foregroundStyle(Palette.ink)
         }
         VStack(spacing: Spacing.stackTight) {
-          if let nextStep {
-            sentence(nextStep).accessibilityIdentifier("score.nextStep")
-          } else if let progressText {
+          if let progressText {
             sentence(progressText)
           }
           if let footnote {
@@ -105,12 +101,12 @@ struct ScoreHero: View {
     .accessibilityLabel(
       [
         eyebrow, score.map { "\(ScoreFormat.score($0)) de 100" } ?? tier,
-        score == nil ? nil : tier, nextStep ?? progressText, footnote,
+        score == nil ? nil : tier, progressText, footnote,
       ]
       .compactMap { $0 }.joined(separator: ". "))
   }
 
-  /// The one plain sentence under the verdict; it wraps instead of truncating at large text sizes.
+  /// The one plain sentence in the hero; it wraps instead of truncating at large text sizes.
   private func sentence(_ text: String) -> some View {
     Text(text)
       .font(Typography.body)

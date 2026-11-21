@@ -2,7 +2,7 @@ import RentacuentaCore
 import SwiftUI
 
 /// The "Puntaje" tab, for everyone. With a score: the centered, number-first hero (the score,
-/// tier and one next step), then how it changed as its own left-aligned section, then three rows
+/// a quiet "de 100" and the tier, no instructions), then how it changed as its own left-aligned section, then three rows
 /// (what a bank sees, how it is calculated, the links) and "Compartir con un banco o una financiera"
 /// pinned at the bottom. Before the first counted month, "En construcción" takes the number's place;
 /// for someone who pays no rent, the attributed sample shows what the score is. Every state keeps
@@ -100,7 +100,7 @@ struct PuntajeView: View {
       if let progress = vm.progress {
         Section {
           ScoreHero(
-            score: nil, nextStep: vm.nextStepLine, progressText: progress.text, lastShown: $shownScore
+            score: nil, progressText: progress.text, lastShown: $shownScore
           )
           .accessibilityIdentifier("score.building")
           .canvasBlock(bottom: Spacing.heroSectionBreak)
@@ -122,8 +122,7 @@ struct PuntajeView: View {
     List {
       Section {
         ScoreHero(
-          score: score.score, tier: score.tier, nextStep: vm.nextStepLine, progressText: score.progress.text,
-          lastShown: $shownScore
+          score: score.score, tier: score.tier, lastShown: $shownScore
         )
         .accessibilityIdentifier("score.summary")
         .canvasBlock(bottom: Spacing.heroSectionBreak)

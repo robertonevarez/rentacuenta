@@ -223,10 +223,10 @@ flowchart TD
   Explainer -- "Lo que ve el banco" --> Sample["Reporte de ejemplo (in-app, usted)"]
   Explainer -- "Cómo se calcula" --> Calc["Cómo se calcula: four components, tiers in the footer"]
   Has -- yes --> Counted{Any counted month?}
-  Counted -- no --> First["En construcción in the number-first hero, Faltan 3 meses para tu primer nivel; Paga a más tardar el 5 dic y empiezas con 52.9; rows Cómo se calcula, Lo que ve el banco (sample)"]
+  Counted -- no --> First["En construcción in the number-first hero, Faltan 3 meses para tu primer nivel; rows Cómo se calcula, Lo que ve el banco (sample)"]
   First -- "Lo que ve el banco" --> Sample
   First -- "Cómo se calcula" --> Calc
-  Counted -- yes --> Page["Large score, de 100 and tier, A 3.2 de Excelente; Paga hoy y llegas a 83.0; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir (pinned)"]
+  Counted -- yes --> Page["Score, de 100 and tier, nothing else; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir (pinned)"]
   Page -- "Compartir con un banco o una financiera" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
   Page -- "Enlaces · 2 activos" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
   AllLinks -- "a link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
