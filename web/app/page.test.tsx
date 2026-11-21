@@ -30,6 +30,11 @@ describe("landing page", () => {
     expect(html).toContain("Excelente");
   });
 
+  it("follows the copy rules: a CLABE is agregada, phones are celulares", () => {
+    expect(html).toContain("Agregas tu CLABE");
+    expect(html).not.toMatch(/registras tu clabe|teléfono/i);
+  });
+
   it("states no market statistics", () => {
     expect(html).not.toMatch(/\d+(\.\d+)?\s?%|millones/i);
   });

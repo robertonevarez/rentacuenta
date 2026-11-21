@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { accountStatus, isTestClabe } from "./lib/accounts";
 import { assertOwned, requireUser, requireUserForWrite } from "./lib/auth";
 import { storedToday } from "./lib/appState";
 import {
@@ -30,7 +31,7 @@ async function projectLease(ctx: QueryCtx, lease: Doc<"leases">) {
     tenantPhone: tenant?.phone ?? "",
     bankAccountId: lease.bankAccountId,
     bankAccountAlias: account?.alias ?? "",
-    bankAccountStatus: account?.status ?? "ERROR",
+    bankAccountStatus: account ? accountStatus(account) : "ERROR",
     rentCentavos: lease.rentCentavos,
     dueDay: lease.dueDay,
     startDate: lease.startDate,
@@ -77,7 +78,7 @@ export const create = mutation({
     const unit = assertOwned(await ctx.db.get(args.unitId), user);
     if (unit.archivedAt !== undefined) throw appError("DATOS_INVALIDOS");
     assertOwned(await ctx.db.get(args.tenantId), user);
-    await usableAccount(ctx, user, args.bankAccountId);
+    await usableAccount(ctx, user, args.bankAccountId, args.rentCentavos);
     validateTerms(args.rentCentavos, args.dueDay, args.startDate, args.endDate);
     const today = await storedToday(ctx);
     if (args.startDate !== leaseStartDateFor(today, args.dueDay)) throw appError("DATOS_INVALIDOS");
@@ -121,7 +122,6 @@ export const update = mutation({
     const user = await requireUserForWrite(ctx, args.sessionToken);
     const lease = assertOwned(await ctx.db.get(args.leaseId), user);
     if (lease.status !== "active") throw appError("DATOS_INVALIDOS");
-    if (args.bankAccountId) await usableAccount(ctx, user, args.bankAccountId);
     const next = {
       rentCentavos: args.rentCentavos ?? lease.rentCentavos,
       dueDay: args.dueDay ?? lease.dueDay,
@@ -129,6 +129,15 @@ export const update = mutation({
       bankAccountId: args.bankAccountId ?? lease.bankAccountId,
     };
     validateTerms(next.rentCentavos, next.dueDay, lease.startDate, next.endDate);
+    // The current account is rechecked only for the test-CLABE rent rule; one that has since failed
+    // stays allowed so the landlord can still change the rent or end date.
+    if (args.bankAccountId) await usableAccount(ctx, user, next.bankAccountId, next.rentCentavos);
+    else if (next.rentCentavos !== lease.rentCentavos) {
+      const account = await ctx.db.get(lease.bankAccountId);
+      if (account && account.mode === "live" && isTestClabe(account) && next.rentCentavos !== 1) {
+        throw appError("CLABE_DE_PRUEBA");
+      }
+    }
     await ctx.db.patch(lease._id, next);
     const updated = (await ctx.db.get(lease._id))!;
     if (next.endDate !== lease.endDate) await removeChargesAfterEnd(ctx, updated);

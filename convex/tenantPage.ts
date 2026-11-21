@@ -1,7 +1,8 @@
 import { v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { appError } from "./lib/errors";
+import { leaseAllowsPayment } from "./lib/leases";
 import { firstName } from "./lib/names";
 import { chargeContext, isOpenAttempt, openAttempt, periodLabel, requestPayment } from "./lib/payments";
 import { badgeFor } from "./lib/status";
@@ -25,12 +26,6 @@ async function resolveLink(ctx: QueryCtx, token: string) {
   const [lease, tenant] = await Promise.all([ctx.db.get(link.leaseId), ctx.db.get(link.tenantId)]);
   if (!lease || !tenant || lease.tenantId !== tenant._id) return null;
   return { link, lease, tenant };
-}
-
-/** Active, or ended with the charge due on or before the end date (decided 2026-11-20). */
-function isPayable(lease: Doc<"leases">, charge: Doc<"charges">): boolean {
-  if (lease.status === "active") return true;
-  return lease.endDate !== undefined && charge.dueDate <= lease.endDate;
 }
 
 async function latestAttemptView(ctx: QueryCtx, chargeId: Id<"charges">, now: number) {
@@ -70,7 +65,7 @@ export const get = query({
         .order("desc")
         .collect(),
     ]);
-    const unpaid = charges.filter((c) => c.status !== "paid" && isPayable(lease, c));
+    const unpaid = charges.filter((c) => c.status !== "paid" && leaseAllowsPayment(lease, c));
     const current = unpaid.at(-1) ?? charges[0] ?? null;
     const now = Date.now();
     return {
@@ -92,7 +87,7 @@ export const get = query({
             paidVia: current.paidVia,
             paidDate: current.paidDate,
             badge: badgeFor(current),
-            payable: current.status !== "paid" && isPayable(lease, current),
+            payable: current.status !== "paid" && leaseAllowsPayment(lease, current),
             latestAttempt: await latestAttemptView(ctx, current._id, now),
           }
         : null,
@@ -118,7 +113,7 @@ async function payableCharge(ctx: QueryCtx, token: string, chargeId: Id<"charges
   const charge = found ? await ctx.db.get(chargeId) : null;
   if (!found || !charge || charge.leaseId !== found.lease._id) throw appError("NO_ENCONTRADO");
   const { lease, account } = await chargeContext(ctx, charge);
-  if (!isPayable(lease, charge)) throw appError("RENTA_TERMINADA");
+  if (!leaseAllowsPayment(lease, charge)) throw appError("RENTA_TERMINADA");
   if (charge.status === "paid") throw appError("YA_PAGADO");
   return { tenant: found.tenant, charge, lease, account };
 }

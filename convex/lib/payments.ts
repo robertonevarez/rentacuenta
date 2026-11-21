@@ -2,6 +2,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { assertSendable, type GuardCode, type GuardInput } from "../pey/guards";
+import { accountStatus } from "./accounts";
 import { oneCentavoOnly, pushExpirationSeconds } from "./env";
 import { appError, type ErrorCode } from "./errors";
 
@@ -92,7 +93,7 @@ export function guardInputFor(input: {
     phone: input.phone,
     bankAccount: {
       landlordId: account.landlordId,
-      status: account.status,
+      status: accountStatus(account),
       clabe: account.clabe,
       isPeyTestAccount: account.isPeyTestAccount,
     },

@@ -99,7 +99,7 @@ export default function Home() {
               <article className="card">
                 <h3>Si eres arrendador</h3>
                 <ol className="steps">
-                  <li>Registras tu CLABE una vez.</li>
+                  <li>Agregas tu CLABE una vez.</li>
                   <li>
                     Con <strong>Cobrar ahora</strong> le llega al inquilino una solicitud de pago CoDi.
                   </li>
@@ -185,7 +185,7 @@ export default function Home() {
           <div className="wrap column centered">
             <h2 id="reporte">El reporte para bancos y financieras</h2>
             <p className="section-intro">
-              Meses pagados, fechas y puntaje, sin teléfonos ni datos del arrendador. Así lo ve un banco o una financiera.
+              Meses pagados, fechas y puntaje, sin celulares ni datos del arrendador. Así lo ve un banco o una financiera.
             </p>
             <ReportPreview report={SAMPLE_REPORT} />
             <div className="actions">

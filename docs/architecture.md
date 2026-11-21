@@ -73,7 +73,7 @@ Indexes: `by_phone [phone, createdAt]`, `by_signup_token [signupTokenHash]`.
 | --- | --- | --- |
 | userId | Id<"users"> | |
 | tokenHash | string | SHA-256 of the raw token, hex. The raw token is never stored. |
-| createdAt, expiresAt, lastUsedAt | number | expiresAt = createdAt + 180 days |
+| createdAt, expiresAt, lastUsedAt | number | expiresAt starts at createdAt + 180 days and slides: a use more than a day after lastUsedAt sets lastUsedAt = now and expiresAt = now + 180 days |
 | deviceLabel | optional string | |
 
 Indexes: `by_token_hash [tokenHash]`, `by_user [userId]`.
@@ -89,7 +89,7 @@ Indexes: `by_token_hash [tokenHash]`, `by_user [userId]`.
 | status | "REGISTERING" \| "REGISTER_FAILED" \| "PENDING" \| "PROCESSING" \| "ACTIVE" \| "ERROR" | the last four mirror Pey `codiStatus` |
 | errorMessage | optional string | Pey `errorMessage` or the local request error |
 | isPeyTestAccount | boolean | true when clabe = `012180015826225713` |
-| mode | "fake" \| "live" | which Pey mode registered it |
+| mode | "fake" \| "live" | which Pey mode registered it. A fake row on a deployment now running live Pey reads as ERROR everywhere (`accountStatus` in `convex/lib/accounts.ts`), since it never reached a bank. |
 | lastCheckedAt, activatedAt | optional number | |
 | createdAt | number | |
 
@@ -271,13 +271,17 @@ Additional rules:
 | --- | --- | --- |
 | (none) | REGISTERING | `bankAccounts.register`. The row is inserted, then the action is scheduled. |
 | REGISTERING | PENDING (or whatever `codiStatus` Pey returned) | `POST /bank-account` returned 200 |
-| REGISTERING | REGISTER_FAILED | Pey returned 4xx/5xx (for example `INVALID_CLABE`), or the row is older than 10 minutes with no `peyBankAccountId` (the poll fails it with `REGISTER_TIMEOUT`). The landlord can retry, which creates a new row. |
+| REGISTERING | REGISTER_FAILED | Pey returned 4xx/5xx (for example `INVALID_CLABE`), the call threw, or the row is older than 10 minutes with no `peyBankAccountId` (the 10-minute sweep `bankAccounts.failStuckRegistering`, also run before each poll, fails it with `REGISTER_TIMEOUT`). The landlord can retry, which creates a new row. |
 | PENDING | PROCESSING, ACTIVE, ERROR | 3-hourly poll (`GET /bank-account/:id`) |
 | PENDING, PROCESSING | ACTIVE | `bank.account.updated` webhook, or the poll |
 | PENDING, PROCESSING, ACTIVE | ERROR | `bank.account.updated` with `codiStatus: ERROR`, or the poll (live ACTIVE accounts used by an active lease are rechecked) |
 | ERROR, REGISTER_FAILED | (terminal) | the landlord registers again |
 
-`bankAccounts.listMine` never returns `errorMessage`; Pey's raw error text stays on the server and the app explains each status in Spanish.
+`bankAccounts.listMine` never returns `errorMessage`; Pey's raw error text stays on the server and the app explains each status in Spanish, using `failureCode` (section 8) to tell a rejected CLABE from a call that got no answer.
+
+Every rule reads the effective status (`accountStatus`): a `mode: "fake"` row on a deployment with `PEY_MODE=live` is ERROR (`failureCode: "MODO_PRUEBA"`), so leases can't use it, requests are refused with `CUENTA_NO_VALIDA`, the late sweep skips its charges, and the landlord can add the same CLABE again live.
+
+One person can't add a CLABE they already have unless every earlier copy is REGISTER_FAILED or ERROR (`CLABE_REPETIDA`). On a live account, Pey's test CLABE can only back a lease whose rent is 1 centavo (`CLABE_DE_PRUEBA` from `leases.create`, `leases.update` and `invites.accept`); fake accounts skip the rule, like the request guards.
 
 Pey says activation takes up to 5 business days. The test CLABE activates immediately (https://docs.pey.mx/docs/tutorials/getting-started/create-an-api-key).
 
@@ -446,6 +450,7 @@ Convex `crons.cron()` uses UTC (https://docs.convex.dev/scheduling/cron-jobs). M
 | Midnight | 00:01 daily | `"1 6 * * *"` | `internal.jobs.midnight` (mutation) |
 | Morning pushes | 08:07 daily | `"7 14 * * *"` | `internal.jobs.morningPushes` (mutation) |
 | Bank account poll | every 3 h | `"17 */3 * * *"` | `internal.bankAccounts.pollPending` (action) |
+| Stuck CLABE registrations | every 10 min | `"*/10 * * * *"` | `internal.bankAccounts.failStuckRegistering` (mutation): REGISTERING rows older than 10 minutes with no Pey id become REGISTER_FAILED. The `by_status` index read is almost always empty. |
 
 Midnight runs at 00:01 rather than 00:00 because Convex discourages schedules at the top of the hour. One minute does not change the date logic.
 
@@ -453,7 +458,7 @@ Midnight runs at 00:01 rather than 00:00 because Convex discourages schedules at
 
 1. Upsert `app_state.today`.
 2. Each active lease whose endDate is before today becomes `ended` and its open tenant link is revoked. For each other active lease whose current month's due date falls between startDate and endDate: if `charges.by_lease_period` has no row for this `YYYY-MM`, insert a `scheduled` charge with a new numRef. Running twice inserts nothing new.
-3. Charges in scheduled, sent or expired with `graceEndDate < today` become `late`, except when the lease is ended, the dueDate is after the lease's endDate, or the lease's bank account is not ACTIVE. Re-running finds none.
+3. Charges in scheduled, sent or expired with `graceEndDate < today` become `late`, except when the lease is ended, the dueDate is after the lease's endDate, or the lease's bank account is not ACTIVE (effective status, so a fake account on a live deployment counts as not ACTIVE). Re-running finds none. Skipping only changes the charge's status and badge ("Pendiente" instead of "Atrasado"): the score still counts an unpaid month as 15 days late once grace ends (decisions, "Milestone 3 rules"). When the account is ACTIVE again (or the lease moves to an ACTIVE account) the next run marks the still-unpaid charges late.
 4. Attempts that are `pending` with `expiresAt < now`, or `created` and older than 5 minutes, become `expired`. The charge moves to `expired` when it has no pending attempts and is not late.
 5. Pending invites past `expiresAt` become `expired`.
 
@@ -489,9 +494,9 @@ One flow for new and returning people (`convex/auth.ts`, `convex/lib/smsCode.ts`
 - `isNewUser` tells anyone whether a phone has an account. That is accepted for now, as most SMS sign-in flows do the same.
 
 ### Session tokens
-- 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days.
+- 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days from its last use (sliding): a use more than a day after the last renewal sets `expiresAt = now + 180 days`, so a daily user writes the session row at most once a day.
 - Every public function takes `sessionToken` as an argument, including live subscriptions, so ConvexMobile passes it in `with:`. The helper `requireUser(ctx, sessionToken)` hashes the token, looks it up, checks `expiresAt` and returns the user or throws `NO_AUTORIZADO`. The iOS app answers that error by clearing the Keychain and showing login.
-- Queries cannot write, so `lastUsedAt` is refreshed only by mutations (`requireUserForWrite`), at most once a day.
+- Queries cannot write, so the session is renewed only by mutations: every `requireUserForWrite`, and `auth.renewSession({ sessionToken })`, which the app calls on launch and when it returns to the foreground so a person who only reads stays signed in.
 
 ### Error codes
 Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`). Results that must commit a write (`auth.verifyCode`) return `{ ok: false, reason }` instead of throwing.
@@ -506,7 +511,9 @@ Thrown errors are `ConvexError` with a plain string code (`convex/lib/errors.ts`
 | `DEMASIADOS_CODIGOS` | more than 5 codes for one phone in an hour |
 | `SMS_NO_DISPONIBLE` | `SMS_MODE=live` with no SMS provider wired up yet |
 | `CLABE_INVALIDA` | not 18 digits or wrong check digit (checked before anything is stored) |
-| `CUENTA_NO_VALIDA` | a lease points at a bank account in `REGISTER_FAILED` or `ERROR` |
+| `CLABE_REPETIDA` | `bankAccounts.register` with a CLABE the caller already has in any status but REGISTER_FAILED or ERROR (spaces ignored). Another person may add the same CLABE. |
+| `CLABE_DE_PRUEBA` | `leases.create`, `leases.update` or `invites.accept` would put a rent other than 1 centavo on a live account with Pey's test CLABE (it only accepts 0.01 pesos) |
+| `CUENTA_NO_VALIDA` | a lease points at a bank account in `REGISTER_FAILED` or `ERROR` (effective status: a fake account on a live deployment counts as ERROR) |
 | `INQUILINO_EXISTE` | the landlord already has a tenant with that phone |
 | `TELEFONO_PROPIO` | the landlord adds their own phone as a tenant (the app catches it on the celular step) |
 | `UNIDAD_OCUPADA` | the unit already has an active lease (create lease, archive unit) |
@@ -640,7 +647,7 @@ These numbers were checked with a throwaway calculation using exact fractions. T
 - The demo live charge (`demoLive: true`) is 1 centavo when `PEY_MODE=live`, shown as "$0.01 (demo)", because the guards allow only 0.01 on live requests. In fake mode (dev) it is the full rent, $12,500, so the dev demo looks real; fake Pey moves no money and the live-only guards do not apply.
 - Every paid seeded charge has `paidVia: "codi"`, `paidAt` (between 08:00 and 21:00 Mexico City time on `paidDate`), `paidDate`, `daysLate` and `paidPaymentId`, and a matching `payments` row with `type: "seed"`, `matchedBy: "none"`, `peyTransactionId` `seed_<ULID>`, a SPEI-style `trackingKey` (`MBAN0100` + paid date + 6 digits) and the account's `bankAccountPeyId`, so `receipts.get` works for them. There are no seeded attempts, so those receipts have no `codiFolio`. numRefs come from `nextNumRef`.
 - Every row the seed writes has `seeded: true`. `sessions` has no `seeded` field: the reset finds them through the seeded users.
-- The bank account is fake even on a live deployment. For a real stage payment, Carlos registers a real CLABE and the lease is moved to it with `leases.update` (or the seed is changed to use that account).
+- The bank account is fake even on a live deployment, where it reads as ERROR ("No válida", `failureCode: "MODO_PRUEBA"`) so no request goes to the fake client by mistake. For a real stage payment, Carlos registers a real CLABE and the lease is moved to it with `leases.update` (or the seed is changed to use that account).
 - The seed also writes one lender share link for Ana (`label: "Demo"`, `seeded: true`, 30 days from the seed), so `/r/<token>` has real data on dev. `npx convex run demo:links '{}'` prints Ana's tenant page and lender report tokens and URLs (`internal.demo.links`).
 - `seed` is idempotent: when the demo phones already belong to seeded users it returns `{ alreadySeeded: true }` and writes nothing. It refuses (throws) when a non-seeded account holds one of the demo phones. `reset` is the way to re-run it.
 - `reset` deletes, in one transaction: every `seeded` row; the demo live charge; every charge of a seeded landlord, with its attempts, payments and declared payments (including ones made during the demo); the rows a seeded user created during the demo (units, tenants, leases, tenant links, bank accounts, share links, invites); the seeded users' sessions and SMS codes; and the seeded users. Tenant rows of other landlords linked to a seeded user are unlinked (`userId` cleared), not deleted. `webhook_events` are kept as a log. It then seeds again.
@@ -657,7 +664,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Sign-in (phone, code, name if new) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
 | Inicio (home) | `auth.me` (`isLandlord` decides whether Cobros shows), `charges.listForTenant()` ("Tu renta"), and the Cobros functions below when `isLandlord` |
 | Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone), `auth.logOut`; the CLABE section uses `bankAccounts.listMine` when `isLandlord` |
-| App start | `appState.today` (query) |
+| App start | `auth.renewSession` (mutation, also on returning to the foreground), `auth.me` (`today`), or `appState.today` (query) |
 
 ### iOS: collecting rent
 | Screen | Functions |
@@ -678,7 +685,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: paying rent
 | Screen | Functions |
 | --- | --- |
-| Tu renta (in Inicio) | `charges.listForTenant()`: every active lease on a tenant row linked to me, with unit, landlord name, rent, pay day, start and the last 12 charges (newest first). No landlord phone or CLABE. Each charge carries `paidVia` and `badge` ("Pagado · sin CoDi" when declared). |
+| Tu renta (in Inicio) | `charges.listForTenant()`: every lease on a tenant row linked to me, active and ended, active first, then by unit: `Array<{ leaseId, unitLabel, landlordName, rentCentavos, dueDay, startDate, endDate?: string, status: "active" \| "ended", charges: Array<{ _id, period, dueDate, amountCentavos, status, paidVia?, paidDate?, badge, latestAttempt, payable: boolean }> }>` with the last 12 charges each, newest first. `payable` is true for an unpaid charge of an active lease, or of an ended lease when due on or before its end date (what `payments.pagarPush` accepts). Ended leases are kept for their history and their payable charges (milestone 3 rule). No landlord phone or CLABE. Each charge carries `paidVia` and `badge` ("Pagado · sin CoDi" when declared). |
 | "Pagar" | `payments.pagarPush({ chargeId })` (push to my own celular; no QR in the app, because a QR on the payer's own screen cannot be scanned by their bank app), `attempts.get` (status, countdown) |
 | Receipt | `receipts.get({ chargeId })`. The PDF is built on the device. |
 | Mi puntaje | `score.mine()`: score, tier, components, months |
@@ -696,7 +703,11 @@ Types are TypeScript as returned over the wire. `?` fields are omitted when unse
 | `payments.pagarPush` (mutation) | `{ sessionToken, chargeId }` | `{ attemptId }`. Caller must be the user linked to the charge's tenant row. Push goes to the caller's own phone (`users.phone`). The lease must be active, or ended with the charge due on or before its end date. `initiatedBy: "tenant_app"`. |
 | `attempts.get` (query) | `{ sessionToken, attemptId }` | `{ _id, kind: "push" \| "qr", status, qrString?: string, expiresAt?: number, failureCode?: string, amountCentavos: number, chargeId, chargeStatus: "scheduled" \| "sent" \| "paid" \| "late" \| "expired", paidAt?: number (ms; the attempt's, else the charge's), tenantName: string, unitLabel: string }`. For the charge's landlord or linked tenant only. No phones, CLABE or Pey error text. |
 | `receipts.get` (query) | `{ sessionToken, chargeId }` | `{ folio: string ("RC-" + numRef), landlordName, tenantName, unitLabel, period: "YYYY-MM", periodLabel: string ("noviembre 2026"), amountCentavos: number, paidAt?: number (ms; missing only on a declared payment without a time), paidDate: "YYYY-MM-DD", paidVia: "codi" \| "declared", dueDate: "YYYY-MM-DD", daysLate: number, trackingKey?: string (SPEI clave de rastreo, CoDi only), codiFolio?: string (20-digit CoDi folio = attempt `peyCodiId`, push only) }`. Paid charges only, for the landlord or linked tenant; otherwise `NO_ENCONTRADO`. No CLABE, no phones. |
-| `auth.me` (query) | `{ sessionToken }` | as before, plus `fakePey: boolean` (true when `PEY_MODE` is not `live`). The app shows "Simular pago" (`devtools.simulatePayment({ sessionToken, attemptId })`) on pending requests when it is true. |
+| `auth.me` (query) | `{ sessionToken }` | as before, plus `fakePey: boolean` (true when `PEY_MODE` is not `live`) and `today: "YYYY-MM-DD"` (the stored server date, the same as `appState.today`: Mexico City, or the demo date after `demo.reset`). The app shows "Simular pago" (`devtools.simulatePayment({ sessionToken, attemptId })`) on pending requests when `fakePey` is true, and uses `today` for every date it shows or sends (month strip, "empieza el", Próximas, Nueva renta's start date). |
+| `auth.renewSession` (mutation) | `{ sessionToken }` | `{ expiresAt: number }` (ms). Renews the session to now + 180 days when the last renewal is more than a day old, else returns the current expiry without writing. `NO_AUTORIZADO` for a missing or expired session. |
+| `bankAccounts.listMine` (query) | `{ sessionToken }` | `Array<{ _id, alias, holderName, entity: "PERSON" \| "BUSINESS", clabe, status: "REGISTERING" \| "REGISTER_FAILED" \| "PENDING" \| "PROCESSING" \| "ACTIVE" \| "ERROR", failureCode?: "CLABE_RECHAZADA" \| "SIN_RESPUESTA" \| "MODO_PRUEBA", activeLeaseCount: number, isPeyTestAccount, mode: "fake" \| "live", activatedAt?, lastCheckedAt?, createdAt }>`, newest first. `status` is the effective status (section 3). `failureCode` is present only for REGISTER_FAILED and ERROR: `CLABE_RECHAZADA` (Pey or CoDi refused the CLABE: "CoDi no aceptó esta CLABE."), `SIN_RESPUESTA` (registration got no answer or a server error; adding it again may work), `MODO_PRUEBA` (added while the deployment ran fake Pey; add it again). `activeLeaseCount` counts the caller's active leases paying into the account: the CLABE alert should consider only accounts with `activeLeaseCount > 0`. Never `errorMessage`. |
+| `bankAccounts.register` (mutation) | `{ sessionToken, alias, holderName, clabe, entity }` | the new account id. `DATOS_INVALIDOS`, `CLABE_INVALIDA`, `CLABE_REPETIDA`. |
+| `leases.create`, `leases.update` (mutations) | unchanged | also `CLABE_DE_PRUEBA` (section 6). `leases.create` checks the start date against the stored date (`auth.me.today`), never the clock. |
 
 Errors thrown by the two mutations: `NO_AUTORIZADO`, `NO_ENCONTRADO`, `RENTA_TERMINADA`, `YA_PAGADO`, `CUENTA_NO_VALIDA`, `SOLICITUD_PENDIENTE` (push only), `CELULAR_NO_PERMITIDO` (live push only), `MONTO_NO_PERMITIDO` (live only).
 
@@ -894,12 +905,12 @@ Other deployment notes:
 | Area | File(s) | What it proves |
 | --- | --- | --- |
 | Score | `convex/lib/score.test.ts` | each definition (grace boundary at day 3 vs day 4, cap at 15, unpaid-after-grace, declared excluded, duplicates ignored, N < 3 tier). Demo fixture = 79.8 Bueno, then 83.0 Excelente. Paid one day late in the demo gives 82.9. |
-| Auth | `convex/auth.test.ts` | Code request (demo code, hash only stored, 30 s reuse, 5 per hour, live mode refused, `SMS_STATIC_CODE`). Verify: known phone signs in, new phone gets a sign-up token, code works once, five wrong codes burn it (failures persist, no throw), 10-minute expiry. Sign-up token: bad name, unknown, stale, reused, phone registered meanwhile. Tenant rows linked. Session expires at 180 days. Logout. |
+| Auth | `convex/auth.test.ts` | Code request (demo code, hash only stored, 30 s reuse, 5 per hour, live mode refused, `SMS_STATIC_CODE`). Verify: known phone signs in, new phone gets a sign-up token, code works once, five wrong codes burn it (failures persist, no throw), 10-minute expiry. Sign-up token: bad name, unknown, stale, reused, phone registered meanwhile. Tenant rows linked. Session expires 180 days after its last renewal; `renewSession` and writes renew it at most once a day; `auth.me.today` is the stored date. Logout. |
 | Guards | `convex/pey/guards.test.ts` | over $100 refused, test CLABE ≠ 0.01 refused, one-centavo mode, empty allow-list blocks all pushes, inactive or foreign account refused |
 | Webhook | `convex/pey/webhook.test.ts` | valid, invalid, missing and stale signatures (`t.fetch`). Event dedupe by `webhook-id`. Transaction handled once. Match by `transactionId` and by `codiQrId`. numRef fallback when the attempt has no id yet. QR paid twice gives a hidden duplicate. Unmatched and other_env cases. `bank.account.updated` activates the account. |
 | Payment flows | `convex/payments.test.ts` | cobrarAhora (push and QR, QR reuse) and pagarPush through fake Pey, simulated payment to paid, authorization, every refusal code, the live CLABE recheck and a 503 with a stubbed live client, receipts without CLABE or phones, `auth.me.fakePey`. Attempt states. Expiry after 10 min (QR). A late webhook after expiry still pays. |
 | Jobs | `convex/jobs.test.ts` | midnight creates charges once (run twice), marks late after grace, expires attempts, sets `today`. 08:07 sends the due and reminder pushes exactly once, and respects the allow-list. |
-| Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. |
+| Bank accounts | `convex/bankAccounts.test.ts` | register, then PENDING, then poll to ERROR or ACTIVE. Webhook activation. Duplicate CLABE refused unless the earlier copy failed; `failureCode` and `activeLeaseCount` in `listMine`; a throwing registration call and the 10-minute sweep fail the row; a fake account on a live deployment reads as ERROR and blocks leases, requests and late marking. |
 | Privacy and authz | `convex/privacy.test.ts` | landlord queries have no `score` field. `/t` projection has no score. Report projection has no phone, landlord or declared data. Cross-landlord and cross-tenant access throws. Expired and revoked links return null. |
 | Links and invites | `convex/links.test.ts`, `convex/invites.test.ts` | regenerate revokes the old link (also after the lease ends), 30-day share expiry, consent required, `reports.sample` = 83.0; invite create/accept/decline/revoke/expiry, accept creates unit, tenant, lease, link and charge |
 | Tenant web page | `convex/tenantPage.test.ts` | projection, oldest unpaid charge first, QR reuse and live payment, push to the tenant row's phone, other leases' charges and attempts refused, ended-lease rule, revoked token |

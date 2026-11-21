@@ -23,6 +23,7 @@ import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as jobs from "../jobs.js";
 import type * as leases from "../leases.js";
+import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_appState from "../lib/appState.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_charges from "../lib/charges.js";
@@ -80,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   invites: typeof invites;
   jobs: typeof jobs;
   leases: typeof leases;
+  "lib/accounts": typeof lib_accounts;
   "lib/appState": typeof lib_appState;
   "lib/auth": typeof lib_auth;
   "lib/charges": typeof lib_charges;

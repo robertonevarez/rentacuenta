@@ -7,5 +7,6 @@ const crons = cronJobs();
 crons.cron("midnight (00:01 Mexico City)", "1 6 * * *", internal.jobs.midnight, {});
 crons.cron("morning pushes (08:07 Mexico City)", "7 14 * * *", internal.jobs.morningPushes, {});
 crons.cron("poll pending bank accounts", "17 */3 * * *", internal.bankAccounts.pollPending, {});
+crons.cron("fail stuck CLABE registrations", "*/10 * * * *", internal.bankAccounts.failStuckRegistering, {});
 
 export default crons;

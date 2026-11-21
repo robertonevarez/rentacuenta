@@ -25,18 +25,33 @@ export async function requireUser(ctx: QueryCtx, sessionToken: string): Promise<
   return found.user;
 }
 
-/** Mutation variant that also refreshes `lastUsedAt` at most once a day. */
+/**
+ * Sliding expiry: a session used again gets a fresh 180 days. Written at most once a day, so the
+ * renewal costs one write per active day, not one per call.
+ */
+async function renewSession(ctx: MutationCtx, session: Doc<"sessions">, now: number): Promise<number> {
+  if (now - session.lastUsedAt <= TOUCH_INTERVAL_MS) return session.expiresAt;
+  const expiresAt = now + SESSION_TTL_MS;
+  await ctx.db.patch(session._id, { lastUsedAt: now, expiresAt });
+  return expiresAt;
+}
+
+/** Mutation variant that also renews the session (see renewSession). */
 export async function requireUserForWrite(
   ctx: MutationCtx,
   sessionToken: string,
 ): Promise<Doc<"users">> {
   const found = await findSession(ctx, sessionToken);
   if (!found) throw appError("NO_AUTORIZADO");
-  const now = Date.now();
-  if (now - found.session.lastUsedAt > TOUCH_INTERVAL_MS) {
-    await ctx.db.patch(found.session._id, { lastUsedAt: now });
-  }
+  await renewSession(ctx, found.session, Date.now());
   return found.user;
+}
+
+/** Renews the session and returns its expiry; for app launches that only read. */
+export async function renewSessionFor(ctx: MutationCtx, sessionToken: string): Promise<number> {
+  const found = await findSession(ctx, sessionToken);
+  if (!found) throw appError("NO_AUTORIZADO");
+  return await renewSession(ctx, found.session, Date.now());
 }
 
 export function assertOwned<T extends { landlordId: Doc<"users">["_id"] }>(

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
+import { canReceivePayments } from "./lib/accounts";
 import { storedToday } from "./lib/appState";
 import { requireUserForWrite } from "./lib/auth";
 import { appError } from "./lib/errors";
@@ -37,7 +38,7 @@ async function computedUnpaidStatus(
   const account = lease ? await ctx.db.get(lease.bankAccountId) : null;
   const couldPay =
     lease?.status === "active" &&
-    account?.status === "ACTIVE" &&
+    canReceivePayments(account) &&
     (lease.endDate === undefined || charge.dueDate <= lease.endDate);
   if (charge.graceEndDate < today && couldPay) return "late";
   return attempts.some((a) => a.status === "pending" || a.status === "expired") ? "expired" : "scheduled";

@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import { requireUserForWrite } from "./lib/auth";
 import { appError } from "./lib/errors";
+import { leaseAllowsPayment } from "./lib/leases";
 import { chargeContext, openAttempt, requestPayment } from "./lib/payments";
 
 /**
@@ -48,8 +49,7 @@ export const pagarPush = mutation({
     const tenant = charge ? await ctx.db.get(charge.tenantId) : null;
     if (!charge || !tenant || tenant.userId !== user._id) throw appError("NO_ENCONTRADO");
     const { lease, account } = await chargeContext(ctx, charge);
-    const coveredByEndedLease = lease.endDate !== undefined && charge.dueDate <= lease.endDate;
-    if (lease.status !== "active" && !coveredByEndedLease) throw appError("RENTA_TERMINADA");
+    if (!leaseAllowsPayment(lease, charge)) throw appError("RENTA_TERMINADA");
     if (charge.status === "paid") throw appError("YA_PAGADO");
     const { attemptId } = await requestPayment(
       ctx,

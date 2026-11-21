@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { assertOwned, requireUser } from "./lib/auth";
 import { storedToday } from "./lib/appState";
+import { leaseAllowsPayment } from "./lib/leases";
 import { latestAttemptOf } from "./lib/payments";
 import { badgeFor } from "./lib/status";
 import { periodOf } from "./lib/time";
@@ -133,8 +134,10 @@ export const listForLease = query({
 });
 
 /**
- * Rentals the signed-in person pays: every active lease on a tenant row linked to their account,
- * with the last 12 charges, newest first. Never includes the landlord's phone or CLABE.
+ * Rentals the signed-in person pays or paid: every lease on a tenant row linked to their account,
+ * active ones first, ended ones kept for their history and for the charges still payable (due on
+ * or before the end date). The last 12 charges each, newest first. Never includes the landlord's
+ * phone or CLABE.
  */
 export const listForTenant = query({
   args: { sessionToken: v.string() },
@@ -151,7 +154,6 @@ export const listForTenant = query({
         .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
         .collect();
       for (const lease of leases) {
-        if (lease.status !== "active") continue;
         const [unit, landlord, charges] = await Promise.all([
           ctx.db.get(lease.unitId),
           ctx.db.get(lease.landlordId),
@@ -168,11 +170,19 @@ export const listForTenant = query({
           rentCentavos: lease.rentCentavos,
           dueDay: lease.dueDay,
           startDate: lease.startDate,
-          charges: await Promise.all(charges.map((c) => projectHistory(ctx, c))),
+          endDate: lease.endDate,
+          status: lease.status,
+          charges: await Promise.all(
+            charges.map(async (c) => ({ ...(await projectHistory(ctx, c)), payable: c.status !== "paid" && leaseAllowsPayment(lease, c) })),
+          ),
         });
       }
     }
-    rentals.sort((a, b) => a.unitLabel.localeCompare(b.unitLabel, "es"));
+    rentals.sort(
+      (a, b) =>
+        Number(a.status !== "active") - Number(b.status !== "active") ||
+        a.unitLabel.localeCompare(b.unitLabel, "es"),
+    );
     return rentals;
   },
 });

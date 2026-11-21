@@ -162,7 +162,7 @@ export const accept = mutation({
     const inviter = await ctx.db.get(invite.fromUserId);
     if (!inviter) throw appError("INVITACION_NO_DISPONIBLE");
     if (inviter.phone === user.phone) throw appError("TELEFONO_PROPIO");
-    await usableAccount(ctx, user, args.bankAccountId);
+    await usableAccount(ctx, user, args.bankAccountId, invite.rentCentavos);
     const today = await storedToday(ctx);
     const earliest = leaseStartDateFor(today, invite.dueDay);
     const startDate = invite.startDate > earliest ? invite.startDate : earliest;

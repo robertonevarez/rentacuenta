@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { canReceivePayments } from "./lib/accounts";
 import { setState } from "./lib/appState";
 import { ensureCharge, leaseCoversPeriod } from "./lib/charges";
 import { revokeLeaseLinks } from "./lib/links";
@@ -27,7 +28,7 @@ async function payableLease(ctx: MutationCtx, leaseId: Id<"leases">): Promise<Do
   const lease = await ctx.db.get(leaseId);
   if (!lease || lease.status !== "active") return null;
   const account = await ctx.db.get(lease.bankAccountId);
-  return account?.status === "ACTIVE" ? lease : null;
+  return canReceivePayments(account) ? lease : null;
 }
 
 export const midnight = internalMutation({

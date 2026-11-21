@@ -142,7 +142,9 @@ describe("authorization", () => {
     expect(await t.query(api.charges.listForTenant, { sessionToken: stranger.token })).toEqual([]);
 
     await t.mutation(api.leases.end, { sessionToken: a.landlord.token, leaseId: a.leaseId });
-    expect(await t.query(api.charges.listForTenant, { sessionToken: tenant.token })).toEqual([]);
+    const ended = await t.query(api.charges.listForTenant, { sessionToken: tenant.token });
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ leaseId: a.leaseId, status: "ended" });
   });
 
   test("landlord rows never carry score data", async () => {

@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { accountFailureCode, accountStatus, isUnusable } from "./lib/accounts";
 import { requireUser, requireUserForWrite } from "./lib/auth";
 import { peyMode } from "./lib/env";
 import { appError } from "./lib/errors";
@@ -11,15 +12,21 @@ import { entity, peyCodiStatus } from "./schema";
 
 const REGISTER_TIMEOUT_MS = 10 * 60_000;
 
-/** Pey's raw error text stays on the server; clients explain each status in Spanish. */
-function projectAccount(account: Doc<"bank_accounts">) {
+/**
+ * Pey's raw error text stays on the server; clients explain each status, and `failureCode` when
+ * the account can't be used, in Spanish. `activeLeaseCount` lets the app alert only about the
+ * accounts active rentals pay into.
+ */
+function projectAccount(account: Doc<"bank_accounts">, activeLeaseCount: number) {
   return {
     _id: account._id,
     alias: account.alias,
     holderName: account.holderName,
     entity: account.entity,
     clabe: account.clabe,
-    status: account.status,
+    status: accountStatus(account),
+    failureCode: accountFailureCode(account),
+    activeLeaseCount,
     isPeyTestAccount: account.isPeyTestAccount,
     mode: account.mode,
     activatedAt: account.activatedAt,
@@ -37,7 +44,15 @@ export const listMine = query({
       .withIndex("by_landlord", (q) => q.eq("landlordId", user._id))
       .order("desc")
       .collect();
-    return rows.map(projectAccount);
+    const leases = await ctx.db
+      .query("leases")
+      .withIndex("by_landlord", (q) => q.eq("landlordId", user._id))
+      .collect();
+    const inUse = new Map<Id<"bank_accounts">, number>();
+    for (const lease of leases) {
+      if (lease.status === "active") inUse.set(lease.bankAccountId, (inUse.get(lease.bankAccountId) ?? 0) + 1);
+    }
+    return rows.map((row) => projectAccount(row, inUse.get(row._id) ?? 0));
   },
 });
 
@@ -58,6 +73,12 @@ export const register = mutation({
       throw appError("DATOS_INVALIDOS");
     }
     if (!isValidClabe(clabe)) throw appError("CLABE_INVALIDA");
+    const mine = await ctx.db
+      .query("bank_accounts")
+      .withIndex("by_landlord", (q) => q.eq("landlordId", user._id))
+      .collect();
+    // A failed or rejected copy can be added again; that is how the landlord retries.
+    if (mine.some((a) => a.clabe === clabe && !isUnusable(a))) throw appError("CLABE_REPETIDA");
     const bankAccountId = await ctx.db.insert("bank_accounts", {
       landlordId: user._id,
       alias,
@@ -168,7 +189,11 @@ export const listPendingForPoll = internalQuery({
   },
 });
 
-/** A REGISTERING row whose registration action never reported back is failed so it doesn't hang. */
+/**
+ * A REGISTERING row whose registration action never reported back is failed so it doesn't hang.
+ * Runs every 10 minutes on its own cron (the REGISTERING index is almost always empty) and before
+ * each 3-hourly poll.
+ */
 export const failStuckRegistering = internalMutation({
   args: {},
   handler: async (ctx) => {

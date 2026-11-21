@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
-import { VALID_CLABE, chargeForLease, landlordWithLease, setup } from "./test.helpers";
+import { chargeForLease, landlordWithLease, makeClabe, setup } from "./test.helpers";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -80,7 +80,7 @@ describe("units, tenants and leases", () => {
       ...tok,
       alias: "x",
       holderName: "y",
-      clabe: VALID_CLABE,
+      clabe: makeClabe("00218070000000001"),
       entity: "PERSON",
     });
     await t.run((ctx) => ctx.db.patch(failedAccount, { status: "REGISTER_FAILED" }));

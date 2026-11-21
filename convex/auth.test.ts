@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { SESSION_TTL_MS } from "./lib/auth";
 import { CODE_TTL_MS, RESEND_AFTER_MS, SIGNUP_TTL_MS } from "./lib/smsCode";
 import { nextPhone, setup, signIn, signUp } from "./test.helpers";
@@ -7,6 +7,7 @@ import { testEnv } from "./test.env";
 
 const START = Date.UTC(2026, 10, 17, 18, 0, 0);
 const MIN = 60_000;
+const DAY = 86_400_000;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -234,4 +235,40 @@ describe("sessions", () => {
     expect((await t.query(api.auth.me, { sessionToken: again })).user._id).toBe(user.userId);
   });
 
+});
+
+describe("sliding sessions and the server date", () => {
+  test("a session used again gets a fresh 180 days, written at most once a day", async () => {
+    const t = setup();
+    const user = await signUp(t);
+    const session = () => t.run(async (ctx) => (await ctx.db.query("sessions").collect())[0]);
+    const first = await t.mutation(api.auth.renewSession, { sessionToken: user.token });
+    expect(first.expiresAt).toBe((await session()).expiresAt);
+    expect(first.expiresAt - (START + SESSION_TTL_MS)).toBeLessThan(MIN);
+
+    vi.setSystemTime(START + 100 * DAY);
+    const renewed = await t.mutation(api.auth.renewSession, { sessionToken: user.token });
+    expect(renewed.expiresAt).toBe(START + 100 * DAY + SESSION_TTL_MS);
+    const before = await session();
+    vi.setSystemTime(START + 100 * DAY + 12 * 60 * MIN);
+    expect(await t.mutation(api.auth.renewSession, { sessionToken: user.token })).toEqual(renewed);
+    expect((await session()).lastUsedAt).toBe(before.lastUsedAt);
+
+    // Any write renews too; the session outlives 180 days from sign-in.
+    vi.setSystemTime(START + 150 * DAY);
+    await t.mutation(api.units.create, { sessionToken: user.token, label: "Depto" });
+    vi.setSystemTime(START + 300 * DAY);
+    await expect(t.query(api.auth.me, { sessionToken: user.token })).resolves.toBeTruthy();
+    vi.setSystemTime(START + 150 * DAY + SESSION_TTL_MS + 1);
+    await expect(t.query(api.auth.me, { sessionToken: user.token })).rejects.toThrow("NO_AUTORIZADO");
+    await expect(t.mutation(api.auth.renewSession, { sessionToken: user.token })).rejects.toThrow("NO_AUTORIZADO");
+  });
+
+  test("auth.me returns the stored date, not the clock", async () => {
+    const t = setup();
+    const user = await signUp(t);
+    expect((await t.query(api.auth.me, { sessionToken: user.token })).today).toBe("2026-11-17");
+    await t.mutation(internal.appState.setToday, { date: "2026-12-11" });
+    expect((await t.query(api.auth.me, { sessionToken: user.token })).today).toBe("2026-12-11");
+  });
 });

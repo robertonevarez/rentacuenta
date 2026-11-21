@@ -14,12 +14,18 @@ export const registerBankAccount = internalAction({
     const account = await ctx.runQuery(internal.bankAccounts.getInternal, { bankAccountId });
     if (!account || account.status !== "REGISTERING") return null;
     const client = peyClientFor(account.mode);
-    const result = await client.registerBankAccount({
-      alias: account.alias,
-      name: account.holderName,
-      clabe: account.clabe,
-      entity: account.entity,
-    });
+    let result: Awaited<ReturnType<PeyClient["registerBankAccount"]>>;
+    try {
+      result = await client.registerBankAccount({
+        alias: account.alias,
+        name: account.holderName,
+        clabe: account.clabe,
+        entity: account.entity,
+      });
+    } catch (e) {
+      // Without this the row would stay "Registrando" until the stuck-registration sweep.
+      result = { ok: false, httpStatus: 0, type: "NETWORK_ERROR", message: String(e) };
+    }
     if (!result.ok) {
       await ctx.runMutation(internal.bankAccounts.applyRegisterResult, {
         bankAccountId,

@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { SESSION_TTL_MS, requireUser } from "./lib/auth";
+import { storedToday } from "./lib/appState";
+import { SESSION_TTL_MS, renewSessionFor, requireUser } from "./lib/auth";
 import { constantTimeEqual, newSessionToken, sha256Hex } from "./lib/crypto";
 import { peyMode, smsMode, smsStaticCode } from "./lib/env";
 import { appError } from "./lib/errors";
@@ -184,6 +185,15 @@ export const logOut = mutation({
   },
 });
 
+/**
+ * Called by the app on launch and when it returns to the foreground: queries can't write, so this is
+ * what keeps a daily reader signed in. Writes at most once a day per session.
+ */
+export const renewSession = mutation({
+  args: { sessionToken: v.string() },
+  handler: async (ctx, { sessionToken }) => ({ expiresAt: await renewSessionFor(ctx, sessionToken) }),
+});
+
 export const me = query({
   args: { sessionToken: v.string() },
   handler: async (ctx, { sessionToken }) => {
@@ -223,6 +233,8 @@ export const me = query({
       pendingInvites,
       // The app shows "Simular pago" on pending requests while this deployment runs fake Pey.
       fakePey: peyMode() === "fake",
+      // The server's date (Mexico City, or the demo date): the app's "today" for every date it shows or sends.
+      today: await storedToday(ctx),
     };
   },
 });

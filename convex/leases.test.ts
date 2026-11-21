@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setState } from "./lib/appState";
-import { landlordWithLease, setup, type TestConvex } from "./test.helpers";
+import { PEY_TEST_CLABE } from "./lib/validation";
+import { landlordWithLease, setup, signUp, type TestConvex } from "./test.helpers";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -228,5 +229,76 @@ describe("Cobros", () => {
 
     await t.mutation(api.leases.end, { ...tok, leaseId: a.leaseId, endDate: "2026-12-01" });
     expect((await t.query(api.charges.listForLandlord, tok)).overdue).toEqual([]);
+  });
+});
+
+describe("review fixes (items 27 and the Milestone 3 follow-up)", () => {
+  test("a live test CLABE can only back a 0.01 rent; in fake mode any rent is fine", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t);
+    const tok = { sessionToken: a.landlord.token };
+    const testAccount = await t.mutation(api.bankAccounts.register, {
+      ...tok,
+      alias: "Prueba",
+      holderName: "Roberto",
+      clabe: PEY_TEST_CLABE,
+      entity: "PERSON",
+    });
+    await t.run((ctx) => ctx.db.patch(testAccount, { status: "ACTIVE" }));
+    const newLease = async (rentCentavos: number) => {
+      const unitId = await t.mutation(api.units.create, { ...tok, label: `Casa ${rentCentavos}` });
+      return await t.mutation(api.leases.create, {
+        ...tok,
+        unitId,
+        tenantId: a.tenantId,
+        bankAccountId: testAccount,
+        rentCentavos,
+        dueDay: 20,
+        startDate: "2026-11-17",
+      });
+    };
+    await expect(newLease(1_250_000)).resolves.toBeTruthy();
+
+    await t.run((ctx) => ctx.db.patch(testAccount, { mode: "live" }));
+    await expect(newLease(1_250_000)).rejects.toThrow("CLABE_DE_PRUEBA");
+    const onePeso = await newLease(1);
+    await expect(t.mutation(api.leases.update, { ...tok, leaseId: onePeso, rentCentavos: 500 })).rejects.toThrow(
+      "CLABE_DE_PRUEBA",
+    );
+    await t.run((ctx) => ctx.db.patch(a.bankAccountId, { mode: "live" }));
+    await t.mutation(api.leases.update, { ...tok, leaseId: a.leaseId, rentCentavos: 500 });
+    await expect(
+      t.mutation(api.leases.update, { ...tok, leaseId: a.leaseId, bankAccountId: testAccount }),
+    ).rejects.toThrow("CLABE_DE_PRUEBA");
+  });
+
+  test("a tenant keeps seeing an ended lease, and can pay what was due on or before its end", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 5 });
+    const tenant = await signUp(t, { phone: a.tenantPhone });
+    const tok = { sessionToken: tenant.token };
+    const second = await t.mutation(api.units.create, { sessionToken: a.landlord.token, label: "Casa Z" });
+    await t.mutation(api.leases.create, {
+      sessionToken: a.landlord.token,
+      unitId: second,
+      tenantId: a.tenantId,
+      bankAccountId: a.bankAccountId,
+      rentCentavos: 1,
+      dueDay: 20,
+      startDate: "2026-11-17",
+    });
+    await t.mutation(api.leases.end, { sessionToken: a.landlord.token, leaseId: a.leaseId, endDate: "2026-11-10" });
+
+    const rentals = await t.query(api.charges.listForTenant, tok);
+    expect(rentals.map((r) => [r.unitLabel, r.status])).toEqual([
+      ["Casa Z", "active"],
+      ["Depto 3", "ended"],
+    ]);
+    const ended = rentals[1];
+    expect(ended).toMatchObject({ leaseId: a.leaseId, endDate: "2026-11-10" });
+    const november = ended.charges.find((c) => c.period === "2026-11")!;
+    expect(november).toMatchObject({ dueDate: "2026-11-05", payable: true });
+    await expect(t.mutation(api.payments.pagarPush, { ...tok, chargeId: november._id })).resolves.toBeTruthy();
+    expect(rentals[0].charges.every((c) => c.payable === (c.status !== "paid"))).toBe(true);
   });
 });
