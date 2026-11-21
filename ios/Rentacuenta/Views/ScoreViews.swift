@@ -1,21 +1,20 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The "Puntaje" tab, for everyone. With a score: the centered hero (the score on its gauge, the
-/// tier as the verdict, the one next step), then how it changed as its own left-aligned section,
-/// then three rows (what a bank sees, how it is calculated, the links) and "Compartir con un banco o
-/// una financiera" pinned at the bottom. Before the first counted month, the same shape with
-/// "En construcción" under an empty gauge; for someone who pays no rent, what the score is with the
-/// sample as its picture. Every state keeps one rhythm: `heroSectionBreak` after the hero,
-/// `rowsBreak` after the chart.
+/// The "Puntaje" tab, for everyone. With a score: the centered, number-first hero (the score,
+/// tier and one next step), then how it changed as its own left-aligned section, then three rows
+/// (what a bank sees, how it is calculated, the links) and "Compartir con un banco o una financiera"
+/// pinned at the bottom. Before the first counted month, "En construcción" takes the number's place;
+/// for someone who pays no rent, the attributed sample shows what the score is. Every state keeps
+/// one rhythm: `heroSectionBreak` after the hero, `rowsBreak` after the chart.
 struct PuntajeView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
   @State private var vm: ScoreViewModel
   @State private var invites = false
   @State private var creates = false
-  /// The scores the gauges last drew this session, so the fill and count-up play once and then only
-  /// on a change (see `ScoreHero`).
+  /// The scores the heroes last drew this session, so the count-up plays once and then only on a
+  /// change (see `ScoreHero`).
   @State private var shownScore: Double?
   @State private var shownSample: Double?
 
@@ -101,8 +100,7 @@ struct PuntajeView: View {
       if let progress = vm.progress {
         Section {
           ScoreHero(
-            score: nil, nextStep: vm.nextStepLine, progressText: progress.text,
-            footnote: "Solo cuentan los pagos con CoDi", lastShown: $shownScore
+            score: nil, nextStep: vm.nextStepLine, progressText: progress.text, lastShown: $shownScore
           )
           .accessibilityIdentifier("score.building")
           .canvasBlock(bottom: Spacing.heroSectionBreak)
@@ -125,7 +123,7 @@ struct PuntajeView: View {
       Section {
         ScoreHero(
           score: score.score, tier: score.tier, nextStep: vm.nextStepLine, progressText: score.progress.text,
-          footnote: score.verifiedText, lastShown: $shownScore
+          lastShown: $shownScore
         )
         .accessibilityIdentifier("score.summary")
         .canvasBlock(bottom: Spacing.heroSectionBreak)

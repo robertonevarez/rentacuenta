@@ -23,11 +23,11 @@ enum Spacing {
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
 
-  // The Puntaje rhythm: 4–8 inside a group, 24 between related groups, 32–48 between sections.
+  // The Puntaje rhythm: 4–8 inside a group, 16 between related groups, 32–48 between sections.
   /// From a screen header to the score hero under it (the explainer's sample).
   static let heroLeadGap = space8
-  /// From the gauge (its "0" and "100" included) to the tier verdict under it.
-  static let heroVerdictGap = space6
+  /// From the score number and its scale to the tier verdict under it.
+  static let heroVerdictGap = space4
   /// From the score hero to the section after it (the chart, or the rows when there is no chart).
   static let heroSectionBreak = space12
   /// From the chart to the rows section under it.
@@ -50,17 +50,6 @@ enum Spacing {
   static let barHeight = space2
   /// The thin bar of each score component in "Cómo se calcula" and the report preview.
   static let thinBarHeight = space1
-  /// The half-circle gauge at the center of Puntaje: its widest outer diameter (narrower columns fit
-  /// it, scaled with the score's Dynamic Type), the arc's stroke, the tier ticks (hairline width and
-  /// how far they reach past the arc's outer edge), and the gap from the bottom of each foot to its
-  /// "0" or "100".
-  static let scoreGaugeWidth: CGFloat = 320
-  static let scoreGaugeStroke = space2
-  static let scoreGaugeTickWidth: CGFloat = 1
-  static let scoreGaugeTickOverhang = space1
-  static let scoreGaugeEndLabelGap = space1
-  /// The share of the bowl's inner width the score may take, so its corners clear the curve.
-  static let scoreGaugeBowlShare: CGFloat = 0.8
   /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
   /// across a table.
   static let qrCodeSize: CGFloat = 280
