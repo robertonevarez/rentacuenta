@@ -1,11 +1,13 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The "Puntaje" tab, for everyone. With a score: the score on its gauge, the one next step and how
-/// it changed, in one centered block, then three rows (what a bank sees, how it is calculated, the
-/// links) and "Compartir con un banco o una financiera" pinned at the bottom. Before the first
-/// counted month, the same shape around "En construcción" on an empty gauge; for someone who pays no
-/// rent, what the score is with the sample as its picture.
+/// The "Puntaje" tab, for everyone. With a score: the centered hero (the score on its gauge, the
+/// tier as the verdict, the one next step), then how it changed as its own left-aligned section,
+/// then three rows (what a bank sees, how it is calculated, the links) and "Compartir con un banco o
+/// una financiera" pinned at the bottom. Before the first counted month, the same shape with
+/// "En construcción" under an empty gauge; for someone who pays no rent, what the score is with the
+/// sample as its picture. Every state keeps one rhythm: `heroSectionBreak` after the hero,
+/// `rowsBreak` after the chart.
 struct PuntajeView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -56,7 +58,7 @@ struct PuntajeView: View {
   private var explainer: some View {
     List {
       Section {
-        VStack(spacing: Spacing.sectionGap) {
+        VStack(spacing: Spacing.heroLeadGap) {
           ScreenHeader(
             title: "Tu renta puede ser tu historial",
             message: "Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera.",
@@ -73,7 +75,7 @@ struct PuntajeView: View {
             .accessibilityIdentifier("score.sample")
           }
         }
-        .canvasBlock()
+        .canvasBlock(bottom: Spacing.heroSectionBreak)
       }
       Section {
         sampleReportRow
@@ -96,18 +98,15 @@ struct PuntajeView: View {
 
   private var firstMonth: some View {
     List {
-      Section {
-        VStack(spacing: Spacing.sectionGap) {
-          if let progress = vm.progress {
-            ScoreHero(
-              score: nil, progressText: progress.text, footnote: "Solo cuentan los pagos con CoDi",
-              lastShown: $shownScore
-            )
-            .accessibilityIdentifier("score.building")
-          }
-          if let line = vm.nextStepLine { ScoreNextStepLine(text: line) }
+      if let progress = vm.progress {
+        Section {
+          ScoreHero(
+            score: nil, nextStep: vm.nextStepLine, progressText: progress.text,
+            footnote: "Solo cuentan los pagos con CoDi", lastShown: $shownScore
+          )
+          .accessibilityIdentifier("score.building")
+          .canvasBlock(bottom: Spacing.heroSectionBreak)
         }
-        .canvasBlock()
       }
       Section {
         calculationRow(components: [])
@@ -124,18 +123,18 @@ struct PuntajeView: View {
   private func scoreList(_ score: MyScore) -> some View {
     List {
       Section {
-        VStack(spacing: Spacing.sectionGap) {
-          ScoreHero(
-            score: score.score, tier: score.tier, progressText: score.progress.text, footnote: score.verifiedText,
-            lastShown: $shownScore
-          )
-          .accessibilityIdentifier("score.summary")
-          if let line = vm.nextStepLine { ScoreNextStepLine(text: line) }
-          if score.showsChart {
-            ScoreTrendChart(points: score.chartPoints, summary: score.chartSummary)
-          }
+        ScoreHero(
+          score: score.score, tier: score.tier, nextStep: vm.nextStepLine, progressText: score.progress.text,
+          footnote: score.verifiedText, lastShown: $shownScore
+        )
+        .accessibilityIdentifier("score.summary")
+        .canvasBlock(bottom: Spacing.heroSectionBreak)
+      }
+      if score.showsChart {
+        Section {
+          ScoreTrendChart(points: score.chartPoints, summary: score.chartSummary)
+            .canvasBlock(top: 0, bottom: Spacing.rowsBreak)
         }
-        .canvasBlock()
       }
       Section {
         NavigationLink {

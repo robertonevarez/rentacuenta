@@ -5,11 +5,13 @@ import SwiftUI
 // Puntaje's score is the second centered moment of the signed-in app (docs/design-system.md,
 // "Layout: centered"): one number on its gauge, not a ledger to scan.
 
-/// The center of Puntaje: an optional quiet label ("Ejemplo"), the half-circle gauge with the score
-/// (`scoreHero`) and the tier in its bowl ("En construcción" in `title` when there is no score yet,
-/// over an empty track), then the line toward the next tier and a small footnote, all centered and
-/// read by VoiceOver as one element. At accessibility text sizes the score and tier move under the
-/// arc and the tier words on the gauge hide.
+/// The center of Puntaje, modeled on a readiness screen: an optional quiet label ("Ejemplo"), the
+/// half-circle gauge with only the score (`scoreHero`) in its bowl (an empty track and an empty bowl
+/// when there is no score yet), then the verdict block: the tier as a serif `title` ("Bueno",
+/// "Excelente", "En construcción"), one plain sentence (the next step when there is one, otherwise
+/// the line toward the next tier, never both) and a small footnote, all centered and read by
+/// VoiceOver as one element. At accessibility text sizes the score moves under the arc and the
+/// gauge's "0" and "100" hide.
 ///
 /// Motion: the first time a score shows this session the arc fills from 0 and the number counts up;
 /// a later change animates from the last score shown, and a rise plays the success haptic (see
@@ -19,8 +21,8 @@ import SwiftUI
 struct ScoreHero: View {
   var eyebrow: String?
   let score: Double?
-  var word: String
-  var tier: String?
+  var tier: String
+  var nextStep: String?
   var progressText: String?
   let footnote: String
   @Binding var lastShown: Double?
@@ -34,13 +36,13 @@ struct ScoreHero: View {
   static let fill = Animation.smooth(duration: 0.9)
 
   init(
-    eyebrow: String? = nil, score: Double?, word: String = "En construcción", tier: String? = nil,
+    eyebrow: String? = nil, score: Double?, tier: String = "En construcción", nextStep: String? = nil,
     progressText: String? = nil, footnote: String, lastShown: Binding<Double?>
   ) {
     self.eyebrow = eyebrow
     self.score = score
-    self.word = word
     self.tier = tier
+    self.nextStep = nextStep
     self.progressText = progressText
     self.footnote = footnote
     _lastShown = lastShown
@@ -49,34 +51,35 @@ struct ScoreHero: View {
 
   var body: some View {
     let large = dynamicTypeSize.isAccessibilitySize
-    VStack(spacing: Spacing.stackRegular) {
+    VStack(spacing: 0) {
       if let eyebrow {
-        Text(eyebrow).font(Typography.eyebrow).foregroundStyle(Palette.inkSecondary)
+        Text(eyebrow)
+          .font(Typography.eyebrow)
+          .foregroundStyle(Palette.inkSecondary)
+          .padding(.bottom, Spacing.stackRegular)
       }
-      ScoreGauge(fraction: ScoreGaugeGeometry.fraction(score == nil ? nil : drawn), labels: !large, centerBelow: large) {
+      ScoreGauge(fraction: ScoreGaugeGeometry.fraction(score == nil ? nil : drawn), endLabels: !large, centerBelow: large) {
+        if score != nil {
+          ScoreNumber(value: drawn)
+            .serifFont(Typography.scoreHero)
+            .monospacedDigit()
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+        }
+      }
+      VStack(spacing: Spacing.stackRegular) {
+        Text(tier).serifFont(Typography.title).foregroundStyle(Palette.ink)
         VStack(spacing: Spacing.stackTight) {
-          if score != nil {
-            ScoreNumber(value: drawn)
-              .serifFont(Typography.scoreHero)
-              .monospacedDigit()
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-              .minimumScaleFactor(0.5)
-          } else {
-            Text(word).serifFont(Typography.title).foregroundStyle(Palette.ink)
+          if let nextStep {
+            sentence(nextStep).accessibilityIdentifier("score.nextStep")
+          } else if let progressText {
+            sentence(progressText)
           }
-          if let tier {
-            Text(tier).font(Typography.headline).foregroundStyle(Palette.ink)
-          }
+          Text(footnote).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
         }
-        .multilineTextAlignment(.center)
       }
-      VStack(spacing: Spacing.stackTight) {
-        if let progressText {
-          Text(progressText).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
-        }
-        Text(footnote).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
-      }
+      .padding(.top, Spacing.heroVerdictGap)
     }
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
@@ -92,8 +95,16 @@ struct ScoreHero: View {
     .sensoryFeedback(.success, trigger: rises)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
-      [eyebrow, score.map { "\(ScoreFormat.score($0)) de 100" } ?? word, tier, progressText, footnote]
+      [eyebrow, score.map { "\(ScoreFormat.score($0)) de 100" }, tier, nextStep ?? progressText, footnote]
         .compactMap { $0 }.joined(separator: ". "))
+  }
+
+  /// The one plain sentence under the verdict; it wraps instead of truncating at large text sizes.
+  private func sentence(_ text: String) -> some View {
+    Text(text)
+      .font(Typography.body)
+      .foregroundStyle(Palette.ink)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   private func show() {
@@ -126,46 +137,35 @@ private struct ScoreNumber: View, Animatable {
 }
 
 /// A 180° arc over the bowl: the quiet `fill` track, the ink value from the left foot to
-/// `fraction` (score / 100), round caps, and hairline ticks at 60 and 80 crossing the arc with
-/// "Bueno" and "Excelente" outside it, so the tier never depends on color. `center` sits in the bowl
-/// (or under the arc with `centerBelow`). Its widest is `scoreGaugeWidth`, scaled with the score's
-/// text size; a narrower column fits it. The tier words show only when they fit beside the gauge at
-/// that size; otherwise the gauge keeps its full width without them.
+/// `fraction` (score / 100), round caps, small unlabeled ticks at 60 and 80, and "0" and "100" in
+/// `footnote` centered under the feet (with `endLabels`). The tier is not drawn here; the hero says
+/// it in words under the gauge. `center` sits in the bowl (or under the arc with `centerBelow`). Its
+/// widest is `scoreGaugeWidth`, scaled with the score's text size; a narrower column fits it, end
+/// labels included.
 struct ScoreGauge<Center: View>: View {
   let fraction: Double
-  var labels = true
+  var endLabels = true
   var centerBelow = false
   @ViewBuilder let center: () -> Center
 
   @ScaledMetric(relativeTo: .largeTitle) private var diameter = Spacing.scoreGaugeWidth
 
   var body: some View {
-    if labels {
-      ViewThatFits(in: .horizontal) {
-        gauge(withLabels: true)
-        gauge(withLabels: false)
-      }
-    } else {
-      gauge(withLabels: false)
-    }
-  }
-
-  private func gauge(withLabels: Bool) -> some View {
     ScoreGaugeLayout(
-      diameter: diameter, stroke: Spacing.scoreGaugeStroke,
-      labelGap: Spacing.scoreGaugeTickOverhang + Spacing.scoreGaugeLabelGap, centerGap: Spacing.stackRegular,
-      centerBelow: centerBelow
+      diameter: diameter, stroke: Spacing.scoreGaugeStroke, endGap: Spacing.scoreGaugeEndLabelGap,
+      centerGap: Spacing.stackRegular, centerBelow: centerBelow
     ) {
       ScoreGaugeArc(fraction: fraction).layoutValue(key: ScoreGaugePartKey.self, value: .arc)
       center().layoutValue(key: ScoreGaugePartKey.self, value: .center)
-      if withLabels {
-        ForEach(ScoreGaugeGeometry.ticks) { tick in
-          Text(tick.label)
+      if endLabels {
+        ForEach(ScoreGaugeGeometry.ends) { end in
+          Text(end.label)
             .font(Typography.footnote)
             .foregroundStyle(Palette.inkSecondary)
+            .monospacedDigit()
             .fixedSize()
             .accessibilityHidden(true)
-            .layoutValue(key: ScoreGaugePartKey.self, value: .label(fraction: tick.fraction))
+            .layoutValue(key: ScoreGaugePartKey.self, value: .end(fraction: end.fraction))
         }
       }
     }
@@ -192,11 +192,13 @@ private struct ScoreGaugeArc: View {
   }
 }
 
-/// The tier thresholds as short radial lines across the arc, a little past each edge.
+/// The tier thresholds as short radial hairlines from the arc's inner edge to a little past its
+/// outer edge, so on the thin stroke they read as scale marks outside the arc rather than bars
+/// through it.
 private struct ScoreGaugeTicks: Shape {
   func path(in rect: CGRect) -> Path {
     let radius = min(rect.width, rect.height) / 2
-    let inner = Double(radius - Spacing.scoreGaugeStroke - Spacing.scoreGaugeTickOverhang)
+    let inner = Double(radius - Spacing.scoreGaugeStroke)
     let outer = Double(radius + Spacing.scoreGaugeTickOverhang)
     var path = Path()
     for tick in ScoreGaugeGeometry.ticks {
@@ -212,22 +214,23 @@ private struct ScoreGaugeTicks: Shape {
 private enum ScoreGaugePart {
   case arc
   case center
-  case label(fraction: Double)
+  case end(fraction: Double)
 }
 
 private struct ScoreGaugePartKey: LayoutValueKey {
   static let defaultValue = ScoreGaugePart.center
 }
 
-/// Places the arc (a full-circle box whose top half is drawn), the bowl content and the tier words
-/// around one circle center. The outer diameter is `diameter`, narrowed to the proposed width and to
-/// what leaves room for each tier word beside the arc. The bowl content's bottom sits on the arc's
-/// feet and it is offered the bowl's inner width, so the score shrinks rather than touch the curve.
-/// The circle stays centered in the column; the size's height is everything drawn.
+/// Places the arc (a full-circle box whose top half is drawn), the bowl content and the end labels
+/// around one circle center. The outer diameter is `diameter`, narrowed to the proposed width and
+/// to what keeps each end label, centered under the middle of its foot, inside that width. The bowl
+/// content's bottom sits on the arc's feet and it is offered the bowl's inner width, so the score
+/// shrinks rather than touch the curve. The circle stays centered in the column; the size's height
+/// is everything drawn, end labels included.
 private struct ScoreGaugeLayout: Layout {
   let diameter: CGFloat
   let stroke: CGFloat
-  let labelGap: CGFloat
+  let endGap: CGFloat
   let centerGap: CGFloat
   let centerBelow: Bool
 
@@ -258,8 +261,10 @@ private struct ScoreGaugeLayout: Layout {
     if let width {
       outer = min(outer, width)
       for subview in subviews {
-        if case .label(let fraction) = subview[ScoreGaugePartKey.self] {
-          outer = min(outer, widest(fraction: fraction, size: subview.sizeThatFits(.unspecified), width: width))
+        if case .end = subview[ScoreGaugePartKey.self] {
+          // Centered under the middle of its foot, a label reaches half its width less half a
+          // stroke past the arc's side.
+          outer = min(outer, width - max(0, subview.sizeThatFits(.unspecified).width - stroke))
         }
       }
     }
@@ -273,13 +278,11 @@ private struct ScoreGaugeLayout: Layout {
       case .arc:
         frames.append(CGRect(x: -radius, y: -radius, width: outer, height: outer))
         continue
-      case .label(let fraction):
+      case .end(let fraction):
         let size = subview.sizeThatFits(.unspecified)
-        let point = ScoreGaugeGeometry.point(forFraction: fraction, radius: Double(radius + labelGap))
-        let anchor = ScoreGaugeGeometry.labelAnchor(forFraction: fraction)
-        frame = CGRect(
-          x: point.x - anchor.x * size.width, y: point.y - anchor.y * size.height, width: size.width,
-          height: size.height)
+        let x = CGFloat(
+          ScoreGaugeGeometry.footCenterX(forFraction: fraction, radius: Double(radius), stroke: Double(stroke)))
+        frame = CGRect(x: x - size.width / 2, y: stroke / 2 + endGap, width: size.width, height: size.height)
       case .center:
         let room = centerBelow ? (width ?? outer) : max(0, radius - stroke) * 2 * Spacing.scoreGaugeBowlShare
         let size = subview.sizeThatFits(ProposedViewSize(width: room, height: nil))
@@ -291,19 +294,7 @@ private struct ScoreGaugeLayout: Layout {
     }
     return Geometry(frames: frames, bounds: bounds)
   }
-
-  /// The largest outer diameter that keeps the word at `fraction` inside `width` with the circle
-  /// centered.
-  private func widest(fraction: Double, size: CGSize, width: CGFloat) -> CGFloat {
-    let unit = ScoreGaugeGeometry.point(forFraction: fraction, radius: 1)
-    let anchor = ScoreGaugeGeometry.labelAnchor(forFraction: fraction)
-    let reach = CGFloat(abs(unit.x))
-    guard reach > 0.01 else { return .infinity }
-    let beyond = unit.x > 0 ? (1 - anchor.x) * size.width : anchor.x * size.width
-    return 2 * ((width / 2 - beyond) / reach - labelGap)
-  }
 }
-
 /// A capsule on the quiet fill with an ink part from the leading edge, like the Cobros
 /// `SegmentedBar`: one score component in "Cómo se calcula" and the report preview.
 struct ScoreBar: View {
@@ -324,22 +315,6 @@ struct ScoreBar: View {
       }
       .frame(height: height)
       .accessibilityHidden(true)
-  }
-}
-
-/// The one next step under the score, centered on one line ("Paga hoy y llegas a 83.0"); it wraps
-/// instead of truncating at large text sizes.
-struct ScoreNextStepLine: View {
-  let text: String
-
-  var body: some View {
-    Text(text)
-      .font(Typography.body)
-      .foregroundStyle(Palette.ink)
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
-      .fixedSize(horizontal: false, vertical: true)
-      .accessibilityIdentifier("score.nextStep")
   }
 }
 
@@ -384,10 +359,11 @@ struct ScoreComponentRow: View {
   }
 }
 
-/// The score month by month from the third counted month, under a quiet "Cómo ha cambiado": one ink
-/// line over a soft ink fade, a point only on the latest month with its score beside it, the y range
-/// fitted to the data and no y labels, about four month labels. The tier lives on the hero's gauge,
-/// so there are no threshold lines. VoiceOver reads a one-sentence summary and offers the audio graph.
+/// The score month by month from the third counted month, its own left-aligned section under a quiet
+/// "Cómo ha cambiado": one ink line over a soft ink fade, a point only on the latest month with its
+/// score beside it, the y range fitted to the data and no y labels, about four month labels. The
+/// tier is the hero's verdict, so there are no threshold lines. VoiceOver reads a one-sentence
+/// summary and offers the audio graph.
 struct ScoreTrendChart: View {
   let points: [ScoreChartPoint]
   let summary: String
@@ -401,6 +377,7 @@ struct ScoreTrendChart: View {
       SectionLabel("Cómo ha cambiado").accessibilityHidden(true)
       chart(domain: domain)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private func chart(domain: ClosedRange<Double>) -> some View {

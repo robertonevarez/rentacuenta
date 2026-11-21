@@ -16,7 +16,6 @@ import Testing
 
   @Test func ticksAtTheTierThresholds() {
     #expect(ScoreGaugeGeometry.ticks.map(\.score) == [60, 80])
-    #expect(ScoreGaugeGeometry.ticks.map(\.label) == ["Bueno", "Excelente"])
     let degrees = ScoreGaugeGeometry.ticks.map { $0.angle * 180 / Double.pi }
     #expect(abs(degrees[0] - 72) < 0.000_001)
     #expect(abs(degrees[1] - 36) < 0.000_001)
@@ -38,16 +37,19 @@ import Testing
     #expect(bueno.x > 0 && bueno.y < 0)
   }
 
-  @Test func labelsSitOutsideTheArc() {
-    let top = ScoreGaugeGeometry.labelAnchor(forFraction: 0.5)
-    #expect(abs(top.x - 0.5) < 0.000_001 && abs(top.y - 1) < 0.000_001)
-    let right = ScoreGaugeGeometry.labelAnchor(forFraction: 1)
-    #expect(abs(right.x) < 0.000_001 && abs(right.y - 0.5) < 0.000_001)
-    let left = ScoreGaugeGeometry.labelAnchor(forFraction: 0)
-    #expect(abs(left.x - 1) < 0.000_001 && abs(left.y - 0.5) < 0.000_001)
-    // Excelente (36°) hangs up and to the right of its point.
-    let excelente = ScoreGaugeGeometry.labelAnchor(forFraction: 0.8)
-    #expect(excelente.x < 0.2 && excelente.y > 0.7)
+  @Test func endsAreZeroAndOneHundredAtTheFeet() {
+    #expect(ScoreGaugeGeometry.ends.map(\.score) == [0, 100])
+    #expect(ScoreGaugeGeometry.ends.map(\.label) == ["0", "100"])
+    #expect(ScoreGaugeGeometry.ends.map(\.fraction) == [0, 1])
+    // The ends are not tier thresholds, so the arc carries no tick at its feet.
+    #expect(Set(ScoreGaugeGeometry.ends.map(\.score)).isDisjoint(with: ScoreGaugeGeometry.ticks.map(\.score)))
+  }
+
+  @Test func endLabelsCenterUnderTheMiddleOfEachFoot() {
+    #expect(abs(ScoreGaugeGeometry.footCenterX(forFraction: 0, radius: 160, stroke: 8) + 156) < 0.000_001)
+    #expect(abs(ScoreGaugeGeometry.footCenterX(forFraction: 1, radius: 160, stroke: 8) - 156) < 0.000_001)
+    // A stroke wider than the gauge never flips a label to the other side.
+    #expect(abs(ScoreGaugeGeometry.footCenterX(forFraction: 0, radius: 4, stroke: 12)) < 0.000_001)
   }
 }
 

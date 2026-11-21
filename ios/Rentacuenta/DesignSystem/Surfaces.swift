@@ -37,6 +37,20 @@ extension View {
       .listRowSeparator(.hidden)
   }
 
+  /// A canvas block that sets its own gap to the next row up or down: on each edge given, the
+  /// system's row inset is replaced by exactly that gap, so two blocks in a row (or in adjacent
+  /// sections) sit a token apart. Edges left nil keep the system inset; the side margins are always
+  /// the system's.
+  func canvasBlock(top: CGFloat? = nil, bottom: CGFloat? = nil) -> some View {
+    var edges: Edge.Set = []
+    if top != nil { edges.insert(.top) }
+    if bottom != nil { edges.insert(.bottom) }
+    return padding(.top, top ?? 0)
+      .padding(.bottom, bottom ?? 0)
+      .listRowInsets(edges, 0)
+      .canvasBlock()
+  }
+
   /// The field of a question step: the quiet fill on the canvas.
   func fieldRows() -> some View {
     listRowBackground(Palette.fill)

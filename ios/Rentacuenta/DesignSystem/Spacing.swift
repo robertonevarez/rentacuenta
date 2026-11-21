@@ -7,8 +7,10 @@ enum Spacing {
   static let space1: CGFloat = 4
   static let space2: CGFloat = 8
   static let space3: CGFloat = 12
+  static let space4: CGFloat = 16
   static let space6: CGFloat = 24
-
+  static let space8: CGFloat = 32
+  static let space12: CGFloat = 48
 
   /// Between lines of one text block (name, unit, due date).
   static let stackTight = space1
@@ -20,6 +22,16 @@ enum Spacing {
   static let buttonStackGap = space3
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
+
+  // The Puntaje rhythm: 4–8 inside a group, 24 between related groups, 32–48 between sections.
+  /// From a screen header to the score hero under it (the explainer's sample).
+  static let heroLeadGap = space8
+  /// From the gauge (its "0" and "100" included) to the tier verdict under it.
+  static let heroVerdictGap = space6
+  /// From the score hero to the section after it (the chart, or the rows when there is no chart).
+  static let heroSectionBreak = space12
+  /// From the chart to the rows section under it.
+  static let rowsBreak = space8
 
   // Sizes of the ledger's own marks. Scaled with Dynamic Type through @ScaledMetric where used.
   /// An icon beside a line of text (a checkmark, a chevron, the error mark).
@@ -40,13 +52,13 @@ enum Spacing {
   static let thinBarHeight = space1
   /// The half-circle gauge at the center of Puntaje: its widest outer diameter (narrower columns fit
   /// it, scaled with the score's Dynamic Type), the arc's stroke, the tier ticks (hairline width and
-  /// how far they cross past each edge of the arc), and the gap from the arc's outer edge to the tier
-  /// words.
-  static let scoreGaugeWidth: CGFloat = 256
-  static let scoreGaugeStroke = space3
+  /// how far they reach past the arc's outer edge), and the gap from the bottom of each foot to its
+  /// "0" or "100".
+  static let scoreGaugeWidth: CGFloat = 320
+  static let scoreGaugeStroke = space2
   static let scoreGaugeTickWidth: CGFloat = 1
   static let scoreGaugeTickOverhang = space1
-  static let scoreGaugeLabelGap = space2
+  static let scoreGaugeEndLabelGap = space1
   /// The share of the bowl's inner width the score may take, so its corners clear the curve.
   static let scoreGaugeBowlShare: CGFloat = 0.8
   /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
