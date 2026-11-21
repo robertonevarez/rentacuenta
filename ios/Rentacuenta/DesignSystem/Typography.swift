@@ -21,6 +21,8 @@ enum Typography {
   /// The month's collected total on Cobros, larger than the navigation title so the number leads.
   /// A single figure with no column to line up with, so it keeps Lora's proportional numerals.
   static let hero = Font.custom(FontFamily.lora, size: 48, relativeTo: .largeTitle).weight(.medium)
+  /// The score at the center of Puntaje, the one moment of the tab, larger than the Cobros total.
+  static let scoreHero = Font.custom(FontFamily.lora, size: 64, relativeTo: .largeTitle).weight(.medium)
   /// Allo medium, so no sans text is heavier than the Lora headings.
   static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)

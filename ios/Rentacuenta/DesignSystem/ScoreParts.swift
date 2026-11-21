@@ -2,65 +2,166 @@ import Charts
 import RentacuentaCore
 import SwiftUI
 
-/// "Cómo subir" under the score: the one next step in `headline`, then quiet lines (the tier it
-/// reaches, what a late payment would cost), left-aligned on the canvas.
-struct ScoreNextStepView: View {
-  let title: String
-  let lines: [String]
+// Puntaje's score is the second centered moment of the signed-in app (docs/design-system.md,
+// "Layout: centered"): one number and its way to the next tier, not a ledger to scan.
+
+/// The center of Puntaje: an optional quiet label ("Ejemplo"), the score (`scoreHero`) or a word
+/// ("En construcción", `display`), the tier, the bar to the next tier with one line under it, and a
+/// small footnote, all centered and read by VoiceOver as one element. The number shrinks rather than
+/// truncate at the largest text sizes; every line wraps.
+struct ScoreHero: View {
+  var eyebrow: String?
+  let value: String
+  /// A number out of 100; false for a word in its place.
+  var isScore = true
+  var tier: String?
+  let progress: Double
+  var progressText: String?
+  let footnote: String
+
+  @ScaledMetric(relativeTo: .body) private var barWidth = Spacing.scoreBarWidth
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.stackTight) {
-      Text(title).font(Typography.headline).foregroundStyle(Palette.ink)
-      ForEach(lines, id: \.self) { line in
-        Text(line).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
+    VStack(spacing: Spacing.stackRegular) {
+      if let eyebrow {
+        Text(eyebrow).font(Typography.eyebrow).foregroundStyle(Palette.inkSecondary)
       }
+      VStack(spacing: Spacing.stackTight) {
+        Text(value)
+          .serifFont(isScore ? Typography.scoreHero : Typography.display)
+          .foregroundStyle(Palette.ink)
+          .lineLimit(isScore ? 1 : nil)
+          .minimumScaleFactor(isScore ? 0.5 : 1)
+        if let tier {
+          Text(tier).font(Typography.headline).foregroundStyle(Palette.ink)
+        }
+      }
+      VStack(spacing: Spacing.stackRegular) {
+        ScoreBar(fraction: progress).frame(maxWidth: barWidth)
+        if let progressText {
+          Text(progressText).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
+        }
+      }
+      .padding(.top, Spacing.stackRegular)
+      Text(footnote).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier("score.nextStep")
+    .multilineTextAlignment(.center)
+    .frame(maxWidth: .infinity)
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.vertical, Spacing.sectionGap)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(
+      [eyebrow, isScore ? "\(value) de 100" : value, tier, progressText, footnote].compactMap { $0 }.joined(separator: ". "))
   }
 }
 
-/// The score month by month: an ink line with a point per counted month over two dashed hairlines at
-/// the tier thresholds (Bueno 60, Excelente 80), labeled in words. VoiceOver reads a one-sentence
-/// summary and offers the audio graph.
+/// A capsule on the quiet fill with an ink part from the leading edge, like the Cobros
+/// `SegmentedBar`: the way to the next tier, or one score component.
+struct ScoreBar: View {
+  let fraction: Double
+  var height = Spacing.barHeight
+
+  var body: some View {
+    Capsule()
+      .fill(Palette.fill)
+      .overlay(alignment: .leading) {
+        GeometryReader { proxy in
+          let part = min(max(fraction, 0), 1)
+          // A sliver narrower than the bar is tall would draw as a dot, so it starts at a circle.
+          Capsule()
+            .fill(Palette.ink)
+            .frame(width: part > 0 ? max(height, proxy.size.width * part) : 0)
+        }
+      }
+      .frame(height: height)
+      .accessibilityHidden(true)
+  }
+}
+
+/// The one next step under the score, centered on one line ("Paga hoy y llegas a 83.0"); it wraps
+/// instead of truncating at large text sizes.
+struct ScoreNextStepLine: View {
+  let text: String
+
+  var body: some View {
+    Text(text)
+      .font(Typography.body)
+      .foregroundStyle(Palette.ink)
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("score.nextStep")
+  }
+}
+
+/// One way the score is made, in "Cómo se calcula" and the report preview: the label with its
+/// points ("36.9 de 40", or "hasta 40" before there is a score) on one line, a thin bar when there
+/// are points, and the explanation wrapped under it. The points move under the label at
+/// accessibility text sizes.
+struct ScoreComponentRow: View {
+  let label: String
+  let value: String
+  var fraction: Double?
+  let detail: String
+
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Spacing.stackRegular) {
+      let layout =
+        dynamicTypeSize.isAccessibilitySize
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.stackTight))
+        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.inlineGap))
+      layout {
+        Text(label)
+          .font(Typography.headline)
+          .foregroundStyle(Palette.ink)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Text(value)
+          .font(Typography.subheadline)
+          .foregroundStyle(Palette.inkSecondary)
+          .monospacedDigit()
+      }
+      if let fraction {
+        ScoreBar(fraction: fraction, height: Spacing.thinBarHeight)
+      }
+      Text(detail)
+        .font(Typography.subheadline)
+        .foregroundStyle(Palette.inkSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(label), \(value). \(detail)")
+  }
+}
+
+/// The score month by month from the third counted month: one ink line, a point only on the latest
+/// month, the y range fitted to the data and no y labels, about four month labels. The tier lives in
+/// the hero's bar, so there are no threshold lines. VoiceOver reads a one-sentence summary and
+/// offers the audio graph.
 struct ScoreTrendChart: View {
   let points: [ScoreChartPoint]
   let summary: String
 
   @ScaledMetric(relativeTo: .body) private var height = Spacing.chartHeight
 
-  /// The bottom of the scale: 50, or lower in steps of 10 when a point falls below it, so the
-  /// thresholds stay in view and small changes still show.
-  private var floor: Double {
-    let lowest = points.map(\.score).min() ?? ScoreTier.goodMin
-    return min(50, (lowest / 10).rounded(.down) * 10)
-  }
-
-  /// About four month labels, whatever the length of the history.
-  private var monthStride: Int { max(1, Int((Double(points.count) / 4).rounded(.up))) }
-
   var body: some View {
     Chart {
-      threshold(ScoreTier.excellentMin, label: "Excelente")
-      threshold(ScoreTier.goodMin, label: "Bueno")
       ForEach(points) { point in
         LineMark(x: .value("Mes", point.date, unit: .month), y: .value("Puntaje", point.score))
           .foregroundStyle(Palette.ink)
           .lineStyle(StrokeStyle(lineWidth: Spacing.chartLineWidth, lineCap: .round, lineJoin: .round))
-        PointMark(x: .value("Mes", point.date, unit: .month), y: .value("Puntaje", point.score))
+      }
+      if let last = points.last {
+        PointMark(x: .value("Mes", last.date, unit: .month), y: .value("Puntaje", last.score))
           .foregroundStyle(Palette.ink)
           .symbolSize(Spacing.chartPointArea)
       }
     }
-    .chartYScale(domain: floor...100)
-    .chartYAxis {
-      AxisMarks(position: .trailing, values: [floor, 100]) { _ in
-        AxisValueLabel().font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
-      }
-    }
+    .chartYScale(domain: ScoreChartScale.domain(points.map(\.score)))
+    .chartYAxis(.hidden)
     .chartXAxis {
-      AxisMarks(values: .stride(by: .month, count: monthStride)) { value in
+      AxisMarks(values: ScoreChartScale.axisDates(points.map(\.date))) { value in
         AxisValueLabel {
           if let date = value.as(Date.self) {
             Text(ScoreFormat.shortMonth(date)).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
@@ -74,15 +175,6 @@ struct ScoreTrendChart: View {
     .accessibilityValue(summary)
     .accessibilityChartDescriptor(ScoreChartDescriptor(points: points, summary: summary))
     .accessibilityIdentifier("score.chart")
-  }
-
-  @ChartContentBuilder private func threshold(_ value: Double, label: String) -> some ChartContent {
-    RuleMark(y: .value(label, value))
-      .foregroundStyle(Palette.inkTertiary)
-      .lineStyle(StrokeStyle(lineWidth: Spacing.receiptHairline, dash: [Spacing.space1, Spacing.space1]))
-      .annotation(position: .top, alignment: .leading) {
-        Text(label).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
-      }
   }
 }
 

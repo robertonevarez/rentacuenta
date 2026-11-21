@@ -22,6 +22,9 @@ public struct ScoreComponent: Decodable, Sendable, Equatable, Identifiable {
 
   /// "36.9 de 40"
   public var pointsText: String { "\(ScoreFormat.points(points)) de \(ScoreFormat.points(maxPoints))" }
+
+  /// How full the component's bar is, 0...1.
+  public var fraction: Double { maxPoints > 0 ? min(1, max(0, points / maxPoints)) : 0 }
 }
 
 /// A month that counts toward the score, newest due date first. Declared months never appear.

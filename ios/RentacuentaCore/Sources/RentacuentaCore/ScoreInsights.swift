@@ -86,43 +86,59 @@ public struct ScoreNextStep: Decodable, Sendable, Equatable {
     tierIfLate = try c.decode(String.self, forKey: .tierIfLate)
   }
 
-  /// "Paga a más tardar el 21 dic para llegar a 84.2.", "Paga hoy para llegar a 83.0.", or "para
-  /// mantener 100.0." when paying on time keeps the score where it is.
-  public func title(today: String, currentScore: Double) -> String {
+  /// The one next step under the score, positive and on one line: "Paga hoy y llegas a 83.0",
+  /// "Paga a más tardar el 21 dic y te mantienes en 83.0", with the tier folded in when it changes
+  /// ("… y llegas a 83.0, Excelente"). Before the first counted month (`currentScore` nil): "Paga a
+  /// más tardar el 5 dic y empiezas con 52.9". Inside the grace days the score is for paying today.
+  /// `scoreIfLate` is never shown here: the page offers a way up, not a penalty.
+  public func line(today: String, currentScore: Double?, currentTier: String) -> String {
     let when = MXDate.days(from: today, to: dueDate) > 0 ? "Paga a más tardar el \(MXDate.short(dueDate))" : "Paga hoy"
     let target = ScoreFormat.score(scoreIfOnTime)
-    let verb: String
-    if scoreIfOnTime > currentScore {
-      verb = "llegar a"
-    } else if scoreIfOnTime == currentScore {
-      verb = "mantener"
-    } else {
-      verb = "quedar en"
+    guard let currentScore else { return "\(when) y empiezas con \(target)" }
+    let next = (scoreIfOnTime * 10).rounded(), now = (currentScore * 10).rounded()
+    let outcome = next > now ? "llegas a \(target)" : next == now ? "te mantienes en \(target)" : "quedas en \(target)"
+    let tier = tierIfOnTime == currentTier ? "" : ", \(tierIfOnTime)"
+    return "\(when) y \(outcome)\(tier)"
+  }
+}
+
+/// The thin bar under the score: how far it is from the floor of its tier to the next one, and the
+/// one line under it. En construcción for lack of months fills by months (3 make the first tier);
+/// below 60 it runs from 0 to Bueno, Bueno from 60 to Excelente, and Excelente from 80 to 100.
+public struct ScoreProgress: Equatable, Sendable {
+  /// Counted months a score needs before it can have a tier (docs/architecture.md section 7).
+  public static let monthsForTier = 3
+
+  /// 0...1
+  public let fraction: Double
+  /// "A 3.2 de Excelente", "Faltan 2 meses para tu primer nivel", "El nivel más alto · sigue pagando a tiempo"
+  public let text: String
+
+  public init(score: Double?, monthsCounted: Int) {
+    let months = max(0, monthsCounted)
+    guard let score, months >= Self.monthsForTier else {
+      let left = Self.monthsForTier - min(months, Self.monthsForTier)
+      fraction = Double(min(months, Self.monthsForTier)) / Double(Self.monthsForTier)
+      text = left == 1 ? "Falta 1 mes para tu primer nivel" : "Faltan \(left) meses para tu primer nivel"
+      return
     }
-    return "\(when) para \(verb) \(target)."
+    let floor: Double, ceiling: Double
+    if score < ScoreTier.goodMin {
+      (floor, ceiling) = (0, ScoreTier.goodMin)
+      text = "A \(Self.gap(score, ScoreTier.goodMin)) de Bueno"
+    } else if score < ScoreTier.excellentMin {
+      (floor, ceiling) = (ScoreTier.goodMin, ScoreTier.excellentMin)
+      text = "A \(Self.gap(score, ScoreTier.excellentMin)) de Excelente"
+    } else {
+      (floor, ceiling) = (ScoreTier.excellentMin, 100)
+      text = "El nivel más alto · sigue pagando a tiempo"
+    }
+    fraction = min(1, max(0, (score - floor) / (ceiling - floor)))
   }
 
-  /// "Pasarías a Excelente." when paying on time changes the tier; nil otherwise.
-  public func tierChangeText(currentTier: String) -> String? {
-    tierIfOnTime == currentTier ? nil : "Pasarías a \(tierIfOnTime)."
-  }
-
-  /// "Si no pagas a más tardar el 24 nov, bajaría a 59.1." An unpaid month counts once its 3 días
-  /// de tolerancia end, as 15 days late.
-  public func lateText(currentScore: Double) -> String {
-    let late = ScoreFormat.score(scoreIfLate)
-    let outcome = scoreIfLate < currentScore ? "bajaría a \(late)" : "quedaría en \(late)"
-    return "Si no pagas a más tardar el \(MXDate.short(graceEndDate)), \(outcome)."
-  }
-
-  /// "Tu renta de diciembre vence el 5 dic.", "… vence hoy." or, inside the grace days, "… venció el
-  /// 21 nov. Tienes hasta el 24 nov para pagarla a tiempo."
-  public func dueText(today: String) -> String {
-    let month = MXDate.monthName(period)
-    let days = MXDate.days(from: today, to: dueDate)
-    if days > 0 { return "Tu renta de \(month) vence el \(MXDate.short(dueDate))." }
-    if days == 0 { return "Tu renta de \(month) vence hoy." }
-    return "Tu renta de \(month) venció el \(MXDate.short(dueDate)). Tienes hasta el \(MXDate.short(graceEndDate)) para pagarla a tiempo."
+  /// In tenths, so 80 - 79.8 reads "0.2" and not a float remainder.
+  private static func gap(_ score: Double, _ threshold: Double) -> String {
+    ScoreFormat.score((threshold * 10 - (score * 10).rounded()) / 10)
   }
 }
 
@@ -140,9 +156,11 @@ public struct ScoreChartPoint: Sendable, Equatable, Identifiable {
 }
 
 extension MyScore {
-  /// The chart's points, oldest first. A period that is not a valid month is left out.
+  /// The chart starts at the third counted month, the first that can have a tier, so the climb out
+  /// of a one- or two-month score doesn't flatten the rest. Oldest first; a period that is not a
+  /// valid month is left out.
   public var chartPoints: [ScoreChartPoint] {
-    history.compactMap { point in
+    history.dropFirst(ScoreProgress.monthsForTier - 1).compactMap { point in
       guard let date = MXDate.date(from: "\(point.period)-01") else { return nil }
       return ScoreChartPoint(period: point.period, date: date, title: point.periodLabel, score: point.score, tier: point.tier)
     }
@@ -151,8 +169,8 @@ extension MyScore {
   /// A line needs two points.
   public var showsChart: Bool { chartPoints.count >= 2 }
 
-  /// What VoiceOver reads for the chart: "Tu puntaje pasó de 52.9 en noviembre 2025 a 79.8 en
-  /// octubre 2026. El más alto fue 79.8."
+  /// What VoiceOver reads for the chart: "Tu puntaje subió de 42.9 en enero 2026 a 79.8 en octubre
+  /// 2026. El más alto fue 79.8."
   public var chartSummary: String {
     let points = chartPoints
     guard let first = points.first, let last = points.last else { return "" }
@@ -162,8 +180,35 @@ extension MyScore {
       "Tu puntaje \(move) de \(ScoreFormat.score(first.score)) en \(first.title) a \(ScoreFormat.score(last.score)) en \(last.title). El más alto fue \(ScoreFormat.score(high))."
   }
 
-  /// "Verificado con CoDi · 13 meses contados", under the score.
-  public var verifiedText: String { "Verificado con CoDi · \(monthsText)" }
+  /// "Verificado con CoDi · 12 meses", under the score.
+  public var verifiedText: String {
+    "Verificado con CoDi · \(monthsCounted == 1 ? "1 mes" : "\(monthsCounted) meses")"
+  }
+
+  /// The bar to the next tier under the score.
+  public var progress: ScoreProgress { ScoreProgress(score: score, monthsCounted: monthsCounted) }
+
+  /// The one next step under the score (see `ScoreNextStep.line`); nil with no month coming.
+  public var nextStepLine: String? {
+    nextStep?.line(today: today, currentScore: score, currentTier: tier)
+  }
+}
+
+/// The score chart's scales: the y range fitted to the points with some room above and below (so a
+/// real climb looks like one), and about four month labels on the x axis.
+public enum ScoreChartScale {
+  public static func domain(_ scores: [Double]) -> ClosedRange<Double> {
+    guard let low = scores.min(), let high = scores.max() else { return 0...100 }
+    let pad = max((high - low) * 0.25, 2)
+    return max(0, (low - pad).rounded(.down))...min(100, (high + pad).rounded(.up))
+  }
+
+  /// Every nth date from the first, so at most `count` are labeled.
+  public static func axisDates(_ dates: [Date], count: Int = 4) -> [Date] {
+    guard dates.count > count, count > 0 else { return dates }
+    let step = Int((Double(dates.count) / Double(count)).rounded(.up))
+    return stride(from: 0, to: dates.count, by: step).map { dates[$0] }
+  }
 }
 
 extension ScoreFormat {
@@ -296,7 +341,7 @@ extension ScoreMonth {
   }
 }
 
-/// One way the score is made, for the explainer before someone has a score of their own.
+/// One way the score is made, for "Cómo se calcula" before someone has a score of their own.
 public struct ScoreExplainerRow: Sendable, Equatable, Identifiable {
   public let key: String
   public let label: String

@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// The "Puntaje" tab: the signed-in person's rent score across every rental they pay, how to raise
-/// it, how it changed, the lender links and a preview of what a bank sees. Someone who pays no rent
-/// gets the explainer with the sample report instead.
+/// The "Puntaje" tab: the signed-in person's rent score across every rental they pay, its way to the
+/// next tier, the one next step, how it changed, and the ways into the lender report, the formula
+/// and the lender links. Someone who pays no rent gets the explainer with the sample instead.
 @MainActor
 @Observable
 public final class ScoreViewModel {
@@ -14,16 +14,6 @@ public final class ScoreViewModel {
     /// Rentals exist but no month counts yet (none paid with CoDi or past its grace days).
     case noMonths
     case score
-  }
-
-  /// The next step under the score, as the page says it.
-  public struct NextStepCopy: Equatable, Sendable {
-    /// "Paga hoy para llegar a 83.0."
-    public let title: String
-    /// "Pasarías a Excelente.", or nil when the tier stays.
-    public let tierChange: String?
-    /// "Si no pagas a más tardar el 24 nov, bajaría a 59.1."
-    public let late: String
   }
 
   public internal(set) var score: MyScore?
@@ -51,20 +41,32 @@ public final class ScoreViewModel {
   public var canShare: Bool { score?.score != nil }
 
   public var activeLinks: [ShareLinkItem] { shares.activeLinks }
-  /// "Ver todos" shows once there are links that are not on the page (expired or revoked).
-  public var hasPastLinks: Bool { !shares.pastLinks.isEmpty }
-
-  public var nextStep: NextStepCopy? {
-    guard let score, let current = score.score, let step = score.nextStep else { return nil }
-    return NextStepCopy(
-      title: step.title(today: score.today, currentScore: current),
-      tierChange: step.tierChangeText(currentTier: score.tier), late: step.lateText(currentScore: current))
+  /// The "Enlaces" row shows once any link was made, active or not.
+  public var showsLinksRow: Bool { !(shares.links ?? []).isEmpty }
+  /// The "Enlaces" row's trailing value: "2 activos", "1 activo", or nil with none active.
+  public var linksValue: String? {
+    switch activeLinks.count {
+    case 0: return nil
+    case 1: return "1 activo"
+    case let n: return "\(n) activos"
+    }
   }
 
-  /// Before the first counted month: when the next rent is due ("Tu renta de noviembre vence hoy.").
-  public var firstMonthDueText: String? {
-    guard let score, score.score == nil, let step = score.nextStep else { return nil }
-    return step.dueText(today: score.today)
+  /// The bar to the next tier, for someone with rentals (with or without a counted month).
+  public var progress: ScoreProgress? {
+    guard let score, score.hasRentals else { return nil }
+    return score.progress
+  }
+
+  /// The sample's bar, for the explainer.
+  public var sampleProgress: ScoreProgress? {
+    sample.map { ScoreProgress(score: $0.score, monthsCounted: $0.monthsCounted) }
+  }
+
+  /// The one next step under the hero ("Paga hoy y llegas a 83.0"), with or without a score yet.
+  public var nextStepLine: String? {
+    guard let score, score.hasRentals else { return nil }
+    return score.nextStepLine
   }
 
   /// What a bank or a lender would see from a link made now. Nil until a month counts.

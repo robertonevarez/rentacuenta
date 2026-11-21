@@ -34,16 +34,21 @@ enum Spacing {
   static let monthDotSize = space3
   /// The ring of a month that is still due.
   static let ringWidth: CGFloat = 1.5
-  /// Height of the segmented bar under the Cobros total.
+  /// Height of the segmented bar under the Cobros total and of the bar to the next tier in Puntaje.
   static let barHeight = space2
+  /// The thinner bar of each score component in "Cómo se calcula".
+  static let thinBarHeight = space1
+  /// The widest the bar to the next tier gets under the centered score, so it reads with the number
+  /// instead of spanning the screen.
+  static let scoreBarWidth: CGFloat = 240
   /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
   /// across a table.
   static let qrCodeSize: CGFloat = 280
   /// The circle above a payment phase's message (waiting, paid), and the icon inside it.
   static let paymentMarkSize: CGFloat = 88
   static let paymentMarkIcon: CGFloat = 40
-  /// The score chart in "Puntaje": its plot height, the line and the area of each month's point.
-  static let chartHeight: CGFloat = 180
+  /// The score chart in "Puntaje": its plot height, the line and the area of the latest point.
+  static let chartHeight: CGFloat = 120
   static let chartLineWidth: CGFloat = 2
   static let chartPointArea: CGFloat = 36
 

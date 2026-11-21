@@ -31,7 +31,7 @@ flowchart TD
   Inicio -- "Tu puntaje row" --> Puntaje
   Puntaje -- "Pago una renta (no rentals)" --> InviteLandlord[["Invitar a mi arrendador"]]
   Puntaje -- "Compartir con un banco o una financiera" --> NewLink[["Nuevo enlace (11)"]]
-  Puntaje -- "Ver lo que ve el banco" --> Preview["Lo que ve el banco (11)"]
+  Puntaje -- "Lo que ve el banco" --> Preview["Lo que ve el banco (11)"]
   Cuenta -- "Agregar CLABE" --> AddClabe
   Cuenta -- "Cerrar sesión, confirm" --> Welcome
   PayingHelp -- "Invitar a mi arrendador" --> Share([Share sheet])
@@ -213,21 +213,24 @@ flowchart TD
 
 ## 11. Puntaje
 
-The fourth tab, for everyone (decided 2026-11-21). One `score.mine` subscription decides the state; `reports.sample` feeds the explainer and `shareLinks.listMine` the links on the page.
+The fourth tab, for everyone (decided 2026-11-21, rebuilt the same day as a centered score moment). One `score.mine` subscription decides the state; `reports.sample` feeds the explainer and `shareLinks.listMine` the "Enlaces" row. Each state is a centered hero, at most one line under it, plain rows, and at most one primary button pinned at the bottom.
 
 ```mermaid
 flowchart TD
   P([Puntaje loads score.mine, reports.sample, shareLinks.listMine]) --> Has{hasRentals?}
-  Has -- "no (landlord only, or nobody yet)" --> Explainer["Tu renta puede ser tu historial; Pago una renta (primary); Cómo se calcula; Ejemplo · Ana López 83.0"]
+  Has -- "no (landlord only, or nobody yet)" --> Explainer["Tu renta puede ser tu historial; Ejemplo 83.0 Excelente with its bar; rows Lo que ve el banco, Cómo se calcula; Pago una renta (pinned)"]
   Explainer -- "Pago una renta" --> Invite[["Invitar a mi arrendador"]]
-  Explainer -- "Ver lo que ve el banco" --> Sample["Reporte de ejemplo (in-app, usted)"]
+  Explainer -- "Lo que ve el banco" --> Sample["Reporte de ejemplo (in-app, usted)"]
+  Explainer -- "Cómo se calcula" --> Calc["Cómo se calcula: four components, tiers in the footer"]
   Has -- yes --> Counted{Any counted month?}
-  Counted -- no --> First["Tu puntaje está en construcción; Tu próxima renta: vence ...; Cómo se calcula; Ejemplo"]
-  First -- "Ver lo que ve el banco" --> Sample
-  Counted -- yes --> Page["Score, Cómo subir, Cómo ha cambiado (2+ points), Compartir, Enlaces activos, Ver lo que ve el banco, Cómo se calcula, Meses que cuentan"]
+  Counted -- no --> First["En construcción, Faltan 3 meses para tu primer nivel; Paga a más tardar el 5 dic y empiezas con 52.9; rows Cómo se calcula, Lo que ve el banco (sample)"]
+  First -- "Lo que ve el banco" --> Sample
+  First -- "Cómo se calcula" --> Calc
+  Counted -- yes --> Page["Score, tier, bar: A 3.2 de Excelente; Paga hoy y llegas a 83.0; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir (pinned)"]
   Page -- "Compartir con un banco o una financiera" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
-  Page -- "active link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
-  Page -- "Ver todos (when some are expired or revoked)" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
-  Page -- "Ver lo que ve el banco" --> Preview["Lo que ve el banco: preview of /r/token, nothing shared"]
+  Page -- "Enlaces · 2 activos" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
+  AllLinks -- "a link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
+  Page -- "Lo que ve el banco" --> Preview["Lo que ve el banco: preview of /r/token with Pagos verificados, nothing shared"]
+  Page -- "Cómo se calcula" --> Calc
   InicioRow(["Inicio: Tu puntaje row"]) -- tap --> P
 ```

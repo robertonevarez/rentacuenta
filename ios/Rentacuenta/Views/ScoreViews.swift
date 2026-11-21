@@ -1,10 +1,11 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The "Puntaje" tab, for everyone. With a score: the score, the next step, how it changed, sharing
-/// with a bank or a lender, a preview of what they see, then how it is calculated and the months.
-/// Before the first counted month, when the next rent is due; for someone who pays no rent, what the
-/// score is and the sample report.
+/// The "Puntaje" tab, for everyone. With a score: the score centered with its bar to the next tier,
+/// the one next step, how it changed, then three rows (what a bank sees, how it is calculated, the
+/// links) and "Compartir con un banco o una financiera" pinned at the bottom. Before the first
+/// counted month, the same shape around "En construcción"; for someone who pays no rent, what the
+/// score is with the sample as its picture.
 struct PuntajeView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -40,7 +41,7 @@ struct PuntajeView: View {
     case .noRentals:
       explainer
     case .noMonths:
-      if let score = vm.score { firstMonth(score) }
+      firstMonth
     case .score:
       if let score = vm.score { scoreList(score) }
     }
@@ -51,89 +52,66 @@ struct PuntajeView: View {
   private var explainer: some View {
     List {
       Section {
-        LeadingHeader(
-          title: "Tu renta puede ser tu historial",
-          message: "Cada mes que pagas tu renta con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera."
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("score.explainer")
-        .canvasBlock()
-        Button { invites = true } label: {
-          Text("Pago una renta").foregroundStyle(Palette.onInk)
+        VStack(spacing: Spacing.sectionGap) {
+          ScreenHeader(
+            title: "Tu renta puede ser tu historial",
+            message: "Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera.",
+            titleFont: Typography.title
+          )
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("score.explainer")
+          if let sample = vm.sample, let progress = vm.sampleProgress {
+            ScoreHero(
+              eyebrow: "Ejemplo", value: sample.scoreText, tier: sample.tier, progress: progress.fraction,
+              footnote: "\(sample.tenantName) · \(sample.monthsCounted) meses verificados con CoDi"
+            )
+            .accessibilityIdentifier("score.sample")
+          }
         }
-        .primaryActionStyle()
-        .accessibilityIdentifier("score.invite")
         .canvasBlock()
       }
-      howItWorks
-      sampleSection
+      Section {
+        sampleReportRow
+        calculationRow(components: [])
+      }
       errorSection
     }
     .canvasList()
     .refreshable { restart() }
+    .bottomAction {
+      Button { invites = true } label: {
+        Text("Pago una renta").foregroundStyle(Palette.onInk)
+      }
+      .primaryActionStyle()
+      .accessibilityIdentifier("score.invite")
+    }
   }
 
   // MARK: Rentals, no counted month yet
 
-  private func firstMonth(_ score: MyScore) -> some View {
+  private var firstMonth: some View {
     List {
       Section {
-        LeadingHeader(
-          title: "Tu puntaje está en construcción", message: "Tu primer mes cuenta cuando pagues a tiempo con CoDi."
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("score.building")
+        VStack(spacing: Spacing.sectionGap) {
+          if let progress = vm.progress {
+            ScoreHero(
+              value: "En construcción", isScore: false, progress: progress.fraction, progressText: progress.text,
+              footnote: "Solo cuentan los pagos con CoDi"
+            )
+            .accessibilityIdentifier("score.building")
+          }
+          if let line = vm.nextStepLine { ScoreNextStepLine(text: line) }
+        }
         .canvasBlock()
       }
-      if let due = vm.firstMonthDueText, let step = score.nextStep {
-        Section {
-          ScoreNextStepView(title: due, lines: [Money.short(centavos: step.amountCentavos)]).canvasBlock()
-        } header: {
-          SectionLabel("Tu próxima renta")
-        }
+      Section {
+        calculationRow(components: [])
+        sampleReportRow
       }
-      howItWorks
-      sampleSection
       errorSection
     }
     .canvasList()
     .refreshable { restart() }
-  }
-
-  /// The four components with their maximum points and the tiers, before there is a score.
-  private var howItWorks: some View {
-    Section {
-      ForEach(ScoreExplainer.rows) { row in
-        LedgerRow(name: row.label, detail: row.detail, amount: row.maxText, showsAvatar: false).canvasRows()
-      }
-    } header: {
-      SectionLabel("Cómo se calcula")
-    } footer: {
-      HelpText(ScoreExplainer.tiersText)
-    }
-  }
-
-  @ViewBuilder private var sampleSection: some View {
-    if let sample = vm.sample {
-      Section {
-        ScoreSummary(
-          title: "Ejemplo · \(sample.tenantName)", score: sample.scoreText, tier: sample.tier,
-          detail: "\(sample.monthsCounted) meses verificados con CoDi"
-        )
-        .canvasBlock()
-        NavigationLink {
-          ReportPreviewView(report: sample)
-        } label: {
-          LedgerRow(
-            name: "Ver lo que ve el banco", detail: "El reporte de ejemplo, como lo recibe un banco o una financiera.",
-            amount: "", showsAvatar: false)
-        }
-        .accessibilityIdentifier("score.sampleReport")
-        .canvasRows()
-      } header: {
-        SectionLabel("Ejemplo")
-      }
-    }
   }
 
   // MARK: With a score
@@ -141,101 +119,78 @@ struct PuntajeView: View {
   private func scoreList(_ score: MyScore) -> some View {
     List {
       Section {
-        ScoreSummary(score: score.scoreText ?? "", tier: score.tier, detail: score.verifiedText).canvasBlock()
-      }
-      if let step = vm.nextStep {
-        Section {
-          ScoreNextStepView(title: step.title, lines: [step.tierChange, step.late].compactMap { $0 }).canvasBlock()
-        } header: {
-          SectionLabel("Cómo subir")
+        VStack(spacing: Spacing.sectionGap) {
+          ScoreHero(
+            value: score.scoreText ?? "", tier: score.tier, progress: score.progress.fraction,
+            progressText: score.progress.text, footnote: score.verifiedText
+          )
+          .accessibilityIdentifier("score.summary")
+          if let line = vm.nextStepLine { ScoreNextStepLine(text: line) }
         }
+        .canvasBlock()
       }
       if score.showsChart {
         Section {
           ScoreTrendChart(points: score.chartPoints, summary: score.chartSummary).canvasBlock()
-        } header: {
-          SectionLabel("Cómo ha cambiado")
         }
       }
-      shareSection
       Section {
         NavigationLink {
           if let report = vm.reportPreview(tenantName: model.me?.user.name ?? "") {
             ReportPreviewView(report: report)
           }
         } label: {
-          LedgerRow(
-            name: "Ver lo que ve el banco", detail: "Una vista previa de tu reporte. No se comparte nada.", amount: "",
-            showsAvatar: false)
+          Text("Lo que ve el banco")
         }
         .accessibilityIdentifier("score.preview")
         .canvasRows()
-      }
-      Section {
-        ForEach(score.components) { component in
-          LedgerRow(
-            name: component.label, detail: component.explanation, amount: component.pointsText, showsAvatar: false
-          )
+        calculationRow(components: score.components)
+        if vm.showsLinksRow {
+          NavigationLink {
+            ShareLinksView(session: session)
+          } label: {
+            LabeledContent("Enlaces", value: vm.linksValue ?? "")
+          }
+          .accessibilityIdentifier("score.links")
           .canvasRows()
         }
-      } header: {
-        SectionLabel("Cómo se calcula")
-      }
-      Section {
-        ForEach(Array(score.months.enumerated()), id: \.offset) { _, month in
-          LedgerRow(
-            name: month.title, detail: month.statusText, amount: Money.short(centavos: month.amountCentavos),
-            isLate: !month.onTime, isPaid: month.paid, showsAvatar: false
-          )
-          .canvasRows()
-        }
-      } header: {
-        SectionLabel("Meses que cuentan")
-      } footer: {
-        HelpText(
-          "Solo cuentan los pagos verificados con CoDi. Los meses que tu arrendador marca como pagados sin CoDi no suman ni restan."
-        )
       }
       errorSection
     }
     .canvasList()
     .refreshable { restart() }
-  }
-
-  /// The page's one primary action, then the links that work now; "Ver todos" opens every link.
-  @ViewBuilder private var shareSection: some View {
-    Section {
+    .bottomAction {
       Button { creates = true } label: {
         Text("Compartir con un banco o una financiera").foregroundStyle(Palette.onInk)
       }
       .primaryActionStyle()
       .disabled(!vm.canShare)
       .accessibilityIdentifier("score.share")
-      .canvasBlock()
     }
-    if !vm.activeLinks.isEmpty || vm.hasPastLinks {
-      Section {
-        ForEach(vm.activeLinks) { link in
-          NavigationLink {
-            ShareLinkDetailView(vm: vm.shares, linkId: link.id)
-          } label: {
-            StatusRow(title: link.title, detail: link.detail, badge: link.status.label, tone: link.status.tone)
-          }
-          .accessibilityIdentifier("score.link")
-          .canvasRows()
-        }
-        if vm.hasPastLinks {
-          NavigationLink {
-            ShareLinksView(session: session)
-          } label: {
-            Text(vm.activeLinks.isEmpty ? "Ver enlaces anteriores" : "Ver todos").font(Typography.body)
-          }
-          .accessibilityIdentifier("score.links.all")
-          .canvasRows()
-        }
-      } header: {
-        SectionLabel(vm.activeLinks.isEmpty ? "Enlaces" : "Enlaces activos")
+  }
+
+  // MARK: Rows
+
+  /// "Cómo se calcula": the person's four components, or with none yet, what each is worth.
+  private func calculationRow(components: [ScoreComponent]) -> some View {
+    NavigationLink {
+      ScoreCalculationView(components: components)
+    } label: {
+      Text("Cómo se calcula")
+    }
+    .accessibilityIdentifier("score.calculation")
+    .canvasRows()
+  }
+
+  @ViewBuilder private var sampleReportRow: some View {
+    if let sample = vm.sample {
+      NavigationLink {
+        ReportPreviewView(report: sample)
+      } label: {
+        Text("Lo que ve el banco")
       }
+      .accessibilityIdentifier("score.sampleReport")
+      .canvasRows()
     }
   }
 
@@ -248,6 +203,45 @@ struct PuntajeView: View {
   private func restart() {
     vm.stop()
     vm.start()
+  }
+}
+
+/// "Cómo se calcula": the four components with their points, a thin bar and the explanation; before
+/// there is a score, what each one is worth. The tiers in the footer.
+struct ScoreCalculationView: View {
+  let components: [ScoreComponent]
+
+  var body: some View {
+    List {
+      Section {
+        Text("Cuatro partes suman un puntaje de 0 a 100.")
+          .font(Typography.body)
+          .foregroundStyle(Palette.inkSecondary)
+          .canvasBlock()
+      }
+      Section {
+        if components.isEmpty {
+          ForEach(ScoreExplainer.rows) { row in
+            ScoreComponentRow(label: row.label, value: row.maxText, detail: row.detail).canvasRows()
+          }
+        } else {
+          ForEach(components) { component in
+            ScoreComponentRow(
+              label: component.label, value: component.pointsText, fraction: component.fraction,
+              detail: component.explanation
+            )
+            .canvasRows()
+          }
+        }
+      } footer: {
+        HelpText(ScoreExplainer.tiersText)
+      }
+    }
+    .canvasList()
+    .background(Palette.canvas)
+    .navigationTitle("Cómo se calcula")
+    .navigationBarTitleDisplayMode(.inline)
+    .accessibilityIdentifier("score.calculation.screen")
   }
 }
 
@@ -284,8 +278,9 @@ struct ReportPreviewView: View {
       if !report.components.isEmpty {
         Section {
           ForEach(report.components) { component in
-            LedgerRow(
-              name: component.label, detail: component.explanation, amount: component.pointsText, showsAvatar: false
+            ScoreComponentRow(
+              label: component.label, value: component.pointsText, fraction: component.fraction,
+              detail: component.explanation
             )
             .canvasRows()
           }
