@@ -272,3 +272,44 @@ describe("sliding sessions and the server date", () => {
     expect((await t.query(api.auth.me, { sessionToken: user.token })).today).toBe("2026-12-11");
   });
 });
+
+describe("demo accounts", () => {
+  test("static mode lists the seeded cast, landlord first, and never a real sign-up", async () => {
+    const t = setup();
+    expect(await t.query(api.auth.demoAccounts, {})).toEqual([]);
+    const outsider = await signUp(t, { name: "Persona Real" });
+    await t.mutation(internal.demo.seed, { demoDate: "2026-11-17" });
+    const accounts = await t.query(api.auth.demoAccounts, {});
+    expect(accounts).toEqual([
+      { name: "Carlos Ramírez", phone: "5511110001", role: "arrendador", detail: "Arrendador · 5 rentas" },
+      { name: "Ana López", phone: "5522220002", role: "inquilino", detail: "Inquilina · Depto 3" },
+      { name: "Luis Hernández", phone: "5533330003", role: "inquilino", detail: "Inquilino · Depto 1" },
+      { name: "María Fernández", phone: "5533330004", role: "inquilino", detail: "Inquilina · Depto 2" },
+      { name: "Jorge Ruiz", phone: "5533330005", role: "inquilino", detail: "Inquilino · Casa Coyoacán" },
+      { name: "Sofía Torres", phone: "5533330006", role: "inquilino", detail: "Inquilina · Local 2" },
+    ]);
+    expect(accounts.map((a) => a.phone)).not.toContain(outsider.phone);
+  });
+
+  test("a seeded account with nothing active says so; Ana's real celular is listed", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: "2026-11-17", anaPhone: "5544443333" });
+    await t.run(async (ctx) => {
+      for (const lease of await ctx.db.query("leases").collect()) await ctx.db.patch(lease._id, { status: "ended" });
+    });
+    const accounts = await t.query(api.auth.demoAccounts, {});
+    expect(accounts).toHaveLength(6);
+    expect(accounts.every((a) => a.role === "sin_rentas" && a.detail === "Sin rentas")).toBe(true);
+    expect(accounts.find((a) => a.name === "Ana López")?.phone).toBe("5544443333");
+  });
+
+  test("live SMS and prod list nothing, even with the demo seeded", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: "2026-11-17" });
+    testEnv.SMS_MODE = "live";
+    expect(await t.query(api.auth.demoAccounts, {})).toEqual([]);
+    delete testEnv.SMS_MODE;
+    testEnv.APP_ENV = "prod";
+    expect(await t.query(api.auth.demoAccounts, {})).toEqual([]);
+  });
+});

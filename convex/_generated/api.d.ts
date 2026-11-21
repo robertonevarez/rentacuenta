@@ -28,6 +28,7 @@ import type * as lib_appState from "../lib/appState.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_charges from "../lib/charges.js";
 import type * as lib_crypto from "../lib/crypto.js";
+import type * as lib_demoCast from "../lib/demoCast.js";
 import type * as lib_env from "../lib/env.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_leases from "../lib/leases.js";
@@ -86,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/charges": typeof lib_charges;
   "lib/crypto": typeof lib_crypto;
+  "lib/demoCast": typeof lib_demoCast;
   "lib/env": typeof lib_env;
   "lib/errors": typeof lib_errors;
   "lib/leases": typeof lib_leases;

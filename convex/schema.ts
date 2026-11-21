@@ -57,7 +57,9 @@ export default defineSchema({
     lastMode: v.optional(v.union(v.literal("landlord"), v.literal("tenant"))),
     createdAt: v.number(),
     seeded: v.optional(v.boolean()),
-  }).index("by_phone", ["phone"]),
+  })
+    .index("by_phone", ["phone"])
+    .index("by_seeded", ["seeded"]),
 
   sms_codes: defineTable({
     phone: v.string(),

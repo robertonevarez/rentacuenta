@@ -122,4 +122,31 @@ final class RentacuentaUITests: XCTestCase {
     confirm.tap()
     XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 5))
   }
+
+  func testIniciarSesionSignsADemoAccountInWithOneTap() {
+    let app = launch(seed: "landlordWithLease")
+    app.buttons["welcome.signIn"].tap()
+    let account = app.buttons["signin.account.5512345678"]
+    XCTAssertTrue(account.waitForExistence(timeout: 5))
+    XCTAssertTrue(account.label.contains("Arrendador · 1 renta"), account.label)
+    account.tap()
+    XCTAssertTrue(element(app, containing: "Ana López", "$12,500").waitForExistence(timeout: 5))
+  }
+
+  func testIniciarSesionWithAnUnknownCelularOffersCrearCuenta() {
+    let app = launch()
+    app.buttons["welcome.signIn"].tap()
+    XCTAssertTrue(app.buttons["signin.otherPhone"].waitForExistence(timeout: 5))
+    app.buttons["signin.otherPhone"].tap()
+    type("5598765432", into: app.textFields["signin.phone"])
+    app.buttons["signin.phone.next"].tap()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "signin.noAccount").firstMatch.waitForExistence(timeout: 5))
+    XCTAssertEqual(app.buttons["signin.phone.next"].label, "Crear cuenta")
+    app.buttons["signin.phone.next"].tap()
+    // Empezar opens with the celular already filled in.
+    XCTAssertTrue(element(app, containing: "Enviar código").waitForExistence(timeout: 5))
+    app.buttons["signin.phone.next"].firstMatch.tap()
+    type("123456", into: app.textFields["signin.code"])
+    XCTAssertTrue(app.textFields["signin.name"].waitForExistence(timeout: 5))
+  }
 }

@@ -7,9 +7,9 @@ Every flow in the app and backend as of 2026-11-20 (milestone 1 plus the main ap
 ```mermaid
 flowchart TD
   Launch([App launch]) --> Phase{Saved session?}
-  Phase -- "no / expired" --> Welcome["Welcome: rentacuenta, Empezar"]
+  Phase -- "no / expired" --> Welcome["Welcome: rentacuenta, Empezar, Iniciar sesión"]
   Phase -- yes --> Tabs
-  Welcome --> SignIn[["Sign-in flow (2)"]]
+  Welcome --> SignIn[["Sign-in (2)"]]
   SignIn --> Tabs
 
   subgraph Tabs["Tab bar (same for everyone)"]
@@ -34,6 +34,33 @@ flowchart TD
 ```
 
 ## 2. Sign-in
+
+Welcome has two buttons: "Empezar" (primary) and "Iniciar sesión" (secondary), with "Entra con tu celular. Sin contraseñas." under them. After a forced sign-out the notice reads "Tu sesión terminó. Vuelve a iniciar sesión." and the buttons stay the same.
+
+**Empezar** is the one flow for new and returning people: phone, code, and a name only for a new phone. It still signs an existing number in.
+
+**Iniciar sesión** depends on `auth.demoAccounts`, which the welcome screen loads as it opens:
+
+```mermaid
+flowchart TD
+  Entry([Iniciar sesión]) --> Demo{"auth.demoAccounts (static SMS only, never prod)"}
+  Demo -- "loading" --> Loading["Cargando…"] --> Demo
+  Demo -- "accounts" --> Picker["¿Con qué cuenta entras? (Elige una cuenta de la demo.)"]
+  Demo -- "empty (live SMS, prod, or failed to load)" --> SPhone
+  Picker -- "tap an account (spinner on its row)" --> Auto{"requestCode, then verifyCode with demoCode"}
+  Auto -- signedIn --> Done([Signed in: Tabs])
+  Auto -- "isNewUser or needsName" --> StartFlow[["Empezar flow, celular filled in"]]
+  Auto -- "no demoCode" --> SPhone
+  Auto -- "error" --> PickErr["Error under the list"] --> Picker
+  Picker -- "Otro celular" --> SPhone
+  SPhone["¿Cuál es tu celular? (sign-in mode)"] -- "Enviar código" --> SReq{auth.requestCode}
+  SReq -- "isNewUser" --> NoAccount["No hay una cuenta con este celular. Button becomes Crear cuenta"]
+  NoAccount -- "edit the celular" --> SPhone
+  NoAccount -- "Crear cuenta" --> StartFlow
+  SReq -- "known phone" --> SCode["¿Cuál es el código? (same step as below)"] --> Done
+```
+
+The phone and code steps below are shared by both; sign-in mode only adds the stop for a celular without an account (`PhoneSignInViewModel.Mode`).
 
 ```mermaid
 flowchart TD

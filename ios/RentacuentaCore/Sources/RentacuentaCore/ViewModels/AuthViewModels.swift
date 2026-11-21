@@ -1,15 +1,23 @@
 import Foundation
 import Observation
 
-/// Phone sign-in: one flow for new and returning people. The phone gets an SMS code; a known phone
-/// is signed in by the code, a new one adds a name and gets an account.
+/// Phone sign-in. The phone gets an SMS code; a known phone is signed in by the code, a new one adds
+/// a name and gets an account. "Empezar" (`start`) is that one flow for new and returning people;
+/// "Iniciar sesión" (`signIn`) stops at the phone step when the celular has no account and offers
+/// "Crear cuenta" instead of sending the person on to a name step they didn't ask for.
 @MainActor
 @Observable
 public final class PhoneSignInViewModel {
+  public enum Mode: Hashable, Sendable {
+    case start, signIn
+  }
+
   public enum Next: Equatable, Sendable {
     case signedIn(AuthSuccess)
     case needsName
   }
+
+  public let mode: Mode
 
   public var phone = "" {
     didSet { if phone != Phone.input(phone) { phone = Phone.input(phone) } }
@@ -26,6 +34,8 @@ public final class PhoneSignInViewModel {
   public private(set) var resendAvailableAt: Date?
   /// "Te mandamos un código nuevo." after a resend worked, until the next error or step.
   public private(set) var notice: String?
+  /// Sign-in mode: the celular the server said has no account. Editing the celular clears it.
+  private var noAccountPhone: String?
 
   private var signupToken: String?
   /// The code that produced `signupToken`. Coming back to the code step with it unchanged reuses the
@@ -36,14 +46,20 @@ public final class PhoneSignInViewModel {
   private let api: any RentacuentaAPI
   private let now: () -> Date
 
-  public init(api: any RentacuentaAPI, now: @escaping () -> Date = { Date() }) {
+  public init(api: any RentacuentaAPI, mode: Mode = .start, phone: String = "", now: @escaping () -> Date = { Date() }) {
     self.api = api
+    self.mode = mode
     self.now = now
+    self.phone = Phone.input(phone)
   }
 
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  public var canRequestCode: Bool { Phone.isValid(phone) && !isWorking }
+  public var canRequestCode: Bool { Phone.isValid(phone) && !isWorking && !hasNoAccount }
+  /// Sign-in mode, after "Enviar código": this celular has no account, so the phone step says so and
+  /// its action becomes "Crear cuenta" (the Empezar flow with this celular).
+  public var hasNoAccount: Bool { mode == .signIn && noAccountPhone == phone }
+  public var noAccountMessage: String? { hasNoAccount ? Messages.noAccount : nil }
   public var canVerify: Bool { SMSCode.isValid(code) && !isWorking }
   public var isNameValid: Bool { !trimmedName.isEmpty && TextLimit.fits(name, TextLimit.personName) }
   public var nameHint: String? { TextLimit.hint(name, TextLimit.personName) }
@@ -74,6 +90,10 @@ public final class PhoneSignInViewModel {
     defer { isWorking = false }
     do {
       let request = try await api.requestCode(phone: Phone.normalize(phone))
+      if mode == .signIn && request.isNewUser {
+        noAccountPhone = phone
+        return false
+      }
       isNewUser = request.isNewUser
       demoCode = request.demoCode
       resendAvailableAt = now().addingTimeInterval(TimeInterval(request.resendAfterSeconds))
@@ -150,6 +170,67 @@ public final class PhoneSignInViewModel {
       } else {
         errorMessage = Messages.forError(error)
       }
+      return nil
+    }
+  }
+}
+
+/// "Iniciar sesión" while the backend runs static SMS (the demo): the seeded accounts, each signed in
+/// with one tap through the same \`requestCode\` and \`verifyCode\` as the phone flow, with the code the
+/// backend returns. Without accounts (live SMS, prod, or the list failed to load) the app shows the
+/// phone flow in sign-in mode instead.
+@MainActor
+@Observable
+public final class DemoSignInViewModel {
+  public enum Next: Equatable, Sendable {
+    case signedIn(AuthSuccess)
+    /// The account can't be entered in one tap (it has no account yet, or no demo code came back):
+    /// the phone flow takes over with this celular filled in.
+    case phoneFlow(PhoneSignInViewModel.Mode, phone: String)
+  }
+
+  /// nil until the first answer arrives.
+  public private(set) var accounts: [DemoAccount]?
+  /// The account being signed in, for the progress on its row.
+  public private(set) var workingPhone: String?
+  public private(set) var errorMessage: String?
+
+  public var isWorking: Bool { workingPhone != nil }
+
+  private let api: any RentacuentaAPI
+
+  public init(api: any RentacuentaAPI) {
+    self.api = api
+  }
+
+  /// Follows \`auth.demoAccounts\` until the caller's task is cancelled. A failure counts as no
+  /// accounts, so sign-in falls back to the phone flow.
+  public func watch() async {
+    do {
+      for try await list in api.demoAccounts() { accounts = list }
+    } catch {}
+    if accounts == nil { accounts = [] }
+  }
+
+  public func signIn(_ account: DemoAccount) async -> Next? {
+    guard !isWorking else { return nil }
+    workingPhone = account.phone
+    errorMessage = nil
+    defer { workingPhone = nil }
+    do {
+      let request = try await api.requestCode(phone: account.phone)
+      if request.isNewUser { return .phoneFlow(.start, phone: account.phone) }
+      guard let code = request.demoCode else { return .phoneFlow(.signIn, phone: account.phone) }
+      let outcome = try await api.verifyCode(phone: account.phone, code: code)
+      switch outcome {
+      case .signedIn(let auth): return .signedIn(auth)
+      case .needsName: return .phoneFlow(.start, phone: account.phone)
+      case .wrongCode, .expired, .unknown:
+        errorMessage = Messages.verify(outcome)
+        return nil
+      }
+    } catch {
+      errorMessage = Messages.forError(error)
       return nil
     }
   }

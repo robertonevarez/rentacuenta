@@ -47,6 +47,25 @@ public struct CodeRequest: Decodable, Sendable, Equatable {
   }
 }
 
+/// A seeded demo account from `auth.demoAccounts`, listed only while the backend runs static SMS
+/// (never in prod). `role` is "arrendador", "inquilino" or "sin_rentas"; `detail` is ready to show
+/// ("Arrendador · 5 rentas", "Inquilina · Depto 3").
+public struct DemoAccount: Decodable, Sendable, Equatable, Identifiable {
+  public let name: String
+  public let phone: String
+  public let role: String
+  public let detail: String
+
+  public var id: String { phone }
+
+  public init(name: String, phone: String, role: String, detail: String) {
+    self.name = name
+    self.phone = phone
+    self.role = role
+    self.detail = detail
+  }
+}
+
 /// `auth.verifyCode` returns wrong codes as values so the backend can persist the attempt counter.
 public enum VerifyOutcome: Decodable, Sendable, Equatable {
   case signedIn(AuthSuccess)

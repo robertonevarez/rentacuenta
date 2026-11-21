@@ -7,6 +7,9 @@ public protocol RentacuentaAPI: Sendable {
   func requestCode(phone: String) async throws -> CodeRequest
   func verifyCode(phone: String, code: String) async throws -> VerifyOutcome
   func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess
+  /// The seeded demo accounts to sign in with in one tap; empty unless the backend runs static SMS.
+  /// Needs no session.
+  func demoAccounts() -> AsyncThrowingStream<[DemoAccount], Error>
   func logOut(token: String) async throws
   /// Extends the session; queries can't, so the app calls it on launch and on returning to the
   /// foreground. Returns when the session now expires.
@@ -89,6 +92,7 @@ public enum ConvexFunction {
   public static let requestCode = "auth:requestCode"
   public static let verifyCode = "auth:verifyCode"
   public static let completeSignUp = "auth:completeSignUp"
+  public static let demoAccounts = "auth:demoAccounts"
   public static let logOut = "auth:logOut"
   public static let renewSession = "auth:renewSession"
   public static let me = "auth:me"
@@ -157,6 +161,10 @@ public struct ConvexAPI: RentacuentaAPI {
   public func completeSignUp(signupToken: String, name: String) async throws -> AuthSuccess {
     try await transport.mutation(
       ConvexFunction.completeSignUp, args: withDevice(["signupToken": .string(signupToken), "name": .string(name)]))
+  }
+
+  public func demoAccounts() -> AsyncThrowingStream<[DemoAccount], Error> {
+    transport.subscribe(ConvexFunction.demoAccounts, args: [:])
   }
 
   public func logOut(token: String) async throws {

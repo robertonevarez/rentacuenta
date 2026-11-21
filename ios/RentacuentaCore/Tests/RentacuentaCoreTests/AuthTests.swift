@@ -153,7 +153,7 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     api.expireAllSessions()
     #expect(await eventually { model.phase == .signedOut })
     #expect(store.load() == nil)
-    #expect(model.notice == "Tu sesión terminó. Vuelve a entrar.")
+    #expect(model.notice == "Tu sesión terminó. Vuelve a iniciar sesión.")
   }
 
   @Test func staleSavedTokenGoesToLogin() async {
@@ -173,5 +173,128 @@ func makeSession(_ api: FakeAPI, token: String? = nil) -> SessionContext {
     #expect(model.notice == nil)
     #expect(model.me == nil)
     #expect(store.load() == nil)
+  }
+}
+
+@MainActor
+@Suite struct SignInModeTests {
+  @Test func iniciarSesionStopsAtThePhoneWhenThereIsNoAccount() async {
+    let api = FakeAPI(seed: .empty)
+    let vm = PhoneSignInViewModel(api: api, mode: .signIn)
+    vm.phone = "5511112222"
+    #expect(await vm.requestCode() == false)
+    #expect(vm.hasNoAccount)
+    #expect(vm.noAccountMessage == Messages.noAccount)
+    #expect(vm.errorMessage == nil)
+    #expect(!vm.canRequestCode)
+    // A corrected celular asks again.
+    vm.phone = "5511112223"
+    #expect(!vm.hasNoAccount)
+    #expect(vm.noAccountMessage == nil)
+    #expect(vm.canRequestCode)
+  }
+
+  @Test func crearCuentaContinuesInEmpezarWithTheCelularFilledIn() async {
+    let api = FakeAPI(seed: .empty)
+    let signIn = PhoneSignInViewModel(api: api, mode: .signIn)
+    signIn.phone = "5511112222"
+    _ = await signIn.requestCode()
+    #expect(signIn.hasNoAccount)
+
+    let start = PhoneSignInViewModel(api: api, mode: .start, phone: signIn.phone)
+    #expect(start.phone == "5511112222")
+    #expect(await start.requestCode())
+    #expect(start.isNewUser)
+    #expect(!start.hasNoAccount)
+    start.code = FakeAPI.demoCode
+    #expect(await start.verify() == .needsName)
+    start.name = "Ana López"
+    #expect(await start.completeSignUp()?.user.phone == "5511112222")
+  }
+
+  @Test func iniciarSesionSignsAKnownCelularIn() async {
+    let vm = PhoneSignInViewModel(api: FakeAPI(), mode: .signIn)
+    vm.phone = FakeAPI.demoPhone
+    #expect(await vm.requestCode())
+    #expect(!vm.hasNoAccount)
+    vm.code = FakeAPI.demoCode
+    guard case .signedIn(let auth) = await vm.verify() else {
+      Issue.record("expected sign-in")
+      return
+    }
+    #expect(auth.user.name == "Roberto Nevárez")
+  }
+
+  @Test func empezarStillTakesANewCelularToTheNameStep() async {
+    let vm = PhoneSignInViewModel(api: FakeAPI(seed: .empty))
+    #expect(vm.mode == .start)
+    vm.phone = "5511112222"
+    #expect(await vm.requestCode())
+    #expect(vm.isNewUser)
+    #expect(!vm.hasNoAccount)
+    #expect(vm.noAccountMessage == nil)
+  }
+
+  @Test func aPrefilledCelularIsCleanedUp() {
+    let vm = PhoneSignInViewModel(api: FakeAPI(), phone: "55 1234-5678")
+    #expect(vm.phone == "5512345678")
+    #expect(vm.canRequestCode)
+  }
+}
+
+@MainActor
+@Suite struct DemoSignInViewModelTests {
+  @Test func listsTheSeededAccountsCollectorsFirstAndNoOneElse() async {
+    let api = FakeAPI(seed: .tenant)
+    api.addInvite(fromPhone: "5599990000", toPhone: "5587654321")
+    let vm = DemoSignInViewModel(api: api)
+    #expect(vm.accounts == nil)
+    await vm.watch()
+    #expect(
+      vm.accounts == [
+        DemoAccount(name: "María Fernández", phone: "5587654321", role: "arrendador", detail: "Arrendadora · 1 renta"),
+        DemoAccount(name: "Roberto Nevárez", phone: FakeAPI.demoPhone, role: "inquilino", detail: "Inquilino · Casa Coyoacán"),
+      ])
+  }
+
+  @Test func liveSMSListsNothing() async {
+    let vm = DemoSignInViewModel(api: FakeAPI(seed: .both, staticSMS: false))
+    await vm.watch()
+    #expect(vm.accounts == [])
+  }
+
+  @Test func aTapSignsTheAccountIn() async {
+    let api = FakeAPI(seed: .landlordWithLease)
+    let vm = DemoSignInViewModel(api: api)
+    await vm.watch()
+    let account = try! #require(vm.accounts?.first)
+    #expect(account.detail == "Arrendador · 1 renta")
+    guard case .signedIn(let auth) = await vm.signIn(account) else {
+      Issue.record("expected sign-in")
+      return
+    }
+    #expect(auth.user.phone == FakeAPI.demoPhone)
+    #expect(vm.workingPhone == nil)
+    #expect(vm.errorMessage == nil)
+  }
+
+  @Test func anAccountThatNeedsANameGoesToEmpezar() async {
+    let vm = DemoSignInViewModel(api: FakeAPI(seed: .empty))
+    let next = await vm.signIn(DemoAccount(name: "Nadie", phone: "5511112222", role: "sin_rentas", detail: "Sin rentas"))
+    #expect(next == .phoneFlow(.start, phone: "5511112222"))
+  }
+
+  @Test func withoutADemoCodeTheSignInFlowTakesOver() async {
+    let vm = DemoSignInViewModel(api: FakeAPI(staticSMS: false))
+    let next = await vm.signIn(
+      DemoAccount(name: "Roberto Nevárez", phone: FakeAPI.demoPhone, role: "sin_rentas", detail: "Sin rentas"))
+    #expect(next == .phoneFlow(.signIn, phone: FakeAPI.demoPhone))
+  }
+
+  @Test func aFailureShowsTheMessageAndFreesTheRows() async {
+    let vm = DemoSignInViewModel(api: FakeAPI())
+    #expect(await vm.signIn(DemoAccount(name: "X", phone: "123", role: "inquilino", detail: "")) == nil)
+    #expect(vm.errorMessage == Messages.forCode("TELEFONO_INVALIDO"))
+    #expect(!vm.isWorking)
   }
 }

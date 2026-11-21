@@ -51,7 +51,7 @@ One row per person. A user is a landlord, a tenant or both, depending on the dat
 | lastMode | optional "landlord" \| "tenant" | unused, left from the dropped mode switch; old rows may carry it |
 | createdAt | number | |
 
-Indexes: `by_phone [phone]`.
+Indexes: `by_phone [phone]`, `by_seeded [seeded]` (the demo cast for `auth.demoAccounts`).
 
 ### sms_codes
 One row per code sent (or, in static mode, issued).
@@ -491,7 +491,8 @@ One flow for new and returning people (`convex/auth.ts`, `convex/lib/smsCode.ts`
 - `auth.completeSignUp({ signupToken, name })`: within 30 minutes of verification and once only. It creates the user, links any `tenants` rows with that phone (sets `userId`) and returns `{ sessionToken, user }`.
 - **SMS modes** (`SMS_MODE`): `static` (the default, used for the demo) sends nothing, always issues `SMS_STATIC_CODE` (default `123456`) and returns it as `demoCode` (the app does not show it; the code is published on rentacuenta.com and in the submission). `live` is the production intent; no SMS provider is wired up yet, so `requestCode` refuses with `SMS_NO_DISPONIBLE` until one is. With `APP_ENV=prod` the mode is always `live`, whatever `SMS_MODE` says, so prod never accepts the static code or returns `demoCode`. In static mode anyone who knows a phone number can sign in as that person, so static mode is for the demo deployment only.
 - Codes are stored as SHA-256 of `PIN_PEPPER:sms:phone:code` and compared in constant time. The pepper keeps a database export from revealing codes; with 10^6 codes, 5 tries per code and 5 codes per hour, guessing stays impractical.
-- `isNewUser` tells anyone whether a phone has an account. That is accepted for now, as most SMS sign-in flows do the same.
+- `isNewUser` tells anyone whether a phone has an account. That is accepted for now, as most SMS sign-in flows do the same. The app's "Iniciar sesión" uses it to stop at the phone step ("No hay una cuenta con este celular.", then "Crear cuenta"); the code has already been issued by then, and in live mode that SMS is sent.
+- `auth.demoAccounts({})` (query, no session): the seeded demo cast for the app's one-tap "¿Con qué cuenta entras?" picker. It returns `[]` unless the SMS mode is `static`, so never in prod (always `live`) or with `SMS_MODE=live`. In static mode it lists only users with `seeded: true` (index `by_seeded`), never a real sign-up: `Array<{ name, phone, role: "arrendador" | "inquilino" | "sin_rentas", detail }>`, landlords first (any active lease they collect), then tenants (an active lease on a tenant row linked to them), then the rest, each group in seed order (Carlos, then Ana first). `detail` is ready to show: "Arrendador · 5 rentas", "Inquilina · Depto 3" (several units joined with ", "), or "Sin rentas". The role word follows the cast's gender (`convex/lib/demoCast.ts`; the database has none), "Inquilino" for anyone outside it. The app taps through `requestCode` and `verifyCode` with the returned `demoCode`; there is no separate sign-in path.
 
 ### Session tokens
 - 32 random bytes, base64url, returned once. The database stores the SHA-256 hash (`sessions.tokenHash`). The session lasts 180 days from its last use (sliding): a use more than a day after the last renewal sets `expiresAt = now + 180 days`, so a daily user writes the session row at most once a day.
@@ -564,6 +565,7 @@ Random bytes come from `crypto.getRandomValues`, which works inside mutations (v
   - the "Verificado con CoDi" note and the generation date.
 - The lender report leaves out phones, the landlord's name, CLABE and bank, the unit address, declared payments (and declared months), seeded/demo flags, payment ids and tracking keys.
 - Receipts include the text "Este recibo no es un comprobante fiscal (CFDI)."
+- `auth.demoAccounts` lists names and celulares without a session, so it answers only in static SMS mode (never in prod), where anyone who knows a demo phone can already sign in with the fixed code, and only for `seeded` users. Real accounts are never listed in any mode (`convex/auth.test.ts`, "demo accounts").
 
 ---
 
@@ -649,6 +651,7 @@ These numbers were checked with a throwaway calculation using exact fractions. T
 - Every row the seed writes has `seeded: true`. `sessions` has no `seeded` field: the reset finds them through the seeded users.
 - The bank account is fake even on a live deployment, where it reads as ERROR ("No válida", `failureCode: "MODO_PRUEBA"`) so no request goes to the fake client by mistake. For a real stage payment, Carlos registers a real CLABE and the lease is moved to it with `leases.update` (or the seed is changed to use that account).
 - The seed also writes one lender share link for Ana (`label: "Demo"`, `seeded: true`, 30 days from the seed), so `/r/<token>` has real data on dev. `npx convex run demo:links '{}'` prints Ana's tenant page and lender report tokens and URLs (`internal.demo.links`).
+- In static SMS mode the app's "Iniciar sesión" lists this cast through `auth.demoAccounts` (section 6) and signs a tapped account in with the static code, so the demo needs no typing: "Arrendador · 5 rentas" for Carlos, "Inquilina · Depto 3" for Ana (with her real celular when `anaPhone` is set), then Luis, María, Jorge and Sofía.
 - `seed` is idempotent: when the demo phones already belong to seeded users it returns `{ alreadySeeded: true }` and writes nothing. It refuses (throws) when a non-seeded account holds one of the demo phones. `reset` is the way to re-run it.
 - `reset` deletes, in one transaction: every `seeded` row; the demo live charge; every charge of a seeded landlord, with its attempts, payments and declared payments (including ones made during the demo); the rows a seeded user created during the demo (units, tenants, leases, tenant links, bank accounts, share links, invites); the seeded users' sessions and SMS codes; and the seeded users. Tenant rows of other landlords linked to a seeded user are unlinked (`userId` cleared), not deleted. `webhook_events` are kept as a log. It then seeds again.
 
@@ -661,7 +664,8 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: shared
 | Screen | Functions |
 | --- | --- |
-| Sign-in (phone, code, name if new) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
+| Sign-in: Empezar (phone, code, name if new) and Iniciar sesión (phone, code; "Crear cuenta" when `isNewUser`) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
+| Iniciar sesión picker "¿Con qué cuenta entras?" (static SMS only) | `auth.demoAccounts({})` (query, no session): `Array<{ name, phone, role: "arrendador" \| "inquilino" \| "sin_rentas", detail }>`, `[]` unless static SMS (section 6). A tap runs `auth.requestCode`, then `auth.verifyCode` with its `demoCode`; `isNewUser`, `needsName` or no `demoCode` hand over to the phone flow with that celular. The welcome screen subscribes while it shows. |
 | Inicio (home) | `auth.me` (`isLandlord` decides whether Cobros shows; `pendingInvites` for "Te invitan a cobrar" and the tab badge; `sentInvitesPending` keeps the home instead of the choices), `charges.listForTenant()` ("Tu renta": active rentals, and ended ones while a month is still payable), `invites.listMine` ("Invitación enviada" rows for pending invites), and the Cobros functions below when `isLandlord` |
 | Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone, `sentInvitesTotal` for the "Invitaciones enviadas" row), `auth.logOut`; the CLABE section uses `bankAccounts.listMine` when `isLandlord` |
 | App start | `auth.renewSession` (mutation, also on returning to the foreground), `auth.me` (`today`), or `appState.today` (query) |

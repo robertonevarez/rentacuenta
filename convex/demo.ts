@@ -4,6 +4,7 @@ import { internalMutation, internalQuery, type MutationCtx } from "./_generated/
 import { setState, storedToday } from "./lib/appState";
 import { nextNumRef } from "./lib/charges";
 import { newUrlToken, randomBytes, ulidLike } from "./lib/crypto";
+import { DEMO_LANDLORD, DEMO_PHONES, DEMO_TENANTS, type DemoTenantKey } from "./lib/demoCast";
 import { peyMode, publicWebUrl } from "./lib/env";
 import { appError } from "./lib/errors";
 import { GRACE_DAYS, addDays, addMonths, daysBetween, dueDateFor, isValidDate, periodOf } from "./lib/time";
@@ -17,22 +18,13 @@ import { SHARE_CONSENT_TEXT_VERSION, SHARE_LINK_TTL_MS } from "./shareLinks";
  * docs/architecture.md section 7 "Demo seed".
  */
 
-export const DEMO_LANDLORD = { name: "Carlos Ramírez", phone: "5511110001" } as const;
+export { DEMO_LANDLORD, DEMO_PHONES, DEMO_TENANTS, type DemoTenantKey };
+
 export const DEMO_BANK_ACCOUNT = {
   alias: "Cuenta de rentas",
   holderName: "Carlos Ramírez",
   clabe: "012180001234567899",
 } as const;
-
-export const DEMO_TENANTS = {
-  ana: { name: "Ana López", phone: "5522220002", unitLabel: "Depto 3", rentCentavos: 1_250_000 },
-  luis: { name: "Luis Hernández", phone: "5533330003", unitLabel: "Depto 1", rentCentavos: 980_000 },
-  maria: { name: "María Fernández", phone: "5533330004", unitLabel: "Depto 2", rentCentavos: 1_100_000 },
-  jorge: { name: "Jorge Ruiz", phone: "5533330005", unitLabel: "Casa Coyoacán", rentCentavos: 1_500_000 },
-  sofia: { name: "Sofía Torres", phone: "5533330006", unitLabel: "Local 2", rentCentavos: 850_000 },
-} as const;
-
-export type DemoTenantKey = keyof typeof DEMO_TENANTS;
 
 const UNIT_ADDRESSES: Record<DemoTenantKey, string> = {
   ana: "Calle Colima 210, Roma Norte, CDMX",
@@ -41,11 +33,6 @@ const UNIT_ADDRESSES: Record<DemoTenantKey, string> = {
   jorge: "Calle Francisco Sosa 85, Coyoacán, CDMX",
   sofia: "Av. Insurgentes Sur 1520, Del Valle, CDMX",
 };
-
-export const DEMO_PHONES: readonly string[] = [
-  DEMO_LANDLORD.phone,
-  ...Object.values(DEMO_TENANTS).map((t) => t.phone),
-];
 
 /** One month of a plan: `paid` with the day offset from the due date (negative = early), or unpaid. */
 type MonthPlan = { offset: number; paidDaysAfterDue: number | null; demoLive?: boolean };

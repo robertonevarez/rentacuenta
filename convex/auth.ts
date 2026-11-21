@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import { storedToday } from "./lib/appState";
 import { SESSION_TTL_MS, renewSessionFor, requireUser } from "./lib/auth";
 import { constantTimeEqual, newSessionToken, sha256Hex } from "./lib/crypto";
+import { type DemoRole, demoRoleTitle } from "./lib/demoCast";
 import { peyMode, smsMode, smsStaticCode } from "./lib/env";
 import { appError } from "./lib/errors";
 import {
@@ -170,6 +171,59 @@ export const completeSignUp = mutation({
     const sessionToken = await createSession(ctx, userId, args.deviceLabel);
     const user = (await ctx.db.get(userId))!;
     return { sessionToken, user: publicUser(user) };
+  },
+});
+
+/**
+ * The seeded demo cast for the app's "¿Con qué cuenta entras?" picker: landlords first, then
+ * tenants, in seed order. Empty unless SMS runs in static mode, which prod never does: there anyone
+ * who knows a phone can already sign in with the fixed code, so listing the cast reveals nothing a
+ * demo viewer couldn't do. Only users with `seeded: true` are listed, never real sign-ups.
+ */
+export const demoAccounts = query({
+  args: {},
+  handler: async (ctx) => {
+    if (smsMode() !== "static") return [];
+    const users = await ctx.db
+      .query("users")
+      .withIndex("by_seeded", (q) => q.eq("seeded", true))
+      .collect();
+    const accounts = [];
+    for (const user of users) {
+      const collected = (
+        await ctx.db
+          .query("leases")
+          .withIndex("by_landlord", (q) => q.eq("landlordId", user._id))
+          .collect()
+      ).filter((l) => l.status === "active").length;
+      const paidUnits: string[] = [];
+      const tenantRows = await ctx.db
+        .query("tenants")
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .collect();
+      for (const tenant of tenantRows) {
+        const leases = await ctx.db
+          .query("leases")
+          .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+          .collect();
+        for (const lease of leases) {
+          if (lease.status !== "active") continue;
+          const unit = await ctx.db.get(lease.unitId);
+          if (unit) paidUnits.push(unit.label);
+        }
+      }
+      const role: DemoRole = collected > 0 ? "arrendador" : paidUnits.length > 0 ? "inquilino" : "sin_rentas";
+      const detail =
+        role === "arrendador"
+          ? `${demoRoleTitle(user.name, role)} · ${collected} ${collected === 1 ? "renta" : "rentas"}`
+          : role === "inquilino"
+            ? `${demoRoleTitle(user.name, role)} · ${paidUnits.join(", ")}`
+            : "Sin rentas";
+      accounts.push({ name: user.name, phone: user.phone, role, detail });
+    }
+    const order: Record<DemoRole, number> = { arrendador: 0, inquilino: 1, sin_rentas: 2 };
+    // Array.prototype.sort is stable, so seed order (Ana first) holds within a role.
+    return accounts.sort((a, b) => order[a.role] - order[b.role]);
   },
 });
 export const logOut = mutation({

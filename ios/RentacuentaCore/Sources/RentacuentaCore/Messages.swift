@@ -5,7 +5,7 @@ public enum Messages {
 
   public static func forCode(_ code: String) -> String {
     switch code {
-    case "NO_AUTORIZADO": return "Tu sesión terminó. Vuelve a entrar."
+    case "NO_AUTORIZADO": return "Tu sesión terminó. Vuelve a iniciar sesión."
     case "NO_ENCONTRADO": return "No encontramos lo que buscas."
     case "DATOS_INVALIDOS": return "Revisa los datos e intenta de nuevo."
     case "TELEFONO_INVALIDO": return "El celular lleva 10 dígitos."
@@ -45,6 +45,8 @@ public enum Messages {
   public static let codeExpired = "El código venció. Pide uno nuevo."
   public static let tooManyAttempts = "Escribiste mal el código 5 veces. Pide uno nuevo."
   public static let codeResent = "Te mandamos un código nuevo."
+  /// "Iniciar sesión" with a celular that has no account; the phone step then offers "Crear cuenta".
+  public static let noAccount = "No hay una cuenta con este celular."
   /// On the name step, when the verified code is no longer good for creating the account.
   public static let signupExpired = "Pasó mucho tiempo desde el código. Regresa y pide uno nuevo."
   public static let sessionNotSaved =

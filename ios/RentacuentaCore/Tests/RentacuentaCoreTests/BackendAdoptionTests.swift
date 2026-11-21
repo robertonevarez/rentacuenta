@@ -272,7 +272,7 @@ import Testing
     #expect(await eventually { api.renewedTokens.count == 1 })
     api.expireAllSessions()
     #expect(await eventually { model.phase == .signedOut })
-    #expect(model.notice == "Tu sesión terminó. Vuelve a entrar.")
+    #expect(model.notice == "Tu sesión terminó. Vuelve a iniciar sesión.")
 
     // Any other failure is ignored: the next launch or foreground tries again.
     let failing = AppModel(

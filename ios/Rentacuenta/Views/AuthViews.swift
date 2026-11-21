@@ -3,6 +3,11 @@ import SwiftUI
 
 struct WelcomeView: View {
   @Environment(AppModel.self) private var model
+  @State private var demo: DemoSignInViewModel
+
+  init(api: any RentacuentaAPI) {
+    _demo = State(initialValue: DemoSignInViewModel(api: api))
+  }
 
   var body: some View {
     NavigationStack {
@@ -25,11 +30,19 @@ struct WelcomeView: View {
           NavigationLink {
             PhoneSignInView(api: model.api)
           } label: {
-            // After "Tu sesión terminó. Vuelve a entrar." the button says what the notice asks for.
-            Text(model.notice == nil ? "Empezar" : "Entrar").foregroundStyle(Palette.onInk)
+            Text("Empezar").foregroundStyle(Palette.onInk)
           }
           .primaryActionStyle()
           .accessibilityIdentifier("welcome.start")
+
+          // After a forced sign-out the notice says "Vuelve a iniciar sesión", which names this button.
+          NavigationLink {
+            SignInView(demo: demo)
+          } label: {
+            Text("Iniciar sesión").foregroundStyle(Palette.ink)
+          }
+          .secondaryActionStyle()
+          .accessibilityIdentifier("welcome.signIn")
 
           Text("Entra con tu celular. Sin contraseñas.")
             .font(Typography.footnote)
@@ -42,6 +55,8 @@ struct WelcomeView: View {
       .background(alignment: .top) { WelcomeBackdrop().ignoresSafeArea() }
       .canvasBackground()
     }
+    // Loaded with the welcome screen, so "Iniciar sesión" knows at once whether to list accounts.
+    .task { await demo.watch() }
   }
 
   private var headline: some View {
@@ -62,17 +77,106 @@ struct WelcomeView: View {
   }
 }
 
-/// One flow for new and returning people: phone, SMS code, and a name only when the phone is new.
+/// "Iniciar sesión": the demo accounts while the backend lists them (static SMS only), otherwise the
+/// phone flow in sign-in mode.
+struct SignInView: View {
+  @Environment(AppModel.self) private var model
+  let demo: DemoSignInViewModel
+
+  var body: some View {
+    if let accounts = demo.accounts {
+      if accounts.isEmpty {
+        PhoneSignInView(api: model.api, mode: .signIn)
+      } else {
+        DemoAccountsView(demo: demo, accounts: accounts)
+      }
+    } else {
+      LoadingState()
+    }
+  }
+}
+
+/// "¿Con qué cuenta entras?": one tap signs a demo account in; "Otro celular" opens the phone flow.
+struct DemoAccountsView: View {
+  @Environment(AppModel.self) private var model
+  let demo: DemoSignInViewModel
+  let accounts: [DemoAccount]
+  @State private var phoneFlow: PhoneFlowRoute?
+
+  private let title = "¿Con qué cuenta entras?"
+
+  struct PhoneFlowRoute: Hashable {
+    let mode: PhoneSignInViewModel.Mode
+    let phone: String
+  }
+
+  var body: some View {
+    List {
+      Section {
+        ScreenHeader(title: title, message: "Elige una cuenta de la demo.")
+          .canvasBlock()
+      }
+      Section {
+        ForEach(accounts) { account in
+          Button {
+            signIn(account)
+          } label: {
+            AccountRow(
+              name: account.name, detail: account.detail, phone: Phone.display(account.phone),
+              isWorking: demo.workingPhone == account.phone)
+          }
+          .disabled(demo.isWorking)
+          .canvasRows()
+          .accessibilityIdentifier("signin.account.\(account.phone)")
+        }
+        NavigationLink {
+          PhoneSignInView(api: model.api, mode: .signIn)
+        } label: {
+          ChoiceRow(icon: .smartphone, title: "Otro celular", detail: "Te mandamos un código por SMS.")
+        }
+        .navigationLinkIndicatorVisibility(.hidden)
+        .disabled(demo.isWorking)
+        .canvasRows()
+        .accessibilityIdentifier("signin.otherPhone")
+      } footer: {
+        ErrorText(message: demo.errorMessage, identifier: "signin.accounts.error")
+      }
+    }
+    .canvasList()
+    .navigationTitle(title)
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar(removing: .title)
+    .navigationDestination(item: $phoneFlow) { route in
+      PhoneSignInView(api: model.api, mode: route.mode, phone: route.phone)
+    }
+  }
+
+  private func signIn(_ account: DemoAccount) {
+    Task {
+      switch await demo.signIn(account) {
+      case .signedIn(let auth)?: model.didAuthenticate(auth)
+      case .phoneFlow(let mode, let phone)?: phoneFlow = PhoneFlowRoute(mode: mode, phone: phone)
+      case nil: break
+      }
+    }
+  }
+}
+
+/// Phone, SMS code, and a name only when the phone is new. "Empezar" (`.start`) runs it for new and
+/// returning people; "Iniciar sesión" (`.signIn`) stops at the phone step for a celular without an
+/// account and turns its action into "Crear cuenta", which opens Empezar with that celular.
 struct PhoneSignInView: View {
   @Environment(AppModel.self) private var model
   @State private var vm: PhoneSignInViewModel
+  @State private var isCreatingAccount = false
+  private let api: any RentacuentaAPI
 
   enum Step: CaseIterable { case phone, code, name }
 
-  init(api: any RentacuentaAPI) {
-    _vm = State(initialValue: PhoneSignInViewModel(api: api))
+  init(api: any RentacuentaAPI, mode: PhoneSignInViewModel.Mode = .start, phone: String = "") {
+    self.api = api
+    _vm = State(initialValue: PhoneSignInViewModel(api: api, mode: mode, phone: phone))
   }
-
   var body: some View {
     @Bindable var vm = vm
     QuestionFlow(steps: Step.allCases) { step, next in
@@ -80,8 +184,9 @@ struct PhoneSignInView: View {
       case .phone:
         QuestionStep(
           title: "¿Cuál es tu celular?", message: "Te mandamos un código por SMS para entrar.",
-          actionTitle: "Enviar código", isLoading: vm.isWorking, canContinue: vm.canRequestCode,
-          identifier: "signin.phone.next", action: { requestCode(then: next) }
+          actionTitle: vm.hasNoAccount ? "Crear cuenta" : "Enviar código", isLoading: vm.isWorking,
+          canContinue: vm.hasNoAccount || vm.canRequestCode, identifier: "signin.phone.next",
+          action: { if vm.hasNoAccount { isCreatingAccount = true } else { requestCode(then: next) } }
         ) { focus in
           TextField("Celular", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
             .keyboardType(.numberPad)
@@ -90,11 +195,15 @@ struct PhoneSignInView: View {
             .accessibilityIdentifier("signin.phone")
         } footer: {
           FooterStack {
+            if let noAccount = vm.noAccountMessage { HelpText(noAccount).accessibilityIdentifier("signin.noAccount") }
             ErrorText(message: vm.phoneHint, identifier: "signin.phoneHint")
             ErrorText(message: vm.errorMessage, identifier: "signin.error")
           }
         }
         .onAppear { vm.clearError() }
+        .navigationDestination(isPresented: $isCreatingAccount) {
+          PhoneSignInView(api: api, mode: .start, phone: vm.phone)
+        }
       case .code:
         QuestionStep(
           title: "¿Cuál es el código?", message: "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",

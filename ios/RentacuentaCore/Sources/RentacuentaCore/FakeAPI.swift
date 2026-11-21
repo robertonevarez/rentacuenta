@@ -24,6 +24,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var id: String
     var phone: String
     var name: String
+    /// Created by the seed, like the backend's `seeded` users: listed by `demoAccounts`.
+    var seeded = false
+    /// For the role word in `demoAccounts` ("Arrendadora", "Inquilina").
+    var feminine = false
   }
 
   struct Lease {
@@ -132,6 +136,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private let latency: Duration
   private let fakePey: Bool
   private let attemptActivationDelay: Duration?
+  private let staticSMS: Bool
   /// How long a CoDi request stays open once pending, as Pey's 10 minutes.
   public static let attemptLifetime: TimeInterval = 600
 
@@ -141,19 +146,23 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   ///   - fakePey: what `me` reports as `fakePey`, which lets the payment sheets offer "Simular pago".
   ///   - attemptActivationDelay: how long a new CoDi request stays `created` before turning `pending`;
   ///     nil keeps it `created`.
+  ///   - staticSMS: the backend's static SMS mode: `requestCode` returns `demoCode` and
+  ///     `demoAccounts` lists the seeded users. Off, it acts like live SMS (no code returned, no accounts).
   public init(
     seed: Seed = .landlord,
     now: @escaping @Sendable () -> Date = { Date() },
     bankActivationDelay: Duration? = .seconds(2),
     latency: Duration = .zero,
     fakePey: Bool = true,
-    attemptActivationDelay: Duration? = .milliseconds(300)
+    attemptActivationDelay: Duration? = .milliseconds(300),
+    staticSMS: Bool = true
   ) {
     self.now = now
     self.bankActivationDelay = bankActivationDelay
     self.latency = latency
     self.fakePey = fakePey
     self.attemptActivationDelay = attemptActivationDelay
+    self.staticSMS = staticSMS
     applySeed(seed)
   }
 
@@ -227,7 +236,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     return try await mutate { state in
       guard Phone.isValid(phone) else { throw APIError.app(code: "TELEFONO_INVALIDO") }
       state.codeAttempts[phone] = 0
-      return CodeRequest(isNewUser: !state.users.contains { $0.phone == phone }, demoCode: Self.demoCode)
+      return CodeRequest(isNewUser: !state.users.contains { $0.phone == phone }, demoCode: staticSMS ? Self.demoCode : nil)
     }
   }
 
@@ -275,6 +284,34 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
+  /// \`auth.demoAccounts\`: the seeded users while SMS is static (\`staticSMS\`), collectors first.
+  public func demoAccounts() -> AsyncThrowingStream<[DemoAccount], Error> {
+    let accounts: [DemoAccount] = staticSMS ? locked { Self.demoAccounts(in: $0) } : []
+    return AsyncThrowingStream { continuation in
+      continuation.yield(accounts)
+      continuation.finish()
+    }
+  }
+
+  private static func demoAccounts(in state: State) -> [DemoAccount] {
+    let accounts = state.users.filter(\.seeded).map { user -> (rank: Int, account: DemoAccount) in
+      let collected = state.leases.filter { $0.landlordId == user.id && $0.status == "active" }.count
+      let paidUnits = state.leases.filter { lease in
+        lease.status == "active"
+          && state.tenants.contains { $0.item.id == lease.tenantId && $0.item.phone == user.phone }
+      }.compactMap { lease in state.units.first { $0.item.id == lease.unitId }?.item.label }
+      let (rank, role, detail): (Int, String, String) =
+        if collected > 0 {
+          (0, "arrendador", "\(user.feminine ? "Arrendadora" : "Arrendador") · \(collected) \(collected == 1 ? "renta" : "rentas")")
+        } else if !paidUnits.isEmpty {
+          (1, "inquilino", "\(user.feminine ? "Inquilina" : "Inquilino") · \(paidUnits.joined(separator: ", "))")
+        } else {
+          (2, "sin_rentas", "Sin rentas")
+        }
+      return (rank, DemoAccount(name: user.name, phone: user.phone, role: role, detail: detail))
+    }
+    return accounts.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element.account)
+  }
   public func logOut(token: String) async throws {
     try await mutate { state in _ = state.sessions.removeValue(forKey: token) }
   }
@@ -1357,7 +1394,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     let today = today()
     let dueDay = MXDate.day(of: now())
     locked { state in
-      let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez")
+      let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez", seeded: true)
       state.users.append(roberto)
       if seed == .landlordWithLease || seed == .both {
         Self.seedRental(
@@ -1366,7 +1403,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           dueDay: dueDay, today: today)
       }
       if seed == .tenant || seed == .both {
-        let maria = User(id: state.newId("users"), phone: "5587654321", name: "María Fernández")
+        let maria = User(id: state.newId("users"), phone: "5587654321", name: "María Fernández", seeded: true, feminine: true)
         state.users.append(maria)
         Self.seedRental(
           in: &state, landlord: maria, accountAlias: "Rentas", leaseId: "leases_paying", unitLabel: "Casa Coyoacán",

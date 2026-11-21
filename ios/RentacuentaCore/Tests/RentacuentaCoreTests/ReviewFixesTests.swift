@@ -165,7 +165,7 @@ import Testing
     #expect(model.phase == .signedIn)
     model.handle(APIError.app(code: APIError.unauthorizedCode), token: model.token)
     #expect(model.phase == .signedOut)
-    #expect(model.notice == "Tu sesión terminó. Vuelve a entrar.")
+    #expect(model.notice == "Tu sesión terminó. Vuelve a iniciar sesión.")
   }
 
   @Test func aSessionThatCantBeSavedStillSignsInAndSaysSo() {
