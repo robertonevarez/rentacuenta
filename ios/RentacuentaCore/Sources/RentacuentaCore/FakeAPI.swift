@@ -334,13 +334,16 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
           period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
           paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-          latestAttempt: Self.latestAttempt(of: charge.id, in: state))
+          latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended")
       }
       let mine = state.charges.filter { $0.landlordId == user.id }
       let rows = mine.filter { $0.period == period }.compactMap(row)
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
-      let active = Set(state.leases.filter { $0.status == "active" }.map(\.id))
-      let overdue = mine.filter { $0.period < period && $0.status != .paid && active.contains($0.leaseId) }
+      // As the backend: every earlier unpaid month the tenant can still pay, ended rentals included.
+      let overdue = mine.filter { charge in
+        charge.period < period && charge.status != .paid
+          && state.leases.first { $0.id == charge.leaseId }?.allowsPayment(of: charge) == true
+      }
         .compactMap(row)
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
       return ChargesPage(today: today, period: period, rows: rows, overdue: overdue)
@@ -716,19 +719,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   public func endLease(id: String, endDate: String) {
     locked { state in
       guard let i = state.leases.firstIndex(where: { $0.id == id && $0.status == "active" }) else { return }
-      state.leases[i].status = "ended"
       state.leases[i].endDate = endDate
-      let lease = state.leases[i]
-      if let u = state.units.firstIndex(where: { $0.item.id == lease.unitId }) {
-        let unit = state.units[u].item
-        state.units[u].item = UnitItem(id: unit.id, label: unit.label, address: unit.address, archived: unit.archived)
-      }
-      if let t = state.tenants.firstIndex(where: { $0.item.id == lease.tenantId }) {
-        let tenant = state.tenants[t].item
-        state.tenants[t].item = TenantItem(
-          id: tenant.id, name: tenant.name, phone: tenant.phone, hasAccount: tenant.hasAccount,
-          activeLeaseIds: tenant.activeLeaseIds.filter { $0 != id })
-      }
+      Self.markEnded(index: i, in: &state)
     }
     notify()
   }
@@ -1085,10 +1077,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         tenantName: state.tenants.first { $0.item.id == lease.tenantId }?.item.name ?? "", period: charge.period,
         dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
         paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-        latestAttempt: Self.latestAttempt(of: charge.id, in: state))
+        latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended")
       let late = MXDate.days(from: charge.dueDate, to: charge.paidDate ?? today)
       return ChargeDetail(
-        row: row, leaseActive: true, graceEndDate: MXDate.adding(days: 3, to: charge.dueDate),
+        row: row, leaseActive: lease.status == "active", graceEndDate: MXDate.adding(days: 3, to: charge.dueDate),
         daysLate: late > 0 ? late : nil,
         declared: charge.paidVia == "declared" ? state.declarations[charge.id] : nil)
     }
@@ -1191,6 +1183,117 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       state.tenants[t].item = TenantItem(
         id: current.id, name: newName, phone: newPhone, hasAccount: state.users.contains { $0.phone == newPhone },
         activeLeaseIds: current.activeLeaseIds)
+    }
+  }
+
+  public func updateLease(token: String, leaseId: String, changes: LeaseChanges) async throws {
+    let today = today()
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let i = state.leases.firstIndex(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      var lease = state.leases[i]
+      guard lease.status == "active" else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      let rent = changes.rentCentavos ?? lease.rentCentavos
+      let dueDay = changes.dueDay ?? lease.dueDay
+      guard rent > 0, (1...31).contains(dueDay) else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      if let accountId = changes.bankAccountId {
+        guard let account = state.accounts.first(where: { $0.item.id == accountId && $0.landlordId == user.id }) else {
+          throw APIError.app(code: "NO_ENCONTRADO")
+        }
+        try self.checkAccount(account.item, rentCentavos: rent)
+      } else if rent != lease.rentCentavos, !fakePey,
+        state.accounts.first(where: { $0.item.id == lease.bankAccountId })?.item.isPeyTestAccount == true, rent != 1
+      {
+        // As the backend: the current account may have failed since, but the test-CLABE rule still holds.
+        throw APIError.app(code: "CLABE_DE_PRUEBA")
+      }
+      lease.rentCentavos = rent
+      lease.dueDay = dueDay
+      lease.bankAccountId = changes.bankAccountId ?? lease.bankAccountId
+      state.leases[i] = lease
+      Self.syncCurrentCharge(lease, in: &state, today: today)
+    }
+  }
+
+  public func endLease(token: String, leaseId: String, endDate: String) async throws {
+    let today = today()
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let i = state.leases.firstIndex(where: { $0.id == leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      guard MXDate.date(from: endDate) != nil, endDate >= state.leases[i].startDate else {
+        throw APIError.app(code: "DATOS_INVALIDOS")
+      }
+      state.leases[i].endDate = endDate
+      if endDate <= today {
+        Self.markEnded(index: i, in: &state)
+        state.tenantLinks.removeValue(forKey: leaseId)
+      }
+      let after = state.charges.filter { $0.leaseId == leaseId && $0.dueDate > endDate }
+      for charge in after where Self.isUntouched(charge, in: state, today: today) {
+        Self.removeCharge(charge.id, in: &state)
+      }
+    }
+  }
+
+  /// `isChargeEditable`: unpaid, not late, and no request created or pending.
+  private static func isEditable(_ charge: Charge, in state: State, today: String) -> Bool {
+    let status = effectiveStatus(charge, today: today)
+    guard status == .scheduled || status == .expired else { return false }
+    return !state.attempts.contains { $0.chargeId == charge.id && ($0.status == .created || $0.status == .pending) }
+  }
+
+  /// `removeChargeIfUntouched`: editable and never declared, so deleting it loses no history.
+  private static func isUntouched(_ charge: Charge, in state: State, today: String) -> Bool {
+    isEditable(charge, in: state, today: today) && state.declarations[charge.id] == nil
+  }
+
+  private static func removeCharge(_ id: String, in state: inout State) {
+    state.charges.removeAll { $0.id == id }
+    state.attempts.removeAll { $0.chargeId == id }
+  }
+
+  /// `syncCurrentCharge`: this month's charge follows the lease's terms while it is editable, goes
+  /// when the lease no longer covers the month, and appears when it now does.
+  private static func syncCurrentCharge(_ lease: Lease, in state: inout State, today: String) {
+    let period = MXDate.period(of: today)
+    let due = MXDate.dueDate(period: period, dueDay: lease.dueDay)
+    let covers = lease.status == "active" && due >= lease.startDate && (lease.endDate.map { due <= $0 } ?? true)
+    guard let c = state.charges.firstIndex(where: { $0.leaseId == lease.id && $0.period == period }) else {
+      if covers {
+        state.charges.append(
+          Charge(
+            id: state.newId("charges"), leaseId: lease.id, landlordId: lease.landlordId, period: period, dueDate: due,
+            amountCentavos: lease.rentCentavos, status: .scheduled))
+      }
+      return
+    }
+    let charge = state.charges[c]
+    if !covers {
+      if isUntouched(charge, in: state, today: today) { removeCharge(charge.id, in: &state) }
+      return
+    }
+    guard isEditable(charge, in: state, today: today) else { return }
+    state.charges[c].dueDate = due
+    state.charges[c].amountCentavos = lease.rentCentavos
+  }
+
+  /// The lease ends now: its unit is free again and the tenant keeps it as history.
+  private static func markEnded(index i: Int, in state: inout State) {
+    state.leases[i].status = "ended"
+    let lease = state.leases[i]
+    if let u = state.units.firstIndex(where: { $0.item.id == lease.unitId }) {
+      let unit = state.units[u].item
+      state.units[u].item = UnitItem(id: unit.id, label: unit.label, address: unit.address, archived: unit.archived)
+    }
+    if let t = state.tenants.firstIndex(where: { $0.item.id == lease.tenantId }) {
+      let tenant = state.tenants[t].item
+      state.tenants[t].item = TenantItem(
+        id: tenant.id, name: tenant.name, phone: tenant.phone, hasAccount: tenant.hasAccount,
+        activeLeaseIds: tenant.activeLeaseIds.filter { $0 != lease.id })
     }
   }
 

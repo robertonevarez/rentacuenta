@@ -669,7 +669,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### iOS: collecting rent
 | Screen | Functions |
 | --- | --- |
-| Cobros (in Inicio) | `charges.listForLandlord({ period })`: `{ today, period, rows, overdue }`. `rows` are the month's charges with unit, tenant name, amount, status badge and the latest attempt status; `overdue` has the same shape and lists unpaid charges of active leases from earlier months, oldest due date first (always present, empty when none). No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
+| Cobros (in Inicio) | `charges.listForLandlord({ period })`: `{ today, period, rows, overdue }`. `rows` are the month's charges with unit, tenant name, amount, status badge, the latest attempt status and `leaseEnded: boolean` (the lease's status is `ended`); `overdue` has the same shape and lists the unpaid charges from earlier months that the tenant can still pay (`leaseAllowsPayment`: the lease is active, or ended with the charge due on or before its end date, the same rule as `payments.pagarPush`), oldest due date first (always present, empty when none). The app shows an ended lease's row as "Depto 3 · octubre · renta terminada"; the month's total and bar still count only `rows`. No score. Also `leases.list` and `bankAccounts.listMine` for setup, upcoming rentals and the failed-CLABE alert. |
 | Rentas | `leases.list` (with tenant phone and account alias), `units.list` (free units), `charges.listForTenant()` (rentals you pay) |
 | Rental detail | a rental you pay: `charges.listForTenant()`; one you collect: `leases.list` (the lease), `charges.listForLease({ leaseId })`: the lease's last 12 charges, newest first, for the twelve-month strip and payment list |
 | Nueva renta | `units.list`, `tenants.list`, `bankAccounts.listMine`; on save `units.create` and `tenants.create` when new, then `leases.create` |
@@ -677,6 +677,8 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Charge detail | `charges.getForLandlord` (with the active declaration), `declared.declare`, `declared.undo`, `receipts.get` |
 | Properties / units | `units.list`, `units.create`, `units.update`, `units.archive` |
 | Tenants and leases | `tenants.list`, `tenants.create`, `tenants.update` (name, celular), `leases.create` (also creates the tenant link and the current charge), `leases.update`, `leases.end`, `leases.getForLandlord` |
+| Editar renta (rental detail, active lease) | `leases.update({ leaseId, rentCentavos?, dueDay?, bankAccountId? })` with only the changed fields; `bankAccounts.listMine` (the account question appears only when another usable CLABE exists) and `charges.listForLease` (the note on what happens to this month's charge, section 3). `CLABE_DE_PRUEBA` shows on the account step, or the rent step without one; `CUENTA_NO_VALIDA` on the account step. |
+| Terminar renta (rental detail, active lease) | `leases.end({ leaseId, endDate })`. The app offers today or later (or the start date of a lease that hasn't begun) and confirms first: unpaid months due after the end date are removed, earlier ones stay payable, and ending today revokes the tenant link. |
 | Tenant link | `tenantLinks.getForLease` (returns the URL), `tenantLinks.regenerate` ("Generar nuevo enlace") |
 | CLABE | `bankAccounts.listMine`, `bankAccounts.register({ alias, holderName, clabe, entity })` (mutation that schedules the Pey action), `bankAccounts.setDefault` (not built yet: `bank_accounts` has no default field, so the lease form picks the account explicitly) |
 | Invites received | `invites.listForMe`, `invites.accept({ inviteId, bankAccountId })`, `invites.decline` |
@@ -695,7 +697,7 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 ### Payment API shapes (milestone 2, as built)
 Types are TypeScript as returned over the wire. `?` fields are omitted when unset. Ids are strings; numbers are JSON numbers (decode as `Double`).
 
-`LatestAttempt = { _id: Id<"payment_attempts">, kind: "push" | "qr", status: "created" | "pending" | "paid" | "expired" | "failed", expiresAt?: number } | null`: the newest attempt of the charge (any kind). It is on every charge row of `charges.listForLandlord` (`rows[]` and `overdue[]`), `charges.listForLease` (each item) and `charges.listForTenant` (each `charges[]` item). `expiresAt` is set once Pey accepted the request.
+`LatestAttempt = { _id: Id<"payment_attempts">, kind: "push" | "qr", status: "created" | "pending" | "paid" | "expired" | "failed", expiresAt?: number } | null`: the newest attempt of the charge (any kind). It is on every charge row of `charges.listForLandlord` (`rows[]` and `overdue[]`, which also carry `leaseEnded: boolean`), `charges.listForLease` (each item) and `charges.listForTenant` (each `charges[]` item). `expiresAt` is set once Pey accepted the request.
 
 | Function | Args | Returns |
 | --- | --- | --- |

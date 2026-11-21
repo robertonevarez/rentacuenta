@@ -183,6 +183,8 @@ struct RentalDetailView: View {
   @State private var paymentTarget: PaymentTarget?
   @State private var receiptURL: URL?
   @State private var editTenant: LeaseItem?
+  @State private var editRental: LeaseItem?
+  @State private var endRental: LeaseItem?
   @State private var confirmNewLink = false
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
@@ -216,10 +218,27 @@ struct RentalDetailView: View {
             LabeledContent("Llega a", value: lease.bankAccountAlias).canvasRows()
           }
           LabeledContent("Desde", value: MXDate.short(lease.startDate)).canvasRows()
+          if let endDate = lease.endDate {
+            LabeledContent(lease.status == "active" ? "Termina" : "Terminó", value: MXDate.short(endDate))
+              .accessibilityIdentifier("rental.endDate")
+              .canvasRows()
+          }
+          if vm.canEditLease {
+            Button("Editar renta") { editRental = lease }
+              .buttonFont()
+              .accessibilityIdentifier("rental.editLease")
+              .canvasRows()
+          }
           Button("Editar inquilino") { editTenant = lease }
             .buttonFont()
             .accessibilityIdentifier("rental.editTenant")
             .canvasRows()
+          if vm.canEditLease {
+            Button("Terminar renta", role: .destructive) { endRental = lease }
+              .buttonFont()
+              .accessibilityIdentifier("rental.end")
+              .canvasRows()
+          }
         }
       } else if let rental = vm.paidRental {
         detail {
@@ -254,6 +273,12 @@ struct RentalDetailView: View {
     }
     .sheet(item: $editTenant) { lease in
       EditTenantView(session: session, lease: lease, ownPhone: model.me?.user.phone)
+    }
+    .sheet(item: $editRental) { lease in
+      EditRentalView(session: session, lease: lease)
+    }
+    .sheet(item: $endRental) { lease in
+      EndRentalView(session: session, lease: lease)
     }
     .quickLookPreview($receiptURL)
     .task { vm.start() }

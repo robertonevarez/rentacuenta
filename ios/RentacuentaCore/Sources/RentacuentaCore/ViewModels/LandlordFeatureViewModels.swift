@@ -186,6 +186,13 @@ public final class ChargeDetailViewModel {
       phone: lease.tenantPhone, unitLabel: row.unitLabel, latestAttempt: row.latestAttempt)
   }
 
+  /// Why "Cobrar ahora" is missing on an unpaid month of a rental that ended.
+  public var leaseEndedNote: String? {
+    guard let detail, !detail.isPaid, !detail.leaseActive else { return nil }
+    if let end = lease?.endDate, detail.row.dueDate > end { return "La renta terminó antes de que venciera este mes." }
+    return "La renta terminó. Tu inquilino todavía puede pagar este mes con CoDi."
+  }
+
   public var isPaidWithCoDi: Bool { (detail?.isPaid ?? false) && !(detail?.isDeclared ?? false) }
 
   /// "Pagado el 3 nov", "4 días tarde", "Vence el 5 dic", for the status line.

@@ -72,6 +72,9 @@ struct ChargeDetailView: View {
           identifier: "charge.summary"
         )
         .canvasBlock()
+        if let note = vm.leaseEndedNote {
+          HelpText(note).accessibilityIdentifier("charge.leaseEnded").canvasBlock()
+        }
       }
       if let declaration = vm.detail?.declared {
         declarationSection(declaration)

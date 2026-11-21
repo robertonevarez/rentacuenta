@@ -191,11 +191,13 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
   public let paidDate: String?
   public let badge: String
   public let latestAttempt: AttemptSummary?
+  /// The rental ended; Cobros still lists its unpaid months due by the end date, which the tenant can pay.
+  public let leaseEnded: Bool
 
   public init(
     id: String, leaseId: String, unitLabel: String, tenantName: String, period: String, dueDate: String,
     amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil, paidDate: String? = nil,
-    badge: String? = nil, latestAttempt: AttemptSummary? = nil
+    badge: String? = nil, latestAttempt: AttemptSummary? = nil, leaseEnded: Bool = false
   ) {
     self.id = id
     self.leaseId = leaseId
@@ -209,11 +211,12 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
     self.paidDate = paidDate
     self.badge = badge ?? Badge(status: status, paidVia: paidVia).label
     self.latestAttempt = latestAttempt
+    self.leaseEnded = leaseEnded
   }
 
   enum CodingKeys: String, CodingKey {
     case id = "_id", leaseId, unitLabel, tenantName, period, dueDate, amountCentavos, status, paidVia, paidDate,
-      badge, latestAttempt
+      badge, latestAttempt, leaseEnded
   }
 
   public init(from decoder: Decoder) throws {
@@ -230,6 +233,7 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
     paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
     badge = try c.decodeIfPresent(String.self, forKey: .badge) ?? Badge(status: status, paidVia: paidVia).label
     latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
+    leaseEnded = try c.decodeIfPresent(Bool.self, forKey: .leaseEnded) ?? false
   }
 
   public var badgeKind: Badge { Badge(status: status, paidVia: paidVia) }
@@ -239,7 +243,8 @@ public struct ChargesPage: Decodable, Sendable, Equatable {
   public let today: String
   public let period: String
   public let rows: [ChargeRow]
-  /// Unpaid charges from earlier months on active leases, earliest due date first.
+  /// Unpaid charges from earlier months the tenant can still pay (active leases, or ended ones with
+  /// the charge due by the end date), earliest due date first.
   public let overdue: [ChargeRow]
 
   public init(today: String, period: String, rows: [ChargeRow], overdue: [ChargeRow] = []) {
@@ -627,6 +632,21 @@ public struct NewLease: Sendable, Equatable {
     self.dueDay = dueDay
     self.startDate = startDate
   }
+}
+
+/// What "Editar renta" changes on a lease (`leases.update`); nil leaves the field as it is.
+public struct LeaseChanges: Sendable, Equatable {
+  public var rentCentavos: Int?
+  public var dueDay: Int?
+  public var bankAccountId: String?
+
+  public init(rentCentavos: Int? = nil, dueDay: Int? = nil, bankAccountId: String? = nil) {
+    self.rentCentavos = rentCentavos
+    self.dueDay = dueDay
+    self.bankAccountId = bankAccountId
+  }
+
+  public var isEmpty: Bool { rentCentavos == nil && dueDay == nil && bankAccountId == nil }
 }
 
 public struct NewBankAccount: Sendable, Equatable {

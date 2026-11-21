@@ -76,6 +76,12 @@ public protocol RentacuentaAPI: Sendable {
   func regenerateTenantLink(token: String, leaseId: String) async throws -> TenantLink
   /// Changes the name and/or celular of a tenant; nil leaves the field as it is.
   func updateTenant(token: String, tenantId: String, name: String?, phone: String?) async throws
+
+  /// "Editar renta": changes an active lease's rent, pay day or account. This month's charge follows
+  /// while it is unpaid, not late and has no CoDi request in progress.
+  func updateLease(token: String, leaseId: String, changes: LeaseChanges) async throws
+  /// "Terminar renta": a date today or earlier ends the lease now; a later one keeps it running until then.
+  func endLease(token: String, leaseId: String, endDate: String) async throws
 }
 
 /// Convex function names, from docs/architecture.md section 8.
@@ -120,6 +126,8 @@ public enum ConvexFunction {
   public static let tenantLinksGetForLease = "tenantLinks:getForLease"
   public static let tenantLinksRegenerate = "tenantLinks:regenerate"
   public static let tenantsUpdate = "tenants:update"
+  public static let leasesUpdate = "leases:update"
+  public static let leasesEnd = "leases:end"
 }
 
 public struct ConvexAPI: RentacuentaAPI {
@@ -366,5 +374,19 @@ public struct ConvexAPI: RentacuentaAPI {
     if let name { args["name"] = .string(name) }
     if let phone { args["phone"] = .string(phone) }
     let _: WireNull? = try await transport.mutation(ConvexFunction.tenantsUpdate, args: args)
+  }
+
+  public func updateLease(token: String, leaseId: String, changes: LeaseChanges) async throws {
+    var args: WireArgs = ["sessionToken": .string(token), "leaseId": .string(leaseId)]
+    if let rent = changes.rentCentavos { args["rentCentavos"] = .number(Double(rent)) }
+    if let dueDay = changes.dueDay { args["dueDay"] = .number(Double(dueDay)) }
+    if let accountId = changes.bankAccountId { args["bankAccountId"] = .string(accountId) }
+    let _: WireNull? = try await transport.mutation(ConvexFunction.leasesUpdate, args: args)
+  }
+
+  public func endLease(token: String, leaseId: String, endDate: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.leasesEnd,
+      args: ["sessionToken": .string(token), "leaseId": .string(leaseId), "endDate": .string(endDate)])
   }
 }

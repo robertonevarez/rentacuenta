@@ -43,8 +43,10 @@ async function projectRow(ctx: QueryCtx, charge: Doc<"charges">) {
       paidDate: charge.paidDate,
       badge: badgeFor(charge),
       latestAttempt,
+      leaseEnded: lease?.status === "ended",
     },
     leaseActive: lease?.status === "active",
+    tenantCanPay: lease !== null && leaseAllowsPayment(lease, charge),
   };
 }
 
@@ -57,8 +59,9 @@ const UNPAID_STATUSES = ["scheduled", "sent", "expired", "late"] as const;
 
 /**
  * Landlord home ("Cobros"). `rows` is the shown month only (its totals are computed from them);
- * `overdue` is every unpaid charge of an active lease from an earlier month, oldest first.
- * Never includes score data.
+ * `overdue` is every unpaid charge from an earlier month the tenant can still pay (`leaseAllowsPayment`:
+ * the lease is active, or ended with the charge due by its end date), oldest first. `leaseEnded` on a
+ * row lets the app say the rental ended. Never includes score data.
  */
 export const listForLandlord = query({
   args: { sessionToken: v.string(), period: v.optional(v.string()) },
@@ -85,7 +88,7 @@ export const listForLandlord = query({
       );
     }
     const overdue = (await Promise.all(earlier.map((c) => projectRow(ctx, c))))
-      .filter((r) => r.leaseActive)
+      .filter((r) => r.tenantCanPay)
       .map((r) => r.row);
     overdue.sort(byDueThenUnit);
     return { today, period, rows, overdue };

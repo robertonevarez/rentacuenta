@@ -150,6 +150,9 @@ public final class RentalDetailViewModel {
     return paidRental?.isActive == true
   }
 
+  /// "Editar renta" and "Terminar renta": only the landlord, only while the rental runs.
+  public var canEditLease: Bool { lease?.status == "active" }
+
   /// The charge the "Cobrar ahora" or "Pagar" block leads with: the earliest unpaid one that can be
   /// collected (the rental runs) or paid (the backend says it is payable, even after the rental ended).
   public var dueCharge: LeaseCharge? {

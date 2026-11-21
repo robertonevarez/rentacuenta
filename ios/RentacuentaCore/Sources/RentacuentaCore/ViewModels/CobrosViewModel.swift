@@ -129,7 +129,9 @@ public final class CobrosViewModel {
     detail(for: row, today: today, period: nil)
   }
 
-  /// A row from a month other than `period` names its month: "Depto 3 · octubre · 4 días tarde".
+  /// A row from a month other than `period` names its month: "Depto 3 · octubre · 4 días tarde". An
+  /// unpaid month of a rental that ended says so instead of its due date: "Depto 3 · octubre · renta
+  /// terminada" (the tenant can still pay it, and it is never marked late).
   public static func detail(for row: ChargeRow, today: String, period: String?) -> RowDetail {
     let label = period.map { $0 == row.period ? row.unitLabel : "\(row.unitLabel) · \(MXDate.monthName(row.period))" }
       ?? row.unitLabel
@@ -138,6 +140,7 @@ public final class CobrosViewModel {
       // Same wording as the badge, "Pagado · sin CoDi".
       return RowDetail(text: "\(label) · \(when)\(row.paidVia == "declared" ? " · sin CoDi" : "")", isLate: false)
     }
+    if row.leaseEnded { return RowDetail(text: "\(label) · renta terminada", isLate: false) }
     let days = MXDate.days(from: row.dueDate, to: today)
     // An expired CoDi request is still inside the grace period; only "late" is overdue.
     if row.status == .late {

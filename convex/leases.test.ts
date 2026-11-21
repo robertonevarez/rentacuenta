@@ -199,7 +199,7 @@ describe("updating a lease", () => {
 });
 
 describe("Cobros", () => {
-  test("earlier unpaid charges of active leases are listed as overdue, oldest first", async () => {
+  test("earlier unpaid charges are listed as overdue, oldest first, and stay once the lease ends", async () => {
     const t = setup();
     const a = await landlordWithLease(t, { dueDay: 5 });
     const tok = { sessionToken: a.landlord.token };
@@ -221,14 +221,52 @@ describe("Cobros", () => {
     const cobros = await t.query(api.charges.listForLandlord, tok);
     expect(cobros.period).toBe("2026-12");
     expect(cobros.rows.map((r) => r.period)).toEqual(["2026-12"]);
-    expect(cobros.overdue.map((r) => [r.period, r.badge])).toEqual([
-      ["2026-09", "Atrasado"],
-      ["2026-11", "Atrasado"],
+    expect(cobros.overdue.map((r) => [r.period, r.badge, r.leaseEnded])).toEqual([
+      ["2026-09", "Atrasado", false],
+      ["2026-11", "Atrasado", false],
     ]);
     expect(Object.keys(cobros.overdue[1]).sort()).toEqual(Object.keys(cobros.rows[0]).sort());
 
+    // Both were due before the end date, so the tenant can still pay them; December's is dropped.
     await t.mutation(api.leases.end, { ...tok, leaseId: a.leaseId, endDate: "2026-12-01" });
-    expect((await t.query(api.charges.listForLandlord, tok)).overdue).toEqual([]);
+    const ended = await t.query(api.charges.listForLandlord, tok);
+    expect(ended.rows).toEqual([]);
+    expect(ended.overdue.map((r) => [r.period, r.leaseEnded])).toEqual([
+      ["2026-09", true],
+      ["2026-11", true],
+    ]);
+  });
+
+  test("an ended lease keeps only the unpaid months due by its end date in overdue, as the tenant can pay", async () => {
+    const t = setup();
+    const a = await landlordWithLease(t, { dueDay: 5 });
+    const tok = { sessionToken: a.landlord.token };
+    const [nov] = await chargesFor(t, a.leaseId);
+    const [sep, oct] = await t.run(async (ctx) => {
+      const base = { leaseId: nov.leaseId, landlordId: nov.landlordId, tenantId: nov.tenantId, amountCentavos: 1 };
+      const ids = [];
+      for (const [period, numRef] of [
+        ["2026-09", "91"],
+        ["2026-10", "92"],
+      ] as const) {
+        const dueDate = `${period}-05`;
+        ids.push(
+          await ctx.db.insert("charges", { ...base, period, dueDate, graceEndDate: dueDate, numRef, status: "scheduled" }),
+        );
+      }
+      return ids;
+    });
+    // October's request keeps it from being dropped, but it falls due after the end date.
+    await pendingAttempt(t, oct);
+    await t.mutation(api.leases.end, { ...tok, leaseId: a.leaseId, endDate: "2026-10-01" });
+
+    const cobros = await t.query(api.charges.listForLandlord, tok);
+    expect(cobros.rows).toEqual([]);
+    expect(cobros.overdue.map((r) => [r._id, r.leaseEnded, r.badge])).toEqual([[sep, true, "Pendiente"]]);
+
+    const tenant = await signUp(t, { phone: a.tenantPhone });
+    const [rental] = await t.query(api.charges.listForTenant, { sessionToken: tenant.token });
+    expect(rental.charges.filter((c) => c.payable).map((c) => c._id)).toEqual([sep]);
   });
 });
 
