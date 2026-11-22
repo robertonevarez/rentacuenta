@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The app has one surface, the canvas (white, or near-black in dark mode, with a faint emerald glow
-/// at the bottom: `CanvasBackground`). Every screen sits on it: the tabs, the sheets, the question
-/// flows, welcome and loading. Rows are clear so the glow shows through, separated by thin dividers;
+/// The app has one surface, the canvas (white, or near-black in dark mode). Every screen sits on
+/// it: the tabs, the sheets, the question flows, welcome and loading. Rows are separated by thin dividers;
 /// the only filled shapes are a question's field and the quiet circles and bars.
 extension View {
   /// The canvas behind a screen that is not a list (welcome, loading, the payment layout), or
@@ -27,7 +26,7 @@ extension View {
       .background { CanvasBackground() }
   }
 
-  /// Rows on the canvas, with palette dividers. Clear, so the canvas glow shows behind them.
+  /// Rows on the canvas, with palette dividers.
   func canvasRows() -> some View {
     listRowBackground(Color.clear)
       .listRowSeparatorTint(Palette.separator)
@@ -79,26 +78,12 @@ extension View {
   }
 }
 
-/// The canvas with its glow: a faint emerald rising from the bottom edge and fading out a little
-/// under halfway up, so the white (or near-black) surface isn't flat. It reaches the physical edges,
-/// behind the bars and the keyboard, and sits behind everything, never over content.
+/// The canvas behind a whole screen, reaching the physical edges behind the bars and the keyboard.
 struct CanvasBackground: View {
-  private static let stops: [Gradient.Stop] = {
-    let falloff = Palette.canvasGlowFalloff
-    return falloff.indices.map { index in
-      Gradient.Stop(
-        color: Palette.canvasGlow.opacity(falloff[index]),
-        location: Spacing.canvasGlowHeight * CGFloat(index) / CGFloat(falloff.count - 1))
-    }
-  }()
-
   var body: some View {
-    LinearGradient(stops: Self.stops, startPoint: .bottom, endPoint: .top)
-      .background(Palette.canvas)
-      .ignoresSafeArea()
+    Palette.canvas.ignoresSafeArea()
   }
 }
-
 /// A first load that failed: the error and "Reintentar", which restarts the screen's subscriptions.
 /// Screens show it instead of `LoadingState` once an error arrives before their data, so a failed
 /// query never leaves them loading for good.
