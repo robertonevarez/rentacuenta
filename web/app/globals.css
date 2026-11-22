@@ -711,15 +711,12 @@ body > main {
   border-bottom: 1px solid var(--border);
 }
 
-.report-month-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--inline-gap);
+.report-month-title {
+  display: block;
 }
 
-.report-month-head .amount {
-  white-space: nowrap;
+.report-month-amount {
+  margin: var(--stack-tight) 0 0;
 }
 
 .report-month-detail {

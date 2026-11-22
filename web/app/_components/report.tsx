@@ -112,10 +112,8 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
           const result = monthResult(month);
           return (
             <li key={month.period}>
-              <div className="report-month-head">
-                <strong>{month.periodLabel}</strong>
-                <span className="amount">{formatMoney(month.amountCentavos)}</span>
-              </div>
+              <strong className="report-month-title">{month.periodLabel}</strong>
+              <p className="report-month-amount amount">{formatMoney(month.amountCentavos)}</p>
               <p className="report-month-detail">
                 <StatusText tone={result.tone}>{result.label}</StatusText> ·{" "}
                 <span>

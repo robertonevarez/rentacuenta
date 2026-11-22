@@ -243,7 +243,7 @@ Each component owns its internal spacing, so screens only place components.
 | `InfoBox` | Like `Card` with `footnote` text and a dashed border, used for notices and disclaimers. The callout uses the `fill` color instead of a border. |
 | `CardTitle` (`.card-title`) | An `h2` styled like an h3 (`headline`), for a card's own heading without skipping a heading level. |
 | `LinkButton` (`.link-button`) | A `<button>` that looks like `TextLink`, for a quiet second action that runs code (switch to the QR code, send to my celular). |
-| Report months | Below 640 px each month is two levels (`.report-months`): the month with the amount at the trailing edge, then the result in its status color followed by " · " and the due and paid dates in `subheadline` (`.report-month-detail`). From 640 px and in print it is a table whose result cell is status text. No horizontal scroll. |
+| Report months | Below 640 px each month is three levels (`.report-months`): the month (`.report-month-title`), the amount on its own line (`.report-month-amount`), then the result in its status color followed by " · " and the due and paid dates in `subheadline` (`.report-month-detail`). From 640 px and in print it is a table whose result cell is status text. No horizontal scroll. |
 | Tenant pay card | Below 720 px (`.pay-narrow`) the primary button sends the push to the tenant's celular and the QR code is a `LinkButton`; from 720 px (`.pay-wide`) the QR code is primary and the push is the link. One help line under the actions. |
 
 ### iOS

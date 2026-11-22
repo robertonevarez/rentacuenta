@@ -36,11 +36,11 @@ describe("ReportView", () => {
     expect(html).toContain("3 días después de la fecha límite");
   });
 
-  it("also lists each month as a stacked row for phones: month and amount, then the result word and the dates", () => {
-    const rows = html.match(/<li><div class="report-month-head">/g) ?? [];
+  it("also lists each month as stacked levels for phones: month, amount, then the result word and the dates", () => {
+    const rows = html.match(/<li><strong class="report-month-title">/g) ?? [];
     expect(rows).toHaveLength(13);
     expect(html).toContain(
-      '<div class="report-month-head"><strong>noviembre 2025</strong><span class="amount">$12,500</span></div>' +
+      '<strong class="report-month-title">noviembre 2025</strong><p class="report-month-amount amount">$12,500</p>' +
         '<p class="report-month-detail"><span class="status-text pending">Con atraso</span> · ' +
         "<span>Vencía el 1 nov · Pagó el 5 nov (4 días después)</span></p>",
     );
