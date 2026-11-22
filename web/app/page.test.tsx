@@ -49,10 +49,27 @@ describe("landing page", () => {
     expect(html).not.toContain(".00");
   });
 
+  it("puts the drifting data backdrop behind the hero, hidden from assistive technology", () => {
+    const hero = html.slice(html.indexOf('<section class="hero">'), html.indexOf('<section class="section"'));
+    expect(hero.indexOf('<div class="hero-backdrop" aria-hidden="true">')).toBeGreaterThan(0);
+    expect(hero.indexOf("hero-backdrop")).toBeLessThan(hero.indexOf('<div class="wrap">'));
+    expect(hero.match(/class="hero-backdrop-row"/g)).toHaveLength(16);
+  });
+
+  it("server-renders the sample Cobros card in its start state", () => {
+    expect(html).toContain('aria-label="Ejemplo de la pantalla Cobros del arrendador"');
+    expect(html).toContain('<span class="ledger-total-value" aria-hidden="true">$9,800</span>');
+    expect(html).toContain('<span class="visually-hidden">$9,800</span>');
+    expect(html).not.toContain("aria-live");
+  });
+
   it("shows each sample status as a colored word starting the row's second level, never a badge", () => {
     expect(html).toContain(
-      '<div class="ledger-head"><strong>Ana López</strong><span class="amount">$12,500</span></div>' +
-        '<p class="ledger-detail"><span class="status-text pending">Pendiente</span> · Depto 3</p>',
+      '<p class="ledger-detail"><span class="status-text late">Atrasado</span> · Casa Coyoacán</p>',
+    );
+    expect(html).toContain(
+      '<p class="ledger-detail"><span class="status-swap"><span><span class="status-text pending">Pendiente</span></span>' +
+        '<span aria-hidden="true"><span class="status-text paid">Pagado</span></span></span> · Depto 3</p>',
     );
     expect(html).toContain(
       'Ves en vivo quién ya pagó: <span class="status-text paid">Pagado</span> <span class="status-text pending">Pendiente</span> <span class="status-text late">Atrasado</span>',

@@ -1,20 +1,11 @@
 import Link from "next/link";
-import { formatMoney } from "@/lib/format";
 import { SAMPLE_REPORT } from "@/lib/sample-report";
 import { PITCH } from "@/lib/site";
+import { HeroBackdrop } from "./_components/hero-backdrop";
 import { ReportPreview } from "./_components/report";
+import { SampleCobros } from "./_components/sample-cobros";
 import { StatusText } from "./_components/status-text";
 import { SiteFooter, SiteHeader } from "./site-chrome";
-
-/** Three of the demo rentals (docs/architecture.md, "Demo data as built"), paid first like the bar. */
-const sampleCharges = [
-  { name: "Luis Hernández", unit: "Depto 1", centavos: 980_000, status: "paid", label: "Pagado" },
-  { name: "Ana López", unit: "Depto 3", centavos: 1_250_000, status: "pending", label: "Pendiente" },
-  { name: "Jorge Ruiz", unit: "Casa Coyoacán", centavos: 1_500_000, status: "late", label: "Atrasado" },
-] as const;
-
-const sampleCollected = sampleCharges.filter((c) => c.status === "paid").reduce((sum, c) => sum + c.centavos, 0);
-const sampleTotal = sampleCharges.reduce((sum, c) => sum + c.centavos, 0);
 
 /** Figures and sources from docs/competition.md ("Market numbers"). */
 const problemStats = [
@@ -45,6 +36,7 @@ export default function Home() {
 
       <main>
         <section className="hero">
+          <HeroBackdrop />
           <div className="wrap">
             <div className="column centered">
               <p className="eyebrow">Renta con CoDi · Hackatón Nacional 2026</p>
@@ -63,27 +55,7 @@ export default function Home() {
               </div>
             </div>
 
-            <aside className="ledger" aria-label="Ejemplo de la pantalla Cobros del arrendador">
-              <p className="eyebrow">Ejemplo · Noviembre 2026</p>
-              <p className="ledger-total">{formatMoney(sampleCollected)}</p>
-              <p className="ledger-sub">cobrado de {formatMoney(sampleTotal)}</p>
-              <div className="ledger-bar" aria-hidden="true">
-                <span />
-              </div>
-              <ul className="ledger-rows">
-                {sampleCharges.map((charge) => (
-                  <li key={charge.unit}>
-                    <div className="ledger-head">
-                      <strong>{charge.name}</strong>
-                      <span className="amount">{formatMoney(charge.centavos)}</span>
-                    </div>
-                    <p className="ledger-detail">
-                      <StatusText tone={charge.status}>{charge.label}</StatusText> · {charge.unit}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </aside>
+            <SampleCobros />
           </div>
         </section>
 

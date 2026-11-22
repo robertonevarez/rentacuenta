@@ -72,6 +72,7 @@ describe("design tokens", () => {
       "--font-display",
       ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
       ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
+      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "canvas-glow", "canvas-glow-height"].map((t) => `--${t}`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);
@@ -110,7 +111,8 @@ describe("design tokens", () => {
     expect(body(".button.primary")).toMatch(/background:\s*var\(--primary\)/);
     expect(body(".button.primary")).toMatch(/color:\s*var\(--on-primary\)/);
     expect(body(".button.secondary")).not.toMatch(/--primary/);
-    expect(body(".ledger-bar span")).toMatch(/background:\s*var\(--primary\)/);
+    expect(body(".ledger-segment::after")).toMatch(/background:\s*var\(--primary\)/);
+    expect(body(".ledger-check")).not.toMatch(/--primary/);
     expect(body(".points-bar-fill")).toMatch(/fill:\s*var\(--primary\)/);
     expect(body(".pay-done")).toMatch(/background:\s*var\(--primary\)/);
     expect(body(".pay-done")).toMatch(/(?:^|[;\s])color:\s*var\(--on-primary\)/);
@@ -170,7 +172,17 @@ describe("design tokens", () => {
         body,
       }));
     const serif = new Set(rules.filter((r) => /font-family:\s*var\(--font-display\)/.test(r.body)).flatMap((r) => r.selectors));
-    expect([...serif].sort()).toEqual([".footer-wordmark", ".ledger-total", ".pay-amount", ".report-score", ".wordmark", "h1", "h2"]);
+    expect([...serif].sort()).toEqual([
+      ".footer-wordmark",
+      ".hero-backdrop-name",
+      ".hero-backdrop-score",
+      ".ledger-total",
+      ".pay-amount",
+      ".report-score",
+      ".wordmark",
+      "h1",
+      "h2",
+    ]);
     for (const selector of serif) {
       const weights = rules
         .filter((r) => r.selectors.includes(selector))

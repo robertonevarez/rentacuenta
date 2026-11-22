@@ -107,6 +107,20 @@
   --status-pending-text: #7a4b00;
   --status-late-text: #9b2318;
   --status-neutral-text: #404040;
+
+  /* 7. Hero decoration, as on iOS. Neither carries meaning; both sit behind the hero's content. */
+  /* The drifting data backdrop (WelcomeBackdrop): ink at 7%, 14% in dark mode, where light ink on
+     near-black reads much weaker. Tilted, lifted so the tilted edges never show, and faded out by
+     --backdrop-fade-end of the hero's height. */
+  --backdrop-ink: color-mix(in srgb, var(--ink) 7%, transparent);
+  --backdrop-tilt: -14deg;
+  --backdrop-lift: calc(var(--section-gap) * -4);
+  --backdrop-fade-end: 55%;
+  /* The clearing behind the hero copy: an ellipse about the copy's size, centered on it. */
+  --backdrop-clearing: ellipse min(44rem, 70%) 22rem at 50% 15rem;
+  /* The bottom glow (CanvasGlow): the emerald at 12% in both schemes, gone by 40% of the hero's height. */
+  --canvas-glow: color-mix(in srgb, var(--primary) 12%, transparent);
+  --canvas-glow-height: 40%;
 }
 
 @media (min-width: 720px) {
@@ -133,6 +147,7 @@
     --status-pending-text: #f0cb7a;
     --status-late-text: #f5a8a0;
     --status-neutral-text: #c7c7c7;
+    --backdrop-ink: color-mix(in srgb, var(--ink) 14%, transparent);
   }
 }
 

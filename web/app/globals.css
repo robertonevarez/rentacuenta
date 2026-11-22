@@ -119,7 +119,7 @@ b {
 
 /* Lora loads as a variable font up to 700, so bold markup inside serif text would render at 700.
    Every serif element stays at the heading weight (500). */
-:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount) :is(strong, b) {
+:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount, .hero-backdrop-name, .hero-backdrop-score) :is(strong, b) {
   font-weight: var(--type-heading-weight);
 }
 
@@ -152,8 +152,152 @@ b {
 
 /* Hero */
 
+/* The hero is its own stacking context: the glow and the drifting backdrop sit behind its content. */
 .hero {
+  position: relative;
+  isolation: isolate;
   padding: var(--section-padding) 0;
+}
+
+.hero > .wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* The bottom glow, as on the iOS canvas: the emerald rising from the hero's bottom edge and gone
+   by --canvas-glow-height, with the falloff 1, 0.7, 0.4, 0.15, 0. */
+.hero::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--canvas-glow-height);
+  background: linear-gradient(
+    to top,
+    var(--canvas-glow),
+    color-mix(in srgb, var(--canvas-glow) 70%, transparent) 25%,
+    color-mix(in srgb, var(--canvas-glow) 40%, transparent) 50%,
+    color-mix(in srgb, var(--canvas-glow) 15%, transparent) 75%,
+    transparent
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* The glow is strongest at the hero's bottom edge, so it carries on a little past the section rule
+   and fades out there instead of stopping in a hard step. */
+.hero + .section {
+  background-image: linear-gradient(
+    to bottom,
+    var(--canvas-glow),
+    color-mix(in srgb, var(--canvas-glow) 40%, transparent) calc(var(--section-padding) / 2),
+    transparent var(--section-padding)
+  );
+}
+
+/* The drifting data backdrop, ported from the iOS welcome screen (WelcomeBackdrop.swift). */
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--backdrop-ink);
+  line-height: var(--line-height-title);
+  white-space: nowrap;
+  /* The fade toward the bottom, intersected with a soft clearing behind the centered copy: on iOS
+     the headline sits where the field has already faded, while the web copy sits at its top. */
+  mask-image:
+    linear-gradient(to bottom, black, transparent var(--backdrop-fade-end)),
+    radial-gradient(var(--backdrop-clearing), transparent 50%, black 100%);
+  mask-composite: intersect;
+  animation: hero-backdrop-in 1.6s ease-out both;
+}
+
+.hero-backdrop-field {
+  position: absolute;
+  top: var(--backdrop-lift);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--stack-regular);
+  width: max-content;
+  transform: translateX(-50%) rotate(var(--backdrop-tilt));
+}
+
+/* Staggered starts break the grid so it reads as a loose collage, not a table. */
+.hero-backdrop-row {
+  padding-left: calc(var(--section-gap) * var(--row-offset));
+}
+
+/* Eight identical repeats (REPEATS in hero-backdrop.tsx), each carrying its trailing gap as padding,
+   so 12.5% of the strip is exactly one repeat and the loop never jumps. It runs from +6.25% to
+   -6.25% so the strip stays centered on the hero. */
+.hero-backdrop-strip {
+  display: flex;
+  align-items: baseline;
+  width: max-content;
+  animation: hero-backdrop-drift var(--drift-duration) linear infinite;
+}
+
+.hero-backdrop-row:nth-child(even) .hero-backdrop-strip {
+  animation-direction: reverse;
+}
+
+.hero-backdrop-group {
+  display: flex;
+  align-items: baseline;
+  gap: var(--section-gap);
+  padding-right: var(--section-gap);
+}
+
+.hero-backdrop-name {
+  font-family: var(--font-display);
+  font-size: var(--type-display-size);
+  font-weight: var(--type-display-weight);
+  letter-spacing: var(--letter-spacing-display);
+}
+
+.hero-backdrop-score {
+  font-family: var(--font-display);
+  font-size: var(--type-hero-number-size);
+  font-weight: var(--type-hero-number-weight);
+  letter-spacing: var(--letter-spacing-display);
+}
+
+.hero-backdrop-amount {
+  font-size: var(--type-headline-size);
+}
+
+.hero-backdrop-word {
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-eyebrow-weight);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+}
+
+@keyframes hero-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-backdrop-drift {
+  from {
+    transform: translateX(6.25%);
+  }
+
+  to {
+    transform: translateX(-6.25%);
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .hero-backdrop {
+    display: none;
+  }
 }
 
 .actions {
@@ -265,18 +409,43 @@ b {
   margin: 0 0 var(--space-4);
 }
 
+/* The total counts up in place: tabular figures keep each digit the same width. */
+.ledger-total-value {
+  font-variant-numeric: tabular-nums;
+  transition: opacity 300ms ease;
+}
+
+.ledger-total-value.fading {
+  opacity: 0;
+}
+
+/* One capsule per rent, paid first, as on iOS (SegmentedBar). A paid capsule fills from the left. */
 .ledger-bar {
+  display: flex;
+  gap: var(--space-1);
   height: var(--space-1);
+}
+
+.ledger-segment {
+  position: relative;
+  flex: 1;
   border-radius: var(--radius-full);
   background: var(--fill);
   overflow: hidden;
 }
 
-.ledger-bar span {
-  display: block;
-  width: 33.333%;
-  height: 100%;
+.ledger-segment::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ledger-segment.paid::after {
+  transform: scaleX(1);
 }
 
 .ledger-rows {
@@ -300,6 +469,54 @@ b {
 
 .ledger-head .amount {
   white-space: nowrap;
+}
+
+/* Paid rows dim the amount and add an ink check, like iOS LedgerRow: emerald never marks paid in a row. */
+.ledger-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  transition: color 400ms ease;
+}
+
+.ledger-amount.paid {
+  color: var(--ink-secondary);
+}
+
+.ledger-check {
+  display: inline-block;
+  font-size: var(--type-subheadline-size);
+  color: var(--ink);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 200ms ease,
+    transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ledger-amount.paid .ledger-check {
+  opacity: 1;
+  transform: none;
+}
+
+/* Two status words in one cell, crossfading. The component sets the cell to the shown word's width,
+   so the rest of the line slides over instead of jumping; the old word fades out before it is covered. */
+.status-swap {
+  display: inline-grid;
+  justify-items: start;
+  transition: width 400ms ease;
+}
+
+.status-swap > * {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.status-swap:not(.landed) > :first-child,
+.status-swap.landed > :last-child {
+  opacity: 1;
+  transition: opacity 400ms ease 100ms;
 }
 
 .ledger-detail {
@@ -931,8 +1148,14 @@ button.button {
 @media print {
   .topbar,
   .footer,
-  .no-print {
+  .no-print,
+  .hero-backdrop,
+  .hero::before {
     display: none;
+  }
+
+  .hero + .section {
+    background-image: none;
   }
 
   .simple-page {
@@ -956,7 +1179,33 @@ button.button {
     scroll-behavior: auto;
   }
 
-  .button {
+  .button,
+  .ledger-total-value,
+  .ledger-segment::after,
+  .ledger-amount,
+  .ledger-check,
+  .status-swap,
+  .status-swap > *,
+  .status-swap:not(.landed) > :first-child,
+  .status-swap.landed > :last-child {
     transition: none;
   }
+
+  .hero-backdrop,
+  .hero-backdrop-strip {
+    animation: none;
+  }
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
