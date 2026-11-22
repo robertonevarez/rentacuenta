@@ -15,8 +15,8 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand emerald, on shapes only: primary buttons, the canvas glow, the score chart and
-  /// component bars, the paid payment mark and the receipt wordmark; never on text in the app,
+  /// The brand emerald, on shapes only: primary buttons, the canvas glow, the score chart, the
+  /// component bars and the Cobros collected bar, the paid payment mark and the receipt wordmark; never on text in the app,
   /// status or the app tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
   /// doesn't read as one.
   static let primary = Color("Primary")

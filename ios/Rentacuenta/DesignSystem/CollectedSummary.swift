@@ -41,7 +41,7 @@ struct CollectedSummary: View {
   }
 }
 
-/// One capsule per rent: ink when paid, the quiet fill when not. Paid segments come first.
+/// One capsule per rent: emerald when paid, the quiet fill when not. Paid segments come first.
 struct SegmentedBar: View {
   let segments: [Bool]
 
@@ -51,7 +51,7 @@ struct SegmentedBar: View {
         Capsule().fill(Palette.fill)
       }
       ForEach(Array(segments.enumerated()), id: \.offset) { _, paid in
-        Capsule().fill(paid ? Palette.ink : Palette.fill)
+        Capsule().fill(paid ? Palette.primary : Palette.fill)
       }
     }
     .frame(height: Spacing.barHeight)
