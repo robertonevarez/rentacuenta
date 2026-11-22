@@ -6,7 +6,7 @@ import SwiftUI
 /// when it flexes under a touch. Each button opts in through one of these.
 extension View {
   /// The single prominent action of a screen, outside a list: full width, glass tinted the primary
-  /// peach.
+  /// cyan.
   func primaryActionStyle() -> some View {
     buttonStyle(BeveledGlassButtonStyle(prominent: true))
   }

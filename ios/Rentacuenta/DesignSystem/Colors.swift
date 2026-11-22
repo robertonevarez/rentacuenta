@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
-/// with no hue outside status and the primary buttons' peach. Every color
+/// with no hue outside status and the primary buttons' cyan. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
   /// The one surface of every screen: white in light mode, near-black in dark mode.
@@ -15,7 +15,7 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand peach, deep enough for white labels at 4.5:1 or more (a lighter peach would fail),
+  /// The brand cyan, deep enough for white labels at 4.5:1 or more (a lighter cyan would fail),
   /// only on primary buttons; never on text, status or the app tint. One value in both schemes.
   static let primary = Color("Primary")
   /// The label and spinner of a primary button: white in both color schemes.
