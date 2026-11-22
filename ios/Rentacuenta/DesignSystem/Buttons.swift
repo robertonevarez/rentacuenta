@@ -1,23 +1,18 @@
 import SwiftUI
 
-/// Button styling shared by every screen. The system styles keep their shape, height, glass and
-/// roles; we only set the label face, Allo Medium (docs/design-system.md, Type). SwiftUI has no
-/// environment value that targets button labels alone, so each button opts in through one of these.
+/// Button styling shared by every screen: Liquid Glass capsules with a quiet bevel inside the glass
+/// (a light line along the top edge, a dark one along the bottom), and the label in Allo Medium
+/// (docs/design-system.md, Type). The bevel is drawn inside `glassEffect`, so it moves with the glass
+/// when it flexes under a touch. Each button opts in through one of these.
 extension View {
-  /// The single prominent action of a screen, outside a list: full width, large, ink glass.
+  /// The single prominent action of a screen, outside a list: full width, ink-tinted glass.
   func primaryActionStyle() -> some View {
-    buttonStyle(.glassProminent)
-      .controlSize(.large)
-      .buttonSizing(.flexible)
-      .font(Typography.button)
+    buttonStyle(BeveledGlassButtonStyle(prominent: true))
   }
 
   /// A secondary action next to the primary one: same size, clear glass.
   func secondaryActionStyle() -> some View {
-    buttonStyle(.glass)
-      .controlSize(.large)
-      .buttonSizing(.flexible)
-      .font(Typography.button)
+    buttonStyle(BeveledGlassButtonStyle(prominent: false))
   }
 
   /// Allo Medium for buttons that keep their system style: list rows, toolbar items, destructive
@@ -27,6 +22,60 @@ extension View {
   }
 }
 
+/// The large glass capsule behind `primaryActionStyle()` and `secondaryActionStyle()`. Built on
+/// `glassEffect` rather than the system `.glassProminent`/`.glass` styles because those draw their
+/// own shape, and a bevel laid over them would stay still while the glass flexes.
+struct BeveledGlassButtonStyle: ButtonStyle {
+  let prominent: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    BeveledGlassButton(prominent: prominent, label: configuration.label)
+  }
+}
+
+private struct BeveledGlassButton<Label: View>: View {
+  let prominent: Bool
+  let label: Label
+
+  @Environment(\.isEnabled) private var isEnabled
+  @ScaledMetric(relativeTo: .body) private var height = Spacing.buttonHeight
+
+  var body: some View {
+    label
+      .font(Typography.button)
+      .foregroundStyle(prominent ? Palette.onInk : Palette.ink)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, Spacing.buttonPadding)
+      .padding(.vertical, Spacing.stackRegular)
+      .frame(maxWidth: .infinity, minHeight: height)
+      .overlay { Bevel(shape: Capsule()) }
+      .contentShape(Capsule())
+      .glassEffect(prominent ? .regular.tint(Palette.ink).interactive() : .regular.interactive(), in: .capsule)
+      .opacity(isEnabled ? 1 : Palette.disabledOpacity)
+  }
+}
+
+/// The bevel of buttons and badges: a hairline inside the shape, light at the top and dark at the
+/// bottom, fading out along the sides so it reads as light from above rather than an outline.
+struct Bevel<S: InsettableShape>: View {
+  let shape: S
+
+  var body: some View {
+    shape
+      .strokeBorder(
+        LinearGradient(
+          stops: [
+            .init(color: Palette.bevelHighlight, location: 0),
+            .init(color: Palette.bevelHighlight.opacity(0), location: 0.4),
+            .init(color: Palette.bevelShade.opacity(0), location: 0.6),
+            .init(color: Palette.bevelShade, location: 1),
+          ], startPoint: .top, endPoint: .bottom),
+        lineWidth: Spacing.bevelWidth
+      )
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
 /// The label of a primary button that can show progress while its action runs.
 struct PrimaryButtonLabel: View {
   let title: String

@@ -23,6 +23,11 @@ enum Palette {
   /// The soft fade under the score chart's line: ink at low opacity at the line, clear at the base.
   static let chartFadeTop = ink.opacity(0.12)
   static let chartFadeBottom = ink.opacity(0)
+  /// The bevel on buttons and badges (`Bevel`): light from above, the same in both color schemes.
+  static let bevelHighlight = Color(white: 1, opacity: 0.28)
+  static let bevelShade = Color(white: 0, opacity: 0.12)
+  /// A disabled glass button.
+  static let disabledOpacity = 0.4
 }
 
 /// The palette for the printed receipt: always the light variants, since paper has no dark mode.

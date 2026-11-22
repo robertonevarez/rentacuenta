@@ -20,6 +20,12 @@ enum Spacing {
   static let inlineGap = space3
   /// Between stacked buttons outside a list.
   static let buttonStackGap = space3
+  /// The large glass button: the system's large control height, scaled with Dynamic Type, and the
+  /// label's side padding.
+  static let buttonHeight: CGFloat = 50
+  static let buttonPadding = space4
+  /// The hairline of the bevel on buttons and badges.
+  static let bevelWidth: CGFloat = 1
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
 
