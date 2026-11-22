@@ -15,9 +15,16 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand emerald, only on primary buttons; never on text, status or the app tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
+  /// The brand emerald, only on primary buttons and the canvas glow; never on text, status or the app
+  /// tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
   /// doesn't read as one.
   static let primary = Color("Primary")
+  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 11% in light mode and
+  /// 16% in dark mode, where the same alpha on near-black is less visible.
+  static let canvasGlow = Color("CanvasGlow")
+  /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: a
+  /// gentle S-curve that holds its strength above the tab bar and fades out with no visible edge.
+  static let canvasGlowFalloff: [Double] = [1, 0.7, 0.4, 0.15, 0]
   /// The label and spinner of a primary button: white in both color schemes.
   static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")
