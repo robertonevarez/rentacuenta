@@ -213,12 +213,12 @@ flowchart TD
 
 ## 11. Puntaje
 
-The fourth tab, for everyone (decided 2026-11-21, rebuilt the same day; left-aligned since design-system version 19). One `score.mine` subscription decides the state; `reports.sample` feeds the explainer and `shareLinks.listMine` the "Enlaces" row. Each state opens with a left-aligned hero ("79.8/100" and the tier), at most one line under it, plain rows, and at most one primary button pinned at the bottom.
+The fourth tab, for everyone (decided 2026-11-21, rebuilt the same day; left-aligned since design-system version 19). One `score.mine` subscription decides the state; `reports.sample` feeds the explainer and `shareLinks.listMine` the "Enlaces" row. Each state opens with a left-aligned hero ("79.8 de 100" and the tier), at most one line under it, plain rows, and at most one primary button pinned at the bottom.
 
 ```mermaid
 flowchart TD
   P([Puntaje loads score.mine, reports.sample, shareLinks.listMine]) --> Has{hasRentals?}
-  Has -- "no (landlord only, or nobody yet)" --> Explainer["Tu renta puede ser tu historial; Ejemplo 83.0/100 Excelente; rows Lo que ve el banco, Cómo se calcula; Pago una renta (pinned)"]
+  Has -- "no (landlord only, or nobody yet)" --> Explainer["Tu renta puede ser tu historial; Ejemplo 83.0 de 100 Excelente; rows Lo que ve el banco, Cómo se calcula; Pago una renta (pinned)"]
   Explainer -- "Pago una renta" --> Invite[["Invitar a mi arrendador"]]
   Explainer -- "Lo que ve el banco" --> Sample["Reporte de ejemplo (in-app, usted)"]
   Explainer -- "Cómo se calcula" --> Calc["Cómo se calcula: four components, tiers in the footer"]
@@ -226,7 +226,7 @@ flowchart TD
   Counted -- no --> First["En construcción in the number-first hero, Faltan 3 meses para tu primer nivel; rows Cómo se calcula, Lo que ve el banco (sample)"]
   First -- "Lo que ve el banco" --> Sample
   First -- "Cómo se calcula" --> Calc
-  Counted -- yes --> Page["Score/100 and tier, nothing else; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir mi puntaje (pinned)"]
+  Counted -- yes --> Page["Score de 100 and tier, nothing else; chart (2+ points from the 3rd month); rows Lo que ve el banco, Cómo se calcula, Enlaces (once any link exists); Compartir mi puntaje (pinned)"]
   Page -- "Compartir mi puntaje" --> NewLink[["¿Con quién lo vas a compartir? → ¿Autorizas compartir tu historial? → Enlace listo"]]
   Page -- "Enlaces · 2 activos" --> AllLinks["Compartir con un banco o una financiera: Activos, Anteriores"]
   AllLinks -- "a link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]

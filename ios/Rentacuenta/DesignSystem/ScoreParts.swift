@@ -3,7 +3,7 @@ import RentacuentaCore
 import SwiftUI
 
 /// The top of Puntaje, left-aligned like the Cobros total: an optional quiet label ("Ejemplo"), the
-/// score and its scale as one serif line ("79.8/100", the scale smaller and secondary), then the tier
+/// score and its scale on one line ("79.8 de 100", the scale in sans body, secondary), then the tier
 /// as a short ink line. Before the first counted month, "En construcción" (serif `title`) and the
 /// months left take their place. Like a credit app's score screen it gives no instructions. Only the
 /// sample carries an attribution footnote. VoiceOver reads the hero as one element.
@@ -26,7 +26,6 @@ struct ScoreHero: View {
   @State private var rises = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .largeTitle) private var scoreTracking = Typography.scoreHeroTracking
-  @ScaledMetric(relativeTo: .title) private var scaleTracking = Typography.scoreScaleTracking
 
   static let fill = Animation.smooth(duration: 0.9)
 
@@ -51,7 +50,7 @@ struct ScoreHero: View {
           .foregroundStyle(Palette.inkSecondary)
       }
       if score != nil {
-        ScoreNumber(value: drawn, tracking: scoreTracking, scaleTracking: scaleTracking)
+        ScoreNumber(value: drawn, tracking: scoreTracking)
           .lineLimit(1)
           .minimumScaleFactor(0.5)
         VStack(alignment: .leading, spacing: Spacing.stackTight) {
@@ -111,12 +110,11 @@ struct ScoreHero: View {
   }
 }
 
-/// The score and its scale as one text ("79.8/100"), so they share a baseline and shrink together;
+/// The score and its scale as one text ("79.8 de 100"), so they share a baseline and shrink together;
 /// the number counts through the values in between while it animates.
 private struct ScoreNumber: View, Animatable {
   var value: Double
   let tracking: CGFloat
-  let scaleTracking: CGFloat
 
   nonisolated var animatableData: Double {
     get { value }
@@ -125,7 +123,7 @@ private struct ScoreNumber: View, Animatable {
 
   var body: some View {
     Text(
-      "\(Text(ScoreFormat.score(value)).font(Typography.scoreHero).tracking(tracking).foregroundStyle(Palette.ink))\(Text("/100").font(Typography.scoreScale).tracking(scaleTracking).foregroundStyle(Palette.inkSecondary))"
+      "\(Text(ScoreFormat.score(value)).font(Typography.scoreHero).tracking(tracking).foregroundStyle(Palette.ink))\(Text(" de 100").font(Typography.body).foregroundStyle(Palette.inkSecondary))"
     )
   }
 }

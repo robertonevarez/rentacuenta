@@ -26,9 +26,6 @@ enum Typography {
   static let scoreHero = Font.custom(FontFamily.lora, size: 64, relativeTo: .largeTitle).weight(.medium)
   /// About -2.5% of the size; scaled with Dynamic Type where it is applied.
   static let scoreHeroTracking: CGFloat = -1.6
-  /// The "/100" after the score, on the same baseline: Lora at the `title` size, set in secondary ink.
-  static let scoreScale = Font.custom(FontFamily.lora, size: 22, relativeTo: .title2).weight(.medium)
-  static let scoreScaleTracking: CGFloat = -0.3
   /// Allo medium, so no sans text is heavier than the Lora headings.
   static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)
