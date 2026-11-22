@@ -20,8 +20,6 @@ enum Palette {
   static let primary = Color("Primary")
   /// The label and spinner of a primary button: white in both color schemes.
   static let onPrimary = Color("OnPrimary")
-  /// The soft glow under an enabled primary button, so the cyan reads as lit rather than flat.
-  static let primaryGlow = primary.opacity(0.45)
   static let separator = Color("Separator")
   /// The quiet fill: a question's field, avatar circles, unpaid bar segments and month dots.
   static let fill = Color("Fill")
