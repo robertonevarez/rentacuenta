@@ -1,12 +1,11 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The "Puntaje" tab, for everyone. With a score: the centered, number-first hero (the score,
-/// a quiet "de 100" and the tier, no instructions), then how it changed as its own left-aligned section, then three rows
-/// (what a bank sees, how it is calculated, the links) and "Compartir con un banco o una financiera"
-/// pinned at the bottom. Before the first counted month, "En construcción" takes the number's place;
-/// for someone who pays no rent, the attributed sample shows what the score is. Every state keeps
-/// one rhythm: `heroSectionBreak` after the hero, `rowsBreak` after the chart.
+/// The "Puntaje" tab, for everyone, left-aligned like Cobros. With a score: the hero ("79.8/100" and
+/// the tier, no instructions), how it changed, then three rows (what a bank sees, how it is
+/// calculated, the links) and "Compartir mi puntaje" pinned at the bottom. Before the first counted
+/// month, "En construcción" and the months left; for someone who pays no rent, the attributed sample
+/// shows what the score is. Every state keeps one rhythm: 32 between sections.
 struct PuntajeView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -57,11 +56,10 @@ struct PuntajeView: View {
   private var explainer: some View {
     List {
       Section {
-        VStack(spacing: Spacing.heroLeadGap) {
-          ScreenHeader(
+        VStack(alignment: .leading, spacing: Spacing.heroLeadGap) {
+          LeadingHeader(
             title: "Tu renta puede ser tu historial",
-            message: "Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera.",
-            titleFont: Typography.title
+            message: "Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera."
           )
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("score.explainer")

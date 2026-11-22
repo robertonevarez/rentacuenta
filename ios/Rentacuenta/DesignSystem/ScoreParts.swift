@@ -2,15 +2,11 @@ import Charts
 import RentacuentaCore
 import SwiftUI
 
-// Puntaje's score is the second centered moment of the signed-in app (docs/design-system.md,
-// "Layout: centered"): one number, not a ledger to scan.
-
-/// The center of Puntaje, number-first like a credit score: an optional quiet label ("Ejemplo"), the
-/// score in `scoreHero` with a small "de 100" for scale (or "En construcción" in the number's place),
-/// then the tier as a serif `title`. Like a credit app's score screen it gives no instructions:
-/// the only sentence is `progressText`, the months left before the first counted month. Only the
-/// sample carries an attribution footnote. Everything is centered and VoiceOver reads the hero as one element; accessibility text
-/// sizes simply grow the vertical stack.
+/// The top of Puntaje, left-aligned like the Cobros total: an optional quiet label ("Ejemplo"), the
+/// score and its scale as one serif line ("79.8/100", the scale smaller and secondary), then the tier
+/// as a short ink line. Before the first counted month, "En construcción" (serif `title`) and the
+/// months left take their place. Like a credit app's score screen it gives no instructions. Only the
+/// sample carries an attribution footnote. VoiceOver reads the hero as one element.
 ///
 /// Motion: the first time a score shows this session the number counts up from 0; a later change
 /// animates from the last score shown, and a rise plays the success haptic (see `ScoreGaugeMotion`).
@@ -30,6 +26,7 @@ struct ScoreHero: View {
   @State private var rises = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ScaledMetric(relativeTo: .largeTitle) private var scoreTracking = Typography.scoreHeroTracking
+  @ScaledMetric(relativeTo: .title) private var scaleTracking = Typography.scoreScaleTracking
 
   static let fill = Animation.smooth(duration: 0.9)
 
@@ -47,47 +44,31 @@ struct ScoreHero: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(alignment: .leading, spacing: Spacing.stackRegular) {
       if let eyebrow {
         Text(eyebrow)
           .font(Typography.eyebrow)
           .foregroundStyle(Palette.inkSecondary)
-          .padding(.bottom, Spacing.stackRegular)
       }
-      VStack(spacing: Spacing.stackTight) {
-        Group {
-          if score != nil {
-            ScoreNumber(value: drawn)
-          } else {
-            Text(tier)
-          }
-        }
-        .serifFont(Typography.scoreHero)
-        .tracking(scoreTracking)
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        if score != nil {
-          Text("de 100").font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
-        }
-      }
-      VStack(spacing: Spacing.stackRegular) {
-        if score != nil {
-          Text(tier).serifFont(Typography.title).foregroundStyle(Palette.ink)
-        }
-        VStack(spacing: Spacing.stackTight) {
-          if let progressText {
-            sentence(progressText)
-          }
+      if score != nil {
+        ScoreNumber(value: drawn, tracking: scoreTracking, scaleTracking: scaleTracking)
+          .lineLimit(1)
+          .minimumScaleFactor(0.5)
+        VStack(alignment: .leading, spacing: Spacing.stackTight) {
+          Text(tier).font(Typography.headline).foregroundStyle(Palette.ink)
           if let footnote {
             Text(footnote).font(Typography.footnote).foregroundStyle(Palette.inkSecondary)
           }
         }
+      } else {
+        Text(tier).serifFont(Typography.title).foregroundStyle(Palette.ink)
+        if let progressText {
+          sentence(progressText)
+        }
       }
-      .padding(.top, Spacing.heroVerdictGap)
     }
-    .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
+    .multilineTextAlignment(.leading)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .fixedSize(horizontal: false, vertical: true)
     .onAppear {
       visible = true
@@ -111,7 +92,7 @@ struct ScoreHero: View {
   private func sentence(_ text: String) -> some View {
     Text(text)
       .font(Typography.body)
-      .foregroundStyle(Palette.ink)
+      .foregroundStyle(Palette.inkSecondary)
       .fixedSize(horizontal: false, vertical: true)
   }
 
@@ -130,9 +111,12 @@ struct ScoreHero: View {
   }
 }
 
-/// The score as text, counting through the values in between while it animates.
+/// The score and its scale as one text ("79.8/100"), so they share a baseline and shrink together;
+/// the number counts through the values in between while it animates.
 private struct ScoreNumber: View, Animatable {
   var value: Double
+  let tracking: CGFloat
+  let scaleTracking: CGFloat
 
   nonisolated var animatableData: Double {
     get { value }
@@ -140,7 +124,9 @@ private struct ScoreNumber: View, Animatable {
   }
 
   var body: some View {
-    Text(ScoreFormat.score(value))
+    Text(
+      "\(Text(ScoreFormat.score(value)).font(Typography.scoreHero).tracking(tracking).foregroundStyle(Palette.ink))\(Text("/100").font(Typography.scoreScale).tracking(scaleTracking).foregroundStyle(Palette.inkSecondary))"
+    )
   }
 }
 

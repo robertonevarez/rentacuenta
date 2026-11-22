@@ -23,13 +23,11 @@ enum Spacing {
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
 
-  // The Puntaje rhythm: 4–8 inside a group, 16 between related groups, 32–48 between sections.
+  // The Puntaje rhythm: 4–8 inside a group, 32 between sections, the same after every block.
   /// From a screen header to the score hero under it (the explainer's sample).
   static let heroLeadGap = space8
-  /// From the score number and its scale to the tier verdict under it.
-  static let heroVerdictGap = space4
   /// From the score hero to the section after it (the chart, or the rows when there is no chart).
-  static let heroSectionBreak = space12
+  static let heroSectionBreak = space8
   /// From the chart to the rows section under it.
   static let rowsBreak = space8
 
