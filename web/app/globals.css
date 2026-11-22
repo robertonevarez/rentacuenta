@@ -66,8 +66,7 @@ a:hover {
 }
 
 a:focus-visible,
-.button:focus-visible,
-.link-button:focus-visible {
+.button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -80,7 +79,7 @@ a:focus-visible,
 }
 
 /* Centered layout: sections sit in one narrow column; headers, intros and actions are centered,
-   lists and cards inside keep left-aligned text. */
+   lists and blocks inside keep left-aligned text. */
 .column {
   max-width: var(--column-max-width);
   margin-left: auto;
@@ -95,15 +94,6 @@ a:focus-visible,
 .centered .section-intro {
   margin-left: auto;
   margin-right: auto;
-}
-
-.eyebrow {
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-eyebrow-weight);
-  letter-spacing: var(--letter-spacing-eyebrow);
-  text-transform: uppercase;
-  color: var(--ink-secondary);
-  margin: 0 0 var(--space-3);
 }
 
 .lead {
@@ -126,7 +116,6 @@ b {
 /* Header */
 
 .topbar {
-  border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 
@@ -152,10 +141,12 @@ b {
 
 /* Hero */
 
-/* The hero is its own stacking context: the glow and the drifting backdrop sit behind its content. */
+/* The hero is its own stacking context: the glow and the drifting backdrop sit behind its content.
+   It clips sideways so the scrims, wider than the column, never scroll the page on a phone. */
 .hero {
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
   padding: var(--section-padding) 0;
 }
 
@@ -185,14 +176,17 @@ b {
   z-index: 0;
 }
 
-/* The glow is strongest at the hero's bottom edge, so it carries on a little past the section rule
-   and fades out there instead of stopping in a hard step. */
+/* The glow is strongest at the hero's bottom edge, so it carries on into the next section with the
+   same falloff, mirrored, over --canvas-glow-tail: with no rule between them, a short fade there
+   read as a bright band. */
 .hero + .section {
   background-image: linear-gradient(
     to bottom,
     var(--canvas-glow),
-    color-mix(in srgb, var(--canvas-glow) 40%, transparent) calc(var(--section-padding) / 2),
-    transparent var(--section-padding)
+    color-mix(in srgb, var(--canvas-glow) 70%, transparent) calc(var(--canvas-glow-tail) * 0.25),
+    color-mix(in srgb, var(--canvas-glow) 40%, transparent) calc(var(--canvas-glow-tail) * 0.5),
+    color-mix(in srgb, var(--canvas-glow) 15%, transparent) calc(var(--canvas-glow-tail) * 0.75),
+    transparent var(--canvas-glow-tail)
   );
 }
 
@@ -206,12 +200,8 @@ b {
   color: var(--backdrop-ink);
   line-height: var(--line-height-title);
   white-space: nowrap;
-  /* The fade toward the bottom, intersected with a soft clearing behind the centered copy: on iOS
-     the headline sits where the field has already faded, while the web copy sits at its top. */
-  mask-image:
-    linear-gradient(to bottom, black, transparent var(--backdrop-fade-end)),
-    radial-gradient(var(--backdrop-clearing), transparent 50%, black 100%);
-  mask-composite: intersect;
+  /* A short fade in under the header, which has no rule now, and the long fade out toward the bottom. */
+  mask-image: linear-gradient(to bottom, transparent, black var(--section-gap), transparent var(--backdrop-fade-end));
   animation: hero-backdrop-in 1.6s ease-out both;
 }
 
@@ -300,6 +290,38 @@ b {
   }
 }
 
+/* A frosted scrim behind each hero block (the copy and the sample Cobros): the blur turns the
+   drifting backdrop into a soft haze where the blocks sit, while the glow, a smooth gradient, comes
+   through unchanged. The mask feathers it on every side so it has no edge. The scrim lives in the
+   stacking context of .hero > .wrap, under the block's content and over the backdrop. */
+.hero .column,
+.ledger {
+  position: relative;
+}
+
+.hero .column::before,
+.ledger::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--scrim-spread));
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--scrim-blur));
+  backdrop-filter: blur(var(--scrim-blur));
+  mask-image:
+    linear-gradient(to right, transparent, black var(--scrim-spread), black calc(100% - var(--scrim-spread)), transparent),
+    linear-gradient(to bottom, transparent, black var(--scrim-spread), black calc(100% - var(--scrim-spread)), transparent);
+  mask-composite: intersect;
+}
+
+/* Without backdrop-filter the scrim is the page color, feathered by the same mask. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hero .column::before,
+  .ledger::before {
+    background: var(--bg);
+  }
+}
+
 .actions {
   display: flex;
   flex-direction: column;
@@ -311,15 +333,6 @@ b {
 .actions .button {
   width: 100%;
   max-width: var(--sample-max-width);
-}
-
-/* A quiet secondary action: a text link with a full tap target, never a second filled button. */
-.text-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--min-tap-target);
-  font-weight: var(--button-weight);
 }
 
 .button {
@@ -378,14 +391,10 @@ b {
   pointer-events: none;
 }
 
-/* A sample of the iOS Cobros screen. */
+/* A sample of the iOS Cobros screen, flat on the page like the iOS canvas. */
 .ledger {
   max-width: var(--sample-max-width);
   margin: var(--space-12) auto 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
 }
 
 .ledger-total {
@@ -397,10 +406,16 @@ b {
   margin: 0 0 var(--space-1);
 }
 
-.ledger > .eyebrow,
+.ledger-month,
 .ledger-total,
 .ledger-sub {
   text-align: center;
+}
+
+.ledger-month {
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+  margin: 0 0 var(--stack-regular);
 }
 
 .ledger-sub {
@@ -532,16 +547,15 @@ b {
 
 /* Sections */
 
+/* Sections are set apart by their padding and headings alone: no rules between them. */
 .section {
   padding: var(--section-padding) 0;
-  border-top: 1px solid var(--border);
 }
 
 /* Inverted band: white on ink (ink on near-black in dark mode). */
 .section.band {
   background: var(--ink);
   color: var(--on-ink);
-  border-top: 0;
 }
 
 .section.band a {
@@ -553,17 +567,13 @@ b {
   max-width: var(--text-max-width);
 }
 
-.cards {
+/* Topics within a section ("Si eres inquilino", "Si eres arrendador"): flat blocks set apart by
+   space and their headings, with no rule between them. */
+.blocks {
   display: grid;
-  gap: var(--card-gap);
-  margin: var(--section-gap) 0;
+  gap: var(--space-8);
+  margin: var(--space-8) 0;
   text-align: left;
-}
-
-.card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-6);
 }
 
 .steps {
@@ -607,11 +617,14 @@ b {
   color: var(--status-neutral-text);
 }
 
+/* A point to remember, as plain text: the lead sentence in ink, the rest in secondary ink. */
 .callout {
-  background: var(--fill);
-  border-radius: var(--radius-md);
-  padding: var(--space-6);
   margin: 0;
+  color: var(--ink-secondary);
+}
+
+.callout strong {
+  color: var(--ink);
 }
 
 /* Market figures in "El problema", each with its source. */
@@ -620,13 +633,12 @@ b {
   margin: var(--section-gap) 0 0;
   padding: 0;
   display: grid;
-  gap: var(--card-gap);
+  gap: var(--section-gap);
 }
 
 .stats li {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--card-padding);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 .stats p {
@@ -662,22 +674,6 @@ b {
 .note {
   font-size: var(--type-footnote-size);
   color: var(--ink-secondary);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--card-padding);
-}
-
-.soon {
-  display: inline-block;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--ink);
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-eyebrow-weight);
-  letter-spacing: var(--letter-spacing-eyebrow);
-  text-transform: uppercase;
-  line-height: var(--line-height-title);
-  vertical-align: middle;
 }
 
 .placeholder {
@@ -687,10 +683,6 @@ b {
   justify-content: center;
   gap: var(--stack-regular);
   text-align: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--fill);
-  padding: var(--space-6);
   color: var(--ink-secondary);
 }
 
@@ -702,7 +694,6 @@ b {
 /* Footer */
 
 .footer {
-  border-top: 1px solid var(--border);
   padding: var(--space-6) 0 var(--space-8);
   color: var(--ink-secondary);
   font-size: var(--type-subheadline-size);
@@ -768,13 +759,15 @@ body > main {
   margin-bottom: var(--space-3);
 }
 
-.report-card,
+.report-kind {
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+  margin: 0 0 var(--stack-regular);
+}
+
+.report-summary,
 .report-preview,
-.pay-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
+.pay-charge {
   margin: var(--section-gap) 0;
 }
 
@@ -816,9 +809,8 @@ body > main {
 }
 
 .report-stats div {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--card-padding);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
 }
 
 .report-stats dt {
@@ -835,9 +827,7 @@ body > main {
 
 .report-section,
 .tenant-section {
-  padding-top: var(--section-gap);
-  margin-top: var(--section-gap);
-  border-top: 1px solid var(--border);
+  margin-top: var(--space-12);
 }
 
 .report-components {
@@ -850,20 +840,12 @@ body > main {
 }
 
 .report-components li {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--card-padding);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
 }
 
 .report-preview .report-components {
   margin-top: var(--space-4);
-}
-
-.report-preview .report-components li {
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  padding: var(--space-3) 0 0;
 }
 
 .report-component-head {
@@ -974,9 +956,7 @@ body > main {
 }
 
 .report-footer {
-  margin-top: var(--section-gap);
-  padding-top: var(--section-gap);
-  border-top: 1px solid var(--border);
+  margin-top: var(--space-12);
   color: var(--ink-secondary);
   font-size: var(--type-subheadline-size);
 }
@@ -1075,17 +1055,16 @@ body > main {
   margin-top: var(--section-gap);
 }
 
-.invite .card {
+.invite .block {
   margin: var(--section-gap) 0;
-  background: var(--surface);
 }
 
 .invite .callout {
   margin-top: var(--section-gap);
 }
 
-/* A section heading inside a card that reads at the card-title (h3) size, in Allo. */
-.card-title {
+/* A block's own heading: an h2 that reads at the h3 (headline) size, in Allo. */
+.block-title {
   font-family: var(--font-body);
   font-size: var(--type-headline-size);
   font-weight: var(--type-headline-weight);
@@ -1096,26 +1075,6 @@ body > main {
 button.button {
   font-family: inherit;
   cursor: pointer;
-}
-
-/* A text link that is a button: the quiet second action on the tenant page. */
-.link-button {
-  min-height: var(--min-tap-target);
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--type-subheadline-size);
-  font-weight: var(--button-weight);
-  text-decoration: underline;
-  text-decoration-color: var(--ink-tertiary);
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.link-button:hover {
-  text-decoration-color: currentColor;
 }
 
 .pay-next {
@@ -1150,7 +1109,9 @@ button.button {
   .footer,
   .no-print,
   .hero-backdrop,
-  .hero::before {
+  .hero::before,
+  .hero .column::before,
+  .ledger::before {
     display: none;
   }
 
@@ -1162,7 +1123,7 @@ button.button {
     padding: 0;
   }
 
-  .report-card,
+  .report-summary,
   .report-stats div,
   .report-components li {
     break-inside: avoid;

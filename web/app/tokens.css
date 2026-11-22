@@ -19,7 +19,6 @@
   --screen-margin: var(--space-4);
   --section-gap: var(--space-6);
   --section-header-gap: var(--space-2);
-  --card-padding: var(--space-4);
   --card-gap: var(--space-3);
   --stack-tight: var(--space-1);
   --stack-regular: var(--space-2);
@@ -40,15 +39,14 @@
   --text-max-width: 40rem;
   /* The centered reading column every section sits in. */
   --column-max-width: 38rem;
-  /* The sample Cobros card under the hero. */
+  /* The sample Cobros under the hero, and the width of stacked buttons. */
   --sample-max-width: 26rem;
   /* The CoDi QR on the tenant page, as wide as the column allows up to this. */
   --qr-code-size: 280px;
 
   /* 4. Corner radius */
+  /* No cards on the web: the only shapes are capsules and the QR code's rounded corners. */
   --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
   --radius-full: 999px;
 
   /* 5. Type */
@@ -75,6 +73,7 @@
   --type-footnote-weight: 400;
   --type-status-size: 0.875rem;
   --type-status-weight: 500;
+  /* The web has no eyebrows; only the hero backdrop's words use this role, as on iOS. */
   --type-eyebrow-size: 0.8125rem;
   --type-eyebrow-weight: 500;
   /* Every button and button-styled link is Allo medium; no button is semibold or bold. */
@@ -86,7 +85,6 @@
 
   /* 6. Color: neutral monochrome (R = G = B), black ink on white and neutral gray; status and the emerald --primary are the only hues. */
   --bg: #f5f5f5;
-  --surface: #ffffff;
   --ink: #171717;
   --ink-secondary: #595959;
   /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
@@ -99,7 +97,8 @@
   /* The button bevel: the same in light and dark, since the light comes from above. */
   --bevel-width: 1px;
   --bevel-highlight: rgb(255 255 255 / 0.5);
-  --bevel-shade: rgb(0 0 0 / 0.22);  --border: #e0e0e0;
+  --bevel-shade: rgb(0 0 0 / 0.22);
+  --border: #e0e0e0;
   --fill: #ebebeb;
   --danger: #b42318;
   /* Status colors are reserved for status text, always a word, never color alone (all at least 6.5:1). */
@@ -116,11 +115,15 @@
   --backdrop-tilt: -14deg;
   --backdrop-lift: calc(var(--section-gap) * -4);
   --backdrop-fade-end: 55%;
-  /* The clearing behind the hero copy: an ellipse about the copy's size, centered on it. */
-  --backdrop-clearing: ellipse min(44rem, 70%) 22rem at 50% 15rem;
+  /* The frosted scrim behind each hero block: the backdrop blurred by --scrim-blur, feathered out
+     over --scrim-spread beyond the block on every side. */
+  --scrim-blur: 16px;
+  --scrim-spread: var(--space-8);
   /* The bottom glow (CanvasGlow): the emerald at 12% in both schemes, gone by 40% of the hero's height. */
   --canvas-glow: color-mix(in srgb, var(--primary) 12%, transparent);
   --canvas-glow-height: 40%;
+  /* How far the glow carries on into the section under the hero, fading out with the same falloff. */
+  --canvas-glow-tail: calc(var(--section-padding) * 3);
 }
 
 @media (min-width: 720px) {
@@ -133,7 +136,6 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0a0a0a;
-    --surface: #1c1c1c;
     --ink: #f5f5f5;
     --ink-secondary: #a3a3a3;
     --ink-tertiary: #737373;
@@ -156,7 +158,6 @@
   :root {
     color-scheme: light;
     --bg: #ffffff;
-    --surface: #ffffff;
     --ink: #171717;
     --ink-secondary: #595959;
     --ink-tertiary: #8f8f8f;

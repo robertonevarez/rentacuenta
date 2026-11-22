@@ -48,7 +48,18 @@ describe("HeroBackdrop", () => {
     const reduced = mediaBlocks(/prefers-reduced-motion:\s*reduce/).join("");
     expect(reduced).toMatch(/\.hero-backdrop,\s*\.hero-backdrop-strip\s*\{\s*animation:\s*none/);
     expect(mediaBlocks(/prefers-contrast:\s*more/).join("")).toMatch(/\.hero-backdrop\s*\{\s*display:\s*none/);
-    expect(mediaBlocks(/print/).join("")).toMatch(/\.hero-backdrop,\s*\.hero::before\s*\{\s*display:\s*none/);
+    expect(mediaBlocks(/print/).join("")).toMatch(
+      /\.hero-backdrop,\s*\.hero::before,\s*\.hero \.column::before,\s*\.ledger::before\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it("fades in under the header and out toward the bottom, with no clearing behind the copy", () => {
+    const rule = /\.hero-backdrop\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(
+      /mask-image:\s*linear-gradient\(to bottom, transparent, black var\(--section-gap\), transparent var\(--backdrop-fade-end\)\);/,
+    );
+    expect(rule).not.toMatch(/radial-gradient|mask-composite/);
+    expect(tokens).not.toContain("--backdrop-clearing");
   });
 
   it("takes its ink, tilt and fade from tokens, ink at 7% and 14% in dark mode", () => {
@@ -56,6 +67,34 @@ describe("HeroBackdrop", () => {
     expect(tokens).toMatch(/--backdrop-ink:\s*color-mix\(in srgb, var\(--ink\) 14%, transparent\);/);
     expect(tokens).toMatch(/--backdrop-tilt:\s*-14deg;/);
     expect(tokens).toMatch(/--backdrop-fade-end:\s*55%;/);
+  });
+});
+
+describe("hero scrims", () => {
+  const scrim = /\.hero \.column::before,\s*\.ledger::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+
+  it("puts a feathered frosted scrim behind the copy and the sample, from tokens", () => {
+    expect(tokens).toMatch(/--scrim-blur:\s*16px;/);
+    expect(tokens).toMatch(/--scrim-spread:\s*var\(--space-8\);/);
+    expect(scrim).toMatch(/inset:\s*calc\(-1 \* var\(--scrim-spread\)\)/);
+    expect(scrim).toMatch(/(?:^|[;\s])backdrop-filter:\s*blur\(var\(--scrim-blur\)\)/);
+    expect(scrim).toMatch(/-webkit-backdrop-filter:\s*blur\(var\(--scrim-blur\)\)/);
+    expect(scrim).toMatch(/mask-image:/);
+    expect(scrim).toMatch(/mask-composite:\s*intersect/);
+  });
+
+  it("sits under the block's content and over the backdrop, and ignores clicks", () => {
+    expect(scrim).toMatch(/z-index:\s*-1/);
+    expect(scrim).toMatch(/pointer-events:\s*none/);
+    expect(css).toMatch(/\.hero \.column,\s*\.ledger\s*\{\s*position:\s*relative;\s*\}/);
+    expect(/\.hero > \.wrap\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/z-index:\s*1/);
+    // The scrims reach past the column, so on a phone the hero clips them instead of scrolling sideways.
+    expect(/\.hero\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/overflow-x:\s*clip/);
+  });
+
+  it("falls back to a feathered page-color scrim without backdrop-filter", () => {
+    const fallback = /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)\s*\{([\s\S]*?\})\s*\}/.exec(css)?.[1] ?? "";
+    expect(fallback).toMatch(/\.hero \.column::before,\s*\.ledger::before\s*\{\s*background:\s*var\(--bg\);/);
   });
 });
 
@@ -67,6 +106,13 @@ describe("hero glow", () => {
     expect(glow).toMatch(/height:\s*var\(--canvas-glow-height\)/);
     expect(glow).toMatch(/to top,\s*var\(--canvas-glow\)/);
     expect(glow).toMatch(/pointer-events:\s*none/);
+  });
+
+  it("carries on into the next section with the same falloff, so there is no band where the hero ends", () => {
+    expect(tokens).toMatch(/--canvas-glow-tail:\s*calc\(var\(--section-padding\) \* 3\);/);
+    const tail = /\.hero \+ \.section\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const stop of ["70%", "40%", "15%"]) expect(tail).toContain(`var(--canvas-glow) ${stop}, transparent)`);
+    expect(tail).toMatch(/transparent var\(--canvas-glow-tail\)/);
   });
 });
 

@@ -139,20 +139,22 @@ function PaymentPanel({ phase, error, now, canPay, nextDue, today, messageRef, o
             <button type="button" className="button primary" onClick={() => onPay("push")}>
               {START_LABEL.push}
             </button>
-            <button type="button" className="link-button" onClick={() => onPay("qr")}>
-              ¿Abriste esto en una computadora? Muestra el código QR
+            <button type="button" className="button secondary" onClick={() => onPay("qr")}>
+              {START_LABEL.qr}
             </button>
           </div>
           <div className="actions pay-wide">
             <button type="button" className="button primary" onClick={() => onPay("qr")}>
               {START_LABEL.qr}
             </button>
-            <button type="button" className="link-button" onClick={() => onPay("push")}>
+            <button type="button" className="button secondary" onClick={() => onPay("push")}>
               Enviar a mi celular
             </button>
           </div>
           {errorLine}
-          <p className="pay-help pay-narrow">La apruebas en la app de tu banco.</p>
+          <p className="pay-help pay-narrow">
+            La apruebas en la app de tu banco. ¿Estás en una computadora? Muestra el código QR y escanéalo con tu celular.
+          </p>
           <p className="pay-help pay-wide">Escanea el código con la app de tu banco.</p>
         </div>
       );
@@ -177,7 +179,7 @@ function PaymentPanel({ phase, error, now, canPay, nextDue, today, messageRef, o
           <Countdown kind={phase.kind} expiresAt={phase.expiresAt} now={now} />
           <p className="pay-help">Puedes cerrar esta página. La renta se marca pagada sola.</p>
           {canPay ? (
-            <button type="button" className="link-button" onClick={() => onPay(OTHER[phase.kind])}>
+            <button type="button" className="button secondary" onClick={() => onPay(OTHER[phase.kind])}>
               {SWITCH_LABEL[phase.kind]}
             </button>
           ) : null}
@@ -282,7 +284,7 @@ function ChargeCard({
 
   const paidNow = phase.name === "paid";
   return (
-    <section className="pay-card centered" aria-label="Renta por pagar">
+    <section className="pay-charge centered" aria-label="Renta por pagar">
       <p className="pay-period">Renta de {charge.periodLabel}</p>
       <p className="pay-amount">{formatMoney(charge.amountCentavos)}</p>
       {paidNow ? null : (

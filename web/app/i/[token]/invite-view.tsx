@@ -35,7 +35,6 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
       return (
         <div className="column invite">
           <header className="centered">
-            <p className="eyebrow">Invitación</p>
             <h1>
               {invite.fromFirstName} te invitó a cobrar la renta de {invite.unitLabel} con rentacuenta
             </h1>
@@ -48,8 +47,8 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
               La app para iPhone está por salir. Cuando la tengas, sigue estos pasos para aceptar la invitación.
             </p>
           )}
-          <article className="card">
-            <h2 className="card-title">Cómo aceptarla</h2>
+          <article className="block">
+            <h2 className="block-title">Cómo aceptarla</h2>
             <ol className="steps">
               <li>{appUrl ? "Descarga rentacuenta en tu iPhone." : "Instala rentacuenta en tu iPhone."}</li>
               <li>Entra con el celular al que te llegó esta invitación.</li>

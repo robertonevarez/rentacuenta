@@ -44,7 +44,6 @@ describe("design tokens", () => {
       "--screen-margin",
       "--section-gap",
       "--section-header-gap",
-      "--card-padding",
       "--card-gap",
       "--stack-tight",
       "--stack-regular",
@@ -59,8 +58,6 @@ describe("design tokens", () => {
       "--column-max-width",
       "--button-weight",
       "--radius-sm",
-      "--radius-md",
-      "--radius-lg",
       "--radius-full",
       ...["display", "title", "headline", "body", "subheadline", "footnote", "status"].flatMap((role) => [
         `--type-${role}-size`,
@@ -70,12 +67,57 @@ describe("design tokens", () => {
       "--line-height-title",
       "--font-body",
       "--font-display",
-      ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
+      ...["bg", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
       ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
-      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "canvas-glow", "canvas-glow-height"].map((t) => `--${t}`),
+      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "canvas-glow", "canvas-glow-height", "scrim-blur", "scrim-spread"].map((t) => `--${t}`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);
+  });
+
+  it("drops the card tokens: the web has no cards", () => {
+    for (const name of ["--surface", "--radius-md", "--radius-lg", "--card-padding", "--backdrop-clearing"]) {
+      expect(tokens, name).not.toMatch(new RegExp(`${name}\\s*:`));
+    }
+  });
+
+  it("has no eyebrows and no rules between page parts", () => {
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/\.eyebrow\b/);
+    expect(css).not.toMatch(/\.soon\b/);
+    const rules = [...css.replace(/@(?:media|supports)[^{]*\{/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+      selector: selector.trim(),
+      body,
+    }));
+    const separators = [".topbar", ".section", ".section.band", ".footer", ".blocks", ".report-section,\n.tenant-section", ".report-footer"];
+    for (const selector of separators) {
+      const bodies = rules.filter((r) => r.selector === selector).map((r) => r.body);
+      expect(bodies.length, selector).toBeGreaterThan(0);
+      for (const body of bodies) expect(body, selector).not.toMatch(/border/);
+    }
+    expect(rules.some((r) => r.selector === ".block")).toBe(false);
+  });
+
+  it("draws nothing that looks like a card: no panel fills, rounded boxes or shadows", () => {
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/var\(--surface\)/);
+    expect(css).not.toMatch(/box-shadow/);
+    const rules = [...css.replace(/@(?:media|supports)[^{]*\{/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+      selector: selector.trim(),
+      body,
+    }));
+    // Capsules (buttons, bar segments, the paid mark) and the QR code, which bank apps need dark on white, may round.
+    const rounded = rules
+      .filter(({ body }) => /border-radius:/.test(body))
+      .filter(({ body }) => !/border-radius:\s*(?:var\(--radius-full\)|inherit)\s*(?:;|$)/.test(body))
+      .map(({ selector }) => selector);
+    expect(rounded).toEqual([".qr-code"]);
+    // A box is a border on every side; dividers are a single hairline on one edge.
+    const boxed = rules
+      .filter(({ body }) => /(?:^|[;\s])border:\s*1px/.test(body))
+      .map(({ selector }) => selector)
+      .filter((selector) => !/^\.button$/.test(selector));
+    expect(boxed).toEqual([]);
   });
 
   // Each :root block that sets the palette (light, dark, print) is checked on its own.
@@ -140,7 +182,7 @@ describe("design tokens", () => {
       .replace(/@media[^{]*\{/g, "");
     const buttonRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .map(([, selector, body]) => ({ selector: selector.trim(), body }))
-      .filter(({ selector }) => /\.button\b|\.text-link\b|(?:^|[\s,>])button\b/.test(selector));
+      .filter(({ selector }) => /\.button\b|(?:^|[\s,>])button\b/.test(selector));
     expect(buttonRules.some(({ selector, body }) => selector === ".button" && /font-weight:\s*var\(--button-weight\)/.test(body))).toBe(true);
     const otherWeights = buttonRules
       .flatMap(({ selector, body }) => [...body.matchAll(/font-weight:\s*([^;]+)/g)].map(([, v]) => `${selector}: ${v.trim()}`))

@@ -21,8 +21,38 @@ describe("landing page", () => {
 
   it("has one Próximamente placeholder, with the sample report meanwhile", () => {
     expect(html.match(/Próximamente/g)).toHaveLength(1);
-    expect(html).toContain("Mientras tanto, abre el reporte de ejemplo");
+    expect(html).toContain('<a class="button secondary" href="/r/ejemplo">Mientras tanto, abre el reporte de ejemplo</a>');
     expect(html).not.toMatch(/href="\/t\//);
+  });
+
+  it("has one primary button, in the hero, with Cómo funciona as a secondary button stacked under it", () => {
+    expect(html.match(/class="button primary"/g)).toHaveLength(1);
+    expect(html).toContain(
+      '<div class="actions"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
+        '<a class="button secondary" href="#como-funciona">Cómo funciona</a></div>',
+    );
+    expect(html).not.toMatch(/text-link|link-button/);
+  });
+
+  it("puts every action group's buttons in .actions as capsules, never text links", () => {
+    const groups = [...html.matchAll(/<div class="actions">(.*?)<\/div>/g)].map(([, inner]) => inner);
+    expect(groups.length).toBeGreaterThanOrEqual(3);
+    for (const inner of groups) {
+      const links = [...inner.matchAll(/<a class="([^"]*)"/g)].map(([, cls]) => cls);
+      expect(links.length, inner).toBeGreaterThan(0);
+      expect(links.every((cls) => cls === "button primary" || cls === "button secondary"), inner).toBe(true);
+    }
+  });
+
+  it("has no eyebrows: the hero opens with the pitch line", () => {
+    expect(html).not.toContain("eyebrow");
+    expect(html).not.toContain("Renta con CoDi · Hackatón");
+    expect(html).toContain('<div class="column centered"><h1>');
+  });
+
+  it("lays out the two Cómo funciona topics as flat blocks, not cards", () => {
+    expect(html.match(/<article class="block">/g)).toHaveLength(2);
+    expect(html).not.toMatch(/class="cards?"/);
   });
 
   it("names the Banxico date with its source", () => {
@@ -30,7 +60,7 @@ describe("landing page", () => {
     expect(html).toContain("Circulares 9/2026 y 10/2026");
   });
 
-  it("explains the score parts once, in the report card, with the backend labels", () => {
+  it("explains the score parts once, in the report preview, with the backend labels", () => {
     expect(html).toContain("Vista previa del reporte de ejemplo");
     expect(html).toContain("83.0");
     expect(html).toContain("Excelente");
@@ -40,8 +70,8 @@ describe("landing page", () => {
     expect(html).not.toContain("Antigüedad");
   });
 
-  it("shows the demo cast on the hero card as an example", () => {
-    expect(html).toContain("Ejemplo · Noviembre 2026");
+  it("shows the demo cast in the hero's sample as an example", () => {
+    expect(html).toContain('<p class="ledger-month">Ejemplo · Noviembre 2026</p>');
     expect(html).toContain("Ana López");
     expect(html).toContain("Depto 3");
     expect(html).toContain("$12,500");
@@ -56,7 +86,7 @@ describe("landing page", () => {
     expect(hero.match(/class="hero-backdrop-row"/g)).toHaveLength(16);
   });
 
-  it("server-renders the sample Cobros card in its start state", () => {
+  it("server-renders the sample Cobros in its start state", () => {
     expect(html).toContain('aria-label="Ejemplo de la pantalla Cobros del arrendador"');
     expect(html).toContain('<span class="ledger-total-value" aria-hidden="true">$9,800</span>');
     expect(html).toContain('<span class="visually-hidden">$9,800</span>');

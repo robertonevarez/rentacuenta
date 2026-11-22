@@ -39,7 +39,6 @@ export default function Home() {
           <HeroBackdrop />
           <div className="wrap">
             <div className="column centered">
-              <p className="eyebrow">Renta con CoDi · Hackatón Nacional 2026</p>
               <h1>{PITCH}.</h1>
               <p className="lead">
                 Cada pago con CoDi queda confirmado por el banco y se vuelve un historial y un puntaje de renta que el
@@ -49,7 +48,7 @@ export default function Home() {
                 <Link className="button primary" href="/r/ejemplo">
                   Ver el reporte de ejemplo
                 </Link>
-                <a className="text-link" href="#como-funciona">
+                <a className="button secondary" href="#como-funciona">
                   Cómo funciona
                 </a>
               </div>
@@ -90,8 +89,8 @@ export default function Home() {
               <p className="section-intro">Lo que importa es la prueba: el banco confirma cada pago a través de CoDi.</p>
             </div>
 
-            <div className="cards">
-              <article className="card">
+            <div className="blocks">
+              <article className="block">
                 <h3>Si eres inquilino</h3>
                 <ol className="steps">
                   <li>Pagas con CoDi desde la app de tu banco: una solicitud a tu celular o un código QR.</li>
@@ -101,7 +100,7 @@ export default function Home() {
                 </ol>
               </article>
 
-              <article className="card">
+              <article className="block">
                 <h3>Si eres arrendador</h3>
                 <ol className="steps">
                   <li>Agregas tu CLABE una vez.</li>
@@ -141,7 +140,7 @@ export default function Home() {
               Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
             </p>
             <div className="actions">
-              <Link className="button primary" href="/r/ejemplo">
+              <Link className="button secondary" href="/r/ejemplo">
                 Ver el reporte de ejemplo
               </Link>
             </div>
@@ -167,15 +166,14 @@ export default function Home() {
           <div className="wrap column centered">
             <h2 id="demo">La demo y la app para iPhone</h2>
             <div className="placeholder">
-              <span className="soon">Próximamente</span>
               <p>
-                Aquí publicaremos el video de un cobro con CoDi de principio a fin y el enlace de TestFlight (iOS 26 o
+                Próximamente publicaremos aquí el video de un cobro con CoDi de principio a fin y el enlace de TestFlight (iOS 26 o
                 posterior). Para entrar a la app usa tu celular y el código 123456: mientras dura el hackatón no enviamos
                 SMS.
               </p>
             </div>
             <div className="actions">
-              <Link className="text-link" href="/r/ejemplo">
+              <Link className="button secondary" href="/r/ejemplo">
                 Mientras tanto, abre el reporte de ejemplo
               </Link>
             </div>

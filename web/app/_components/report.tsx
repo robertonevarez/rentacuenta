@@ -4,7 +4,7 @@ import type { Report, ScoreComponent, ScoreMonth, Tier } from "@/lib/types";
 import { StatusText } from "./status-text";
 import { UnavailableState } from "./unavailable";
 
-/** One sentence per tier, impersonal, for the lender report and the landing card. */
+/** One sentence per tier, impersonal, for the lender report and the landing preview. */
 export const TIER_TEXT: Record<Tier, string> = {
   Excelente: "80 puntos o más: pagos de renta puntuales y constantes.",
   Bueno: "De 60 a 79 puntos: la mayoría de los pagos llegaron a tiempo.",
@@ -136,8 +136,8 @@ export function ReportView({ report, sample = false, actions }: { report: Report
   return (
     <article className="report">
       <header className="report-header centered">
-        <p className="eyebrow">{sample ? "Reporte de ejemplo" : "Reporte de historial de renta"}</p>
         <h1>{report.tenantName}</h1>
+        {sample ? null : <p className="report-kind">Reporte de historial de renta</p>}
         <p>
           {sample ? (
             <StatusText tone="neutral">Datos de ejemplo</StatusText>
@@ -153,8 +153,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         ) : null}
       </header>
 
-      <section className="report-card centered" aria-label="Puntaje de renta">
-        <p className="eyebrow">Puntaje de renta</p>
+      <section className="report-summary centered" aria-label="Puntaje de renta">
         <ScoreNumber score={report.score} />
         <p className="report-tier">{report.tier}</p>
         <p className="report-tier-text">{TIER_TEXT[report.tier]}</p>
@@ -238,15 +237,14 @@ export function ReportUnavailable() {
   );
 }
 
-/** The compact sample card on the landing page: score, tier and the four components. */
+/** The compact sample on the landing page: score, tier and the four components. */
 export function ReportPreview({ report }: { report: Report }) {
   return (
     <aside className="report-preview" aria-label="Vista previa del reporte de ejemplo">
-      <p className="eyebrow">Ejemplo · {report.tenantName}</p>
       <ScoreNumber score={report.score} />
       <p className="report-tier">{report.tier}</p>
       <p className="report-preview-sub">
-        {plural(report.monthsCounted, "mes verificado", "meses verificados")} con CoDi
+        Ejemplo: {report.tenantName} · {plural(report.monthsCounted, "mes verificado", "meses verificados")} con CoDi
       </p>
       <ScoreComponents components={report.components} />
     </aside>

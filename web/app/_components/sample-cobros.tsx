@@ -125,7 +125,7 @@ export function SampleCobros() {
 
   return (
     <aside className="ledger" aria-label="Ejemplo de la pantalla Cobros del arrendador" ref={ref}>
-      <p className="eyebrow">Ejemplo · Noviembre 2026</p>
+      <p className="ledger-month">Ejemplo · Noviembre 2026</p>
       <p className="ledger-total">
         <span className={fading ? "ledger-total-value fading" : "ledger-total-value"} aria-hidden="true">
           {pesos(shown)}

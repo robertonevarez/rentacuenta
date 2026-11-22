@@ -124,16 +124,20 @@ describe("tenant page", () => {
     expect(html).toContain("Pagada el 3 oct");
   });
 
-  it("makes the push primary on phones and the QR primary on wide screens, with one help line each", () => {
+  it("makes the push primary on phones and the QR primary on wide screens, the other way a secondary button under it", () => {
     const html = render(pageWith());
     expect(html).toContain(
-      '<div class="actions pay-narrow"><button type="button" class="button primary">Pagar con CoDi en mi celular</button><button type="button" class="link-button">¿Abriste esto en una computadora? Muestra el código QR</button></div>',
+      '<div class="actions pay-narrow"><button type="button" class="button primary">Pagar con CoDi en mi celular</button><button type="button" class="button secondary">Mostrar código QR</button></div>',
     );
     expect(html).toContain(
-      '<div class="actions pay-wide"><button type="button" class="button primary">Mostrar código QR</button><button type="button" class="link-button">Enviar a mi celular</button></div>',
+      '<div class="actions pay-wide"><button type="button" class="button primary">Mostrar código QR</button><button type="button" class="button secondary">Enviar a mi celular</button></div>',
     );
-    expect(html).toContain('<p class="pay-help pay-narrow">La apruebas en la app de tu banco.</p>');
+    expect(html).toContain(
+      '<p class="pay-help pay-narrow">La apruebas en la app de tu banco. ¿Estás en una computadora? Muestra el código QR y escanéalo con tu celular.</p>',
+    );
     expect(html).toContain('<p class="pay-help pay-wide">Escanea el código con la app de tu banco.</p>');
+    expect(html).not.toContain("link-button");
+    expect(html).not.toContain("eyebrow");
   });
 
   it("says the due date's tense from today's date, not from the status", () => {
@@ -142,7 +146,7 @@ describe("tenant page", () => {
     expect(render(pageWith(), null, null, "2026-11-06")).toContain("Venció el 5 nov");
   });
 
-  it("states the card's status as a colored word followed by its detail", () => {
+  it("states the charge's status as a colored word followed by its detail", () => {
     const html = render(pageWith());
     expect(html).toContain('<span class="status-text pending">Pendiente</span> · <span>Vence el 5 nov</span>');
     expect(html).not.toContain("badge");
@@ -156,7 +160,7 @@ describe("tenant page", () => {
     );
   });
 
-  it("leaves the card's charge out of Tus pagos", () => {
+  it("leaves the shown charge out of Tus pagos", () => {
     const html = render(pageWith());
     expect(html).toContain("octubre 2026");
     expect(html.split("noviembre 2026")).toHaveLength(2);
@@ -183,7 +187,7 @@ describe("tenant page", () => {
     expect(html).toContain("Pagaste · 20 nov, 11:42");
     expect(html).toContain("La próxima vence el 5 dic");
     expect(html).toContain("Listo");
-    const card = html.slice(html.indexOf("pay-card"), html.indexOf("</section>"));
+    const card = html.slice(html.indexOf("pay-charge"), html.indexOf("</section>"));
     expect(card).not.toContain("status-text");
     expect(card).not.toContain("Pagada el");
     expect(card.match(/>Pagado</g)).toHaveLength(1);
@@ -193,10 +197,10 @@ describe("tenant page", () => {
     const now = Date.UTC(2026, 10, 20, 17, 0);
     const push = render(pageWith(), attempt({ expiresAt: now + 599_000 }), now);
     expect(push).toContain("La solicitud vence en 9:59");
-    expect(push).toContain("Mejor muestra el código QR");
+    expect(push).toContain('<button type="button" class="button secondary">Mejor muestra el código QR</button>');
     const qr = render(pageWith(), attempt({ kind: "qr", qrString: "codi-qr-test", expiresAt: now + 599_000 }), now);
     expect(qr).toContain("El código vence en 9:59");
-    expect(qr).toContain("Mejor envíalo a mi celular");
+    expect(qr).toContain('<button type="button" class="button secondary">Mejor envíalo a mi celular</button>');
   });
 
   it("shows the QR and the countdown while a QR request is open", () => {

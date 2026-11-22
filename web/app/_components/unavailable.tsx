@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 /**
  * The one layout for a link that can't be shown: a title, one sentence and a way forward. Without
- * children the way forward is a quiet link to the landing.
+ * children the way forward is a secondary button to the landing.
  */
 export function UnavailableState({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
@@ -12,7 +12,7 @@ export function UnavailableState({ title, body, children }: { title: string; bod
       <p className="lead">{body}</p>
       <div className="actions">
         {children ?? (
-          <Link className="text-link" href="/">
+          <Link className="button secondary" href="/">
             Ir a rentacuenta
           </Link>
         )}

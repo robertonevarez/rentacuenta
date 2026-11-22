@@ -9,8 +9,9 @@ describe("invite page", () => {
     const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} />);
     expect(html).toContain("Ana te invitó a cobrar la renta de Casa Coyoacán con rentacuenta");
     expect(html).toContain("Entra con el celular al que te llegó esta invitación.");
-    expect(html).toContain('<h2 class="card-title">Cómo aceptarla</h2>');
+    expect(html).toContain('<h2 class="block-title">Cómo aceptarla</h2>');
     expect(html).toContain("La invitación vence el 4 dic.");
+    expect(html).not.toContain("eyebrow");
   });
 
   it("promises no download until the app has a real link", () => {
@@ -29,10 +30,9 @@ describe("invite page", () => {
     expect(html).not.toContain("está por salir");
   });
 
-  it("offers a way back to the landing when the invite can't be shown", () => {
+  it("offers a way back to the landing, as a secondary button, when the invite can't be shown", () => {
     const html = renderToStaticMarkup(<InviteView invite={{ status: "unavailable" }} />);
-    expect(html).toContain("Ir a rentacuenta");
-    expect(html).toContain('href="/"');
+    expect(html).toContain('<a class="button secondary" href="/">Ir a rentacuenta</a>');
   });
 
   it("says when it was already accepted or declined", () => {

@@ -7,7 +7,7 @@ describe("ReportView", () => {
   const html = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} />);
 
   it("shows the sample as 83.0 Excelente, verified with CoDi", () => {
-    expect(html).toContain("<h1>Ana López</h1>");
+    expect(html).toContain('<h1>Ana López</h1><p class="report-kind">Reporte de historial de renta</p>');
     expect(html).toMatch(/83\.0 <span class="report-score-max">de 100<\/span>/);
     expect(html).toContain('<p class="report-tier">Excelente</p>');
     expect(html).toContain('<span class="status-text paid">Verificado con CoDi');
@@ -75,8 +75,8 @@ describe("ReportView", () => {
     expect(html).not.toContain("datos ficticios");
     expect(html).not.toContain("Datos de ejemplo");
     const sample = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />);
-    expect(sample).toContain("Reporte de ejemplo");
     expect(sample).toContain('<span class="status-text neutral">Datos de ejemplo</span>');
+    expect(sample).not.toContain("Reporte de historial de renta");
     expect(sample).not.toContain("Verificado con CoDi");
     const header = sample.slice(0, sample.indexOf("</header>"));
     expect(header).toContain("datos ficticios");
@@ -107,6 +107,18 @@ describe("ReportPreview", () => {
     const html = renderToStaticMarkup(<ReportPreview report={SAMPLE_REPORT} />);
     expect(html).toContain("83.0");
     expect(html).toContain("Excelente");
-    expect(html).toContain("13 meses verificados con CoDi");
+    expect(html).toContain("Ejemplo: Ana López · 13 meses verificados con CoDi");
+  });
+});
+
+describe("eyebrows", () => {
+  it("are gone from the report and the preview", () => {
+    for (const out of [
+      renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} />),
+      renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />),
+      renderToStaticMarkup(<ReportPreview report={SAMPLE_REPORT} />),
+    ]) {
+      expect(out).not.toContain("eyebrow");
+    }
   });
 });
