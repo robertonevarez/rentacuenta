@@ -15,10 +15,10 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand peach, only on primary buttons; never on text, status or the app tint. Too light for
-  /// white text, so its label is dark ink in both color schemes.
+  /// The brand peach, deep enough for white labels at 4.5:1 or more (a lighter peach would fail),
+  /// only on primary buttons; never on text, status or the app tint. One value in both schemes.
   static let primary = Color("Primary")
-  /// The label and spinner of a primary button: dark ink in both color schemes.
+  /// The label and spinner of a primary button: white in both color schemes.
   static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")
   /// The quiet fill: a question's field, avatar circles, unpaid bar segments and month dots.
