@@ -136,8 +136,8 @@ import Testing
     #expect(rentas.payingRentals.isEmpty && !rentas.isEmpty)
     let ended = try #require(rentas.endedRentals.first)
     #expect(RentasViewModel.detail(for: ended, today: today) == "Casa Coyoacán · terminó el \(MXDate.short(today))")
-    // Mi puntaje stays, since the score counts ended rentals.
-    #expect(await eventually { inicio.showsScore })
+    // Nothing left to pay: Inicio offers the start again; the history lives in Rentas and Puntaje.
+    #expect(await eventually { inicio.content == .choices })
   }
 
   @Test func onlyPayableChargesOfferPagar() async throws {

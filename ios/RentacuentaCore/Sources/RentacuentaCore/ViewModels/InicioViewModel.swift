@@ -16,7 +16,6 @@ public final class InicioViewModel {
   public let cobros: CobrosViewModel
   public internal(set) var me: MeInfo?
   public internal(set) var paying: [TenantRental]?
-  public internal(set) var score: MyScore?
   /// The invites this person sent to a landlord, for the "Invitación enviada" rows.
   public internal(set) var sentInvites: [SentInvite]?
   public private(set) var errorMessage: String?
@@ -42,21 +41,11 @@ public final class InicioViewModel {
   /// Invites this person sent that the landlord hasn't answered yet, newest first.
   public var pendingSentInvites: [SentInvite] { (sentInvites ?? []).filter { $0.status == .pending } }
 
-  /// "Mi puntaje" shows for anyone a landlord has added as a tenant, even once those rentals ended.
-  public var showsScore: Bool { pays || score?.hasRentals == true }
-
-  /// "79.8 · Bueno", or "En construcción" before the first counted month.
-  public var scoreSummary: String {
-    guard let score else { return "" }
-    guard let text = score.scoreText else { return score.tier }
-    return "\(text) · \(score.tier)"
-  }
-
   public var content: Content {
     guard let me, paying != nil else { return .loading }
     if me.isLandlord { return cobros.content == .loading ? .loading : .home }
     let waitsForLandlord = me.sentInvitesPending > 0 || !pendingSentInvites.isEmpty
-    return pays || !me.pendingInvites.isEmpty || waitsForLandlord || score?.hasRentals == true ? .home : .choices
+    return pays || !me.pendingInvites.isEmpty || waitsForLandlord ? .home : .choices
   }
 
   /// The backend's date (the demo can move it), or the phone's before it arrives.
@@ -72,7 +61,6 @@ public final class InicioViewModel {
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
     queries.add(api.me(token: token), onValue: { [weak self] in self?.me = $0 }, onError: fail)
     queries.add(api.tenantRentals(token: token), onValue: { [weak self] in self?.paying = $0 }, onError: fail)
-    queries.add(api.myScore(token: token), onValue: { [weak self] in self?.score = $0 }, onError: fail)
     queries.add(api.sentInvites(token: token), onValue: { [weak self] in self?.sentInvites = $0 }, onError: fail)
   }
 

@@ -28,7 +28,6 @@ flowchart TD
   Rentas -- "+ menu: Agregar propiedad" --> AddUnit[["Agregar propiedad"]]
   Rentas -- "+ menu: Agregar inquilino" --> AddTenant[["Agregar inquilino"]]
   Rentas -- "Pago una renta" --> PayingHelp
-  Inicio -- "Tu puntaje row" --> Puntaje
   Puntaje -- "Pago una renta (no rentals)" --> InviteLandlord[["Invitar a mi arrendador"]]
   Puntaje -- "Compartir mi puntaje" --> NewLink[["Nuevo enlace (11)"]]
   Puntaje -- "Lo que ve el banco" --> Preview["Lo que ve el banco (11)"]
@@ -232,5 +231,4 @@ flowchart TD
   AllLinks -- "a link" --> LinkDetail["Link detail: share, copy, Desactivar enlace"]
   Page -- "Lo que ve el banco" --> Preview["Lo que ve el banco: preview of /r/token with Pagos verificados, nothing shared"]
   Page -- "Cómo se calcula" --> Calc
-  InicioRow(["Inicio: Tu puntaje row"]) -- tap --> P
 ```

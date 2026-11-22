@@ -51,7 +51,7 @@ struct SignedInView: View {
     TabView(selection: $tab) {
       // The badge counts invites to collect a tenant's rent that wait for an answer.
       Tab("Inicio", image: IconName.house.rawValue, value: AppTab.inicio) {
-        InicioView(session: session, openScore: { tab = .puntaje })
+        InicioView(session: session)
       }
       .badge(model.me?.pendingInvites.count ?? 0)
       Tab("Rentas", image: IconName.building.rawValue, value: AppTab.rentas) { RentasView(session: session) }

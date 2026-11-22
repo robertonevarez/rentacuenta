@@ -6,8 +6,6 @@ import SwiftUI
 struct InicioView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
-  /// Switches to the Puntaje tab.
-  let openScore: () -> Void
   @State private var vm: InicioViewModel
   @State private var sheet: Sheet?
   @State private var payTarget: PaymentTarget?
@@ -20,9 +18,8 @@ struct InicioView: View {
     var id: String { rawValue }
   }
 
-  init(session: SessionContext, openScore: @escaping () -> Void = {}) {
+  init(session: SessionContext) {
     self.session = session
-    self.openScore = openScore
     _vm = State(initialValue: InicioViewModel(session: session))
   }
 
@@ -105,7 +102,6 @@ struct InicioView: View {
       if !vm.pendingInvites.isEmpty { invitesSection }
       if !vm.pendingSentInvites.isEmpty { sentInvitesSection }
       if vm.pays { payingSection }
-      if vm.showsScore { scoreSection }
       if vm.collects {
         switch cobros.content {
         case .setup(let steps): setup(steps)
@@ -368,20 +364,6 @@ struct InicioView: View {
         .accessibilityIdentifier("inicio.sentInvite")
         .canvasRows()
       }
-    }
-  }
-
-  /// "Tu puntaje", for anyone a landlord has added as a tenant: a shortcut to the Puntaje tab.
-  private var scoreSection: some View {
-    Section {
-      Button(action: openScore) {
-        LedgerRow(
-          name: "Tu puntaje", detail: vm.scoreSummary.isEmpty ? "Tu historial de renta verificado" : vm.scoreSummary,
-          amount: "", showsAvatar: false)
-      }
-      .accessibilityHint("Abre Puntaje")
-      .accessibilityIdentifier("inicio.score")
-      .canvasRows()
     }
   }
 
