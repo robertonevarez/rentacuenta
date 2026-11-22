@@ -3,7 +3,7 @@ import RentacuentaCore
 import SwiftUI
 
 /// The top of Puntaje, left-aligned like the Cobros total: an optional quiet label ("Ejemplo"), the
-/// score and its scale on one line ("79.8 de 100", the scale in sans body, secondary), then the tier
+/// score and its scale on one line ("79.8/100", the scale in sans body, secondary), then the tier
 /// as a short ink line. Before the first counted month, "En construcción" (serif `title`) and the
 /// months left take their place. Like a credit app's score screen it gives no instructions. Only the
 /// sample carries an attribution footnote. VoiceOver reads the hero as one element.
@@ -110,7 +110,7 @@ struct ScoreHero: View {
   }
 }
 
-/// The score and its scale as one text ("79.8 de 100"), so they share a baseline and shrink together;
+/// The score and its scale as one text ("79.8/100"), so they share a baseline and shrink together;
 /// the number counts through the values in between while it animates.
 private struct ScoreNumber: View, Animatable {
   var value: Double
@@ -123,7 +123,7 @@ private struct ScoreNumber: View, Animatable {
 
   var body: some View {
     Text(
-      "\(Text(ScoreFormat.score(value)).font(Typography.scoreHero).tracking(tracking).foregroundStyle(Palette.ink))\(Text(" de 100").font(Typography.body).foregroundStyle(Palette.inkSecondary))"
+      "\(Text(ScoreFormat.score(value)).font(Typography.scoreHero).tracking(tracking).foregroundStyle(Palette.ink))\(Text("/100").font(Typography.body).foregroundStyle(Palette.inkSecondary))"
     )
   }
 }
