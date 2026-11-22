@@ -142,6 +142,20 @@ describe("tenant page", () => {
     expect(render(pageWith(), null, null, "2026-11-06")).toContain("Venció el 5 nov");
   });
 
+  it("states the card's status as a colored word followed by its detail", () => {
+    const html = render(pageWith());
+    expect(html).toContain('<span class="status-text pending">Pendiente</span> · <span>Vence el 5 nov</span>');
+    expect(html).not.toContain("badge");
+  });
+
+  it("lists each past month in two levels: month and amount, then the status word and its detail", () => {
+    const html = render(pageWith());
+    expect(html).toContain(
+      '<div class="ledger-head"><strong>octubre 2026</strong><span class="amount">$12,500</span></div>' +
+        '<p class="ledger-detail"><span class="status-text paid">Pagado</span> · <span>Pagada el 3 oct</span></p>',
+    );
+  });
+
   it("leaves the card's charge out of Tus pagos", () => {
     const html = render(pageWith());
     expect(html).toContain("octubre 2026");
@@ -170,7 +184,7 @@ describe("tenant page", () => {
     expect(html).toContain("La próxima vence el 5 dic");
     expect(html).toContain("Listo");
     const card = html.slice(html.indexOf("pay-card"), html.indexOf("</section>"));
-    expect(card).not.toContain("badge");
+    expect(card).not.toContain("status-text");
     expect(card).not.toContain("Pagada el");
     expect(card.match(/>Pagado</g)).toHaveLength(1);
   });

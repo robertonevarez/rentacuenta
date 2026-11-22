@@ -73,8 +73,8 @@
   --type-subheadline-weight: 400;
   --type-footnote-size: 0.8125rem;
   --type-footnote-weight: 400;
-  --type-badge-size: 0.875rem;
-  --type-badge-weight: 500;
+  --type-status-size: 0.875rem;
+  --type-status-weight: 500;
   --type-eyebrow-size: 0.8125rem;
   --type-eyebrow-weight: 500;
   /* Every button and button-styled link is Allo medium; no button is semibold or bold. */
@@ -95,14 +95,10 @@
   --border: #e0e0e0;
   --fill: #ebebeb;
   --danger: #b42318;
-  /* Status colors are reserved for status badges: pale fill, dark text (all at least 6.5:1). */
-  --status-paid-bg: #e3f1e6;
+  /* Status colors are reserved for status text, always a word, never color alone (all at least 6.5:1). */
   --status-paid-text: #1e5e30;
-  --status-pending-bg: #fbefd5;
   --status-pending-text: #7a4b00;
-  --status-late-bg: #fbe4e2;
   --status-late-text: #9b2318;
-  --status-neutral-bg: #ebebeb;
   --status-neutral-text: #404040;
 }
 
@@ -124,13 +120,9 @@
     --border: #333333;
     --fill: #262626;
     --danger: #f5a8a0;
-    --status-paid-bg: #15301d;
     --status-paid-text: #9fd8ae;
-    --status-pending-bg: #33280f;
     --status-pending-text: #f0cb7a;
-    --status-late-bg: #3a1a17;
     --status-late-text: #f5a8a0;
-    --status-neutral-bg: #2a2a2a;
     --status-neutral-text: #c7c7c7;
   }
 }
@@ -148,13 +140,9 @@
     --border: #e0e0e0;
     --fill: #ebebeb;
     --danger: #b42318;
-    --status-paid-bg: #e3f1e6;
     --status-paid-text: #1e5e30;
-    --status-pending-bg: #fbefd5;
     --status-pending-text: #7a4b00;
-    --status-late-bg: #fbe4e2;
     --status-late-text: #9b2318;
-    --status-neutral-bg: #ebebeb;
     --status-neutral-text: #404040;
   }
 }

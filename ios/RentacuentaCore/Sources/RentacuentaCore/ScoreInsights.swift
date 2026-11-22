@@ -327,7 +327,7 @@ public struct LenderReport: Decodable, Sendable, Equatable {
 
 extension ScoreMonth {
   /// The month's result on the lender report: "A tiempo", "Con atraso" or "Sin pagar".
-  public var reportResult: (label: String, tone: BadgeTone) {
+  public var reportResult: (label: String, tone: StatusTone) {
     if !paid { return ("Sin pagar", .danger) }
     return onTime ? ("A tiempo", .success) : ("Con atraso", .warning)
   }

@@ -62,7 +62,7 @@ describe("design tokens", () => {
       "--radius-md",
       "--radius-lg",
       "--radius-full",
-      ...["display", "title", "headline", "body", "subheadline", "footnote", "badge"].flatMap((role) => [
+      ...["display", "title", "headline", "body", "subheadline", "footnote", "status"].flatMap((role) => [
         `--type-${role}-size`,
         `--type-${role}-weight`,
       ]),
@@ -71,7 +71,7 @@ describe("design tokens", () => {
       "--font-body",
       "--font-display",
       ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "border", "fill", "danger"].map((c) => `--${c}`),
-      ...["paid", "pending", "late", "neutral"].flatMap((status) => [`--status-${status}-bg`, `--status-${status}-text`]),
+      ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);

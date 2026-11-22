@@ -382,7 +382,7 @@ public enum BankAccountStatus: String, Decodable, Sendable {
   /// Leases may point at any account that has not failed.
   public var isUsable: Bool { self != .registerFailed && self != .error }
 
-  public var tone: BadgeTone {
+  public var tone: StatusTone {
     switch self {
     case .active: return .success
     case .registering, .pending, .processing: return .warning

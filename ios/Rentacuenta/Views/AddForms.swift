@@ -252,7 +252,7 @@ struct NewRentalView: View {
         ErrorText(message: message).canvasBlock()
       }
     }
-    .background(Palette.canvas)
+    .canvasBackground()
     .toolbar { closeButton }
     .sheet(isPresented: $addsClabe) {
       AddClabeView(session: session, holderName: model.me?.user.name ?? "")

@@ -262,29 +262,27 @@ b {
   padding: 0;
 }
 
+/* Each row is two levels: who and how much, then the status word and its detail, which wraps. */
 .ledger-rows li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--inline-gap);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
 }
 
-.ledger-who,
-.ledger-what {
+.ledger-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--stack-tight);
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--inline-gap);
 }
 
-.ledger-who span {
+.ledger-head .amount {
+  white-space: nowrap;
+}
+
+.ledger-detail {
+  margin: var(--stack-tight) 0 0;
   font-size: var(--type-subheadline-size);
   color: var(--ink-secondary);
-}
-
-.ledger-what {
-  align-items: flex-end;
 }
 
 .amount {
@@ -342,37 +340,30 @@ b {
   font-variant-numeric: tabular-nums;
 }
 
-.steps .badge {
-  margin-top: var(--space-1);
+/* Status is a colored word in the text flow: no fill, padding or radius. */
+.status-text {
+  font-size: var(--type-status-size);
+  font-weight: var(--type-status-weight);
 }
 
-.badge {
-  display: inline-block;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-full);
-  font-size: var(--type-badge-size);
-  font-weight: var(--type-badge-weight);
-  line-height: var(--line-height-title);
-  white-space: nowrap;
+/* Inside a sentence the status words read at the sentence's size. */
+.steps .status-text {
+  font-size: inherit;
 }
 
-.badge.paid {
-  background: var(--status-paid-bg);
+.status-text.paid {
   color: var(--status-paid-text);
 }
 
-.badge.pending {
-  background: var(--status-pending-bg);
+.status-text.pending {
   color: var(--status-pending-text);
 }
 
-.badge.late {
-  background: var(--status-late-bg);
+.status-text.late {
   color: var(--status-late-text);
 }
 
-.badge.neutral {
-  background: var(--status-neutral-bg);
+.status-text.neutral {
   color: var(--status-neutral-text);
 }
 
@@ -704,7 +695,7 @@ body > main {
   padding-right: 0;
 }
 
-/* Phones: each month is a stacked row (month and result, then dates and amount). */
+/* Phones: each month is a stacked row (month and amount, then the result and its dates). */
 .report-months {
   display: none;
   list-style: none;
@@ -719,23 +710,20 @@ body > main {
   border-bottom: 1px solid var(--border);
 }
 
-.report-month-head,
-.report-month-detail {
+.report-month-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
   gap: var(--inline-gap);
 }
 
-.report-month-detail {
-  align-items: baseline;
-  margin-top: var(--stack-tight);
-  color: var(--ink-secondary);
+.report-month-head .amount {
+  white-space: nowrap;
 }
 
-.report-month-detail .amount {
-  color: var(--ink);
-  white-space: nowrap;
+.report-month-detail {
+  margin: var(--stack-tight) 0 0;
+  color: var(--ink-secondary);
 }
 
 @media screen and (max-width: 639.98px) {
@@ -774,11 +762,6 @@ body > main {
 }
 
 .pay-status {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--stack-regular);
   color: var(--ink-secondary);
   font-size: var(--type-subheadline-size);
   margin: var(--space-2) 0 0;

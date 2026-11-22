@@ -22,7 +22,7 @@ public enum ShareLinkStatus: String, Decodable, Sendable {
     }
   }
 
-  public var tone: BadgeTone { self == .active ? .success : .neutral }
+  public var tone: StatusTone { self == .active ? .success : .neutral }
 }
 
 /// A lender link (`/r/<token>`), from `shareLinks.listMine`, newest first.

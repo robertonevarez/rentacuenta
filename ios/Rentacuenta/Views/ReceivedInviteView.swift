@@ -44,7 +44,7 @@ struct ReceivedInviteView: View {
     }
     .navigationTitle("Invitación")
     .navigationBarTitleDisplayMode(.inline)
-    .background(Palette.canvas)
+    .canvasBackground()
     .sheet(isPresented: $addsClabe) {
       AddClabeView(session: session, holderName: model.me?.user.name ?? "")
     }

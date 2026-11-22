@@ -1,6 +1,6 @@
 import Foundation
 
-public enum BadgeTone: Sendable, Equatable {
+public enum StatusTone: Sendable, Equatable {
   case success, warning, danger, neutral
 }
 
@@ -25,7 +25,7 @@ public enum Badge: Sendable, Equatable {
     }
   }
 
-  public var tone: BadgeTone {
+  public var tone: StatusTone {
     switch self {
     case .paid, .paidDeclared: return .success
     case .pending: return .warning

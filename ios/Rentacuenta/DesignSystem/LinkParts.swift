@@ -36,29 +36,20 @@ struct ScoreSummary: View {
   }
 }
 
-/// A title, one quiet line and a status badge, for lender links and invites. At accessibility text
-/// sizes the badge moves under the text.
+/// A title over its status and detail ("Activo · Vence el 12 dic"), for lender links, invites and
+/// report months: two levels, no status column, so it wraps the same at every text size.
 struct StatusRow: View {
   let title: String
   let detail: String
-  let badge: String
-  let tone: BadgeTone
-
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  let status: String
+  let tone: StatusTone
 
   var body: some View {
-    let layout =
-      dynamicTypeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.stackRegular))
-      : AnyLayout(HStackLayout(spacing: Spacing.inlineGap))
-    layout {
-      VStack(alignment: .leading, spacing: Spacing.stackTight) {
-        Text(title).font(Typography.headline).foregroundStyle(Palette.ink)
-        Text(detail).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      StatusBadge(text: badge, tone: tone)
+    VStack(alignment: .leading, spacing: Spacing.stackTight) {
+      Text(title).font(Typography.headline).foregroundStyle(Palette.ink)
+      StatusLine(status: status, tone: tone, detail: detail)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
   }
 }

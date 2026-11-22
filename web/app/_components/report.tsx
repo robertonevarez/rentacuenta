@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { formatLongDate, formatMoney, formatPoints, formatShortDate, formatShortPeriod, plural } from "@/lib/format";
 import type { Report, ScoreComponent, ScoreMonth, Tier } from "@/lib/types";
+import { StatusText } from "./status-text";
 import { UnavailableState } from "./unavailable";
 
 /** One sentence per tier, impersonal, for the lender report and the landing card. */
@@ -49,10 +50,10 @@ export function ScoreComponents({ components }: { components: ScoreComponent[] }
   );
 }
 
-function monthResult(month: ScoreMonth): { label: string; badge: "paid" | "pending" | "late" } {
-  if (!month.paid) return { label: "Sin pagar", badge: "late" };
-  if (month.onTime) return { label: "A tiempo", badge: "paid" };
-  return { label: "Con atraso", badge: "pending" };
+function monthResult(month: ScoreMonth): { label: string; tone: "paid" | "pending" | "late" } {
+  if (!month.paid) return { label: "Sin pagar", tone: "late" };
+  if (month.onTime) return { label: "A tiempo", tone: "paid" };
+  return { label: "Con atraso", tone: "pending" };
 }
 
 function paidLine(month: ScoreMonth): string {
@@ -98,7 +99,7 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
                 <td>{formatShortDate(month.dueDate)}</td>
                 <td>{paidLine(month)}</td>
                 <td>
-                  <span className={`badge ${result.badge}`}>{result.label}</span>
+                  <StatusText tone={result.tone}>{result.label}</StatusText>
                 </td>
                 <td className="numeric amount">{formatMoney(month.amountCentavos)}</td>
               </tr>
@@ -113,15 +114,15 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
             <li key={month.period}>
               <div className="report-month-head">
                 <strong>{month.periodLabel}</strong>
-                <span className={`badge ${result.badge}`}>{result.label}</span>
+                <span className="amount">{formatMoney(month.amountCentavos)}</span>
               </div>
-              <div className="report-month-detail">
+              <p className="report-month-detail">
+                <StatusText tone={result.tone}>{result.label}</StatusText> ·{" "}
                 <span>
                   Vencía el {formatShortDate(month.dueDate)}
                   {month.paidDate ? ` · Pagó el ${paidLine(month)}` : ""}
                 </span>
-                <span className="amount">{formatMoney(month.amountCentavos)}</span>
-              </div>
+              </p>
             </li>
           );
         })}
@@ -141,9 +142,9 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         <h1>{report.tenantName}</h1>
         <p>
           {sample ? (
-            <span className="badge neutral">Datos de ejemplo</span>
+            <StatusText tone="neutral">Datos de ejemplo</StatusText>
           ) : (
-            <span className="badge paid">{report.verifiedNote}</span>
+            <StatusText tone="paid">{report.verifiedNote}</StatusText>
           )}
         </p>
         {sample ? (

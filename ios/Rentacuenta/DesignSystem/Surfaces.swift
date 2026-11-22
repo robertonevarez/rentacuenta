@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// The app has one surface, the canvas (white, or near-black in dark mode). Every screen sits on
-/// it: the tabs, the sheets, the question flows, welcome and loading. Rows are separated by thin
-/// dividers; the only filled shapes are a question's field and the quiet circles and bars.
+/// The app has one surface, the canvas (white, or near-black in dark mode, with a faint emerald glow
+/// at the bottom: `CanvasBackground`). Every screen sits on it: the tabs, the sheets, the question
+/// flows, welcome and loading. Rows are clear so the glow shows through, separated by thin dividers;
+/// the only filled shapes are a question's field and the quiet circles and bars.
 extension View {
-  /// The canvas behind a screen that is not a list (welcome, loading).
+  /// The canvas behind a screen that is not a list (welcome, loading, the payment layout), or
+  /// behind a screen's whole content.
   func canvasBackground() -> some View {
     frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Palette.canvas)
+      .background { CanvasBackground() }
   }
 
   /// A plain list on the canvas, rows separated by thin dividers, no grouped cards. Margins and
@@ -15,25 +17,25 @@ extension View {
   func canvasList() -> some View {
     listStyle(.plain)
       .scrollContentBackground(.hidden)
-      .background(Palette.canvas)
+      .background { CanvasBackground() }
   }
 
   /// A question step's form on the canvas. It keeps the system's inset grouped layout so the one
   /// field sits in a rounded row (`fieldRows()`), like a filled text field.
   func canvasForm() -> some View {
     scrollContentBackground(.hidden)
-      .background(Palette.canvas)
+      .background { CanvasBackground() }
   }
 
-  /// Rows on the canvas, with palette dividers.
+  /// Rows on the canvas, with palette dividers. Clear, so the canvas glow shows behind them.
   func canvasRows() -> some View {
-    listRowBackground(Palette.canvas)
+    listRowBackground(Color.clear)
       .listRowSeparatorTint(Palette.separator)
   }
 
   /// A block on the canvas that is not a row (a header, the Cobros total, an action): no divider.
   func canvasBlock() -> some View {
-    listRowBackground(Palette.canvas)
+    listRowBackground(Color.clear)
       .listRowSeparator(.hidden)
   }
 
@@ -74,6 +76,26 @@ extension View {
         .padding(.top, Spacing.stackRegular)
         .padding(.bottom, Spacing.inlineGap)
     }
+  }
+}
+
+/// The canvas with its glow: a faint emerald rising from the bottom edge and fading out a third of
+/// the way up, so the white (or near-black) surface isn't flat. It reaches the physical edges,
+/// behind the bars and the keyboard, and sits behind everything, never over content.
+struct CanvasBackground: View {
+  private static let stops: [Gradient.Stop] = {
+    let falloff = Palette.canvasGlowFalloff
+    return falloff.indices.map { index in
+      Gradient.Stop(
+        color: Palette.canvasGlow.opacity(falloff[index]),
+        location: Spacing.canvasGlowHeight * CGFloat(index) / CGFloat(falloff.count - 1))
+    }
+  }()
+
+  var body: some View {
+    LinearGradient(stops: Self.stops, startPoint: .bottom, endPoint: .top)
+      .background(Palette.canvas)
+      .ignoresSafeArea()
   }
 }
 

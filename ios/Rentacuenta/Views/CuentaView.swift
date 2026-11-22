@@ -44,7 +44,7 @@ struct CuentaView: View {
         accounts.stop()
         accounts.start()
       }
-      .background(Palette.canvas)
+      .canvasBackground()
       .navigationTitle("Cuenta")
       .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
         Button("Cerrar sesión", role: .destructive) {

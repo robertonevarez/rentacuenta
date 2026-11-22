@@ -281,18 +281,18 @@ struct ScoreChartDescriptor: AXChartDescriptorRepresentable {
 }
 
 /// The top of the lender report preview: what it is (eyebrow), the person's full name (serif
-/// `title`) and "Verificado con CoDi" or "Datos de ejemplo" as a badge, left-aligned.
+/// `title`) and "Verificado con CoDi" or "Datos de ejemplo" as status text, left-aligned.
 struct ReportHeader: View {
   let eyebrow: String
   let name: String
-  let badge: String
-  let tone: BadgeTone
+  let status: String
+  let tone: StatusTone
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.stackRegular) {
       Text(eyebrow).font(Typography.eyebrow).foregroundStyle(Palette.inkSecondary)
       Text(name).serifFont(Typography.title).foregroundStyle(Palette.ink)
-      StatusBadge(text: badge, tone: tone)
+      StatusText(text: status, tone: tone)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)

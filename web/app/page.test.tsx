@@ -49,6 +49,17 @@ describe("landing page", () => {
     expect(html).not.toContain(".00");
   });
 
+  it("shows each sample status as a colored word starting the row's second level, never a badge", () => {
+    expect(html).toContain(
+      '<div class="ledger-head"><strong>Ana López</strong><span class="amount">$12,500</span></div>' +
+        '<p class="ledger-detail"><span class="status-text pending">Pendiente</span> · Depto 3</p>',
+    );
+    expect(html).toContain(
+      'Ves en vivo quién ya pagó: <span class="status-text paid">Pagado</span> <span class="status-text pending">Pendiente</span> <span class="status-text late">Atrasado</span>',
+    );
+    expect(html).not.toContain("badge");
+  });
+
   it("follows the copy rules: a CLABE is agregada, phones are celulares", () => {
     expect(html).toContain("Agregas tu CLABE");
     expect(html).not.toMatch(/registras tu clabe|teléfono/i);

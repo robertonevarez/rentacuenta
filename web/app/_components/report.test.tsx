@@ -10,7 +10,7 @@ describe("ReportView", () => {
     expect(html).toContain("<h1>Ana López</h1>");
     expect(html).toMatch(/83\.0 <span class="report-score-max">de 100<\/span>/);
     expect(html).toContain('<p class="report-tier">Excelente</p>');
-    expect(html).toContain("Verificado con CoDi");
+    expect(html).toContain('<span class="status-text paid">Verificado con CoDi');
   });
 
   it("explains the four components and the summary numbers", () => {
@@ -36,13 +36,20 @@ describe("ReportView", () => {
     expect(html).toContain("3 días después de la fecha límite");
   });
 
-  it("also lists each month as a stacked row for phones", () => {
+  it("also lists each month as a stacked row for phones: month and amount, then the result word and the dates", () => {
     const rows = html.match(/<li><div class="report-month-head">/g) ?? [];
     expect(rows).toHaveLength(13);
     expect(html).toContain(
-      '<div class="report-month-head"><strong>noviembre 2025</strong><span class="badge pending">Con atraso</span></div>',
+      '<div class="report-month-head"><strong>noviembre 2025</strong><span class="amount">$12,500</span></div>' +
+        '<p class="report-month-detail"><span class="status-text pending">Con atraso</span> · ' +
+        "<span>Vencía el 1 nov · Pagó el 5 nov (4 días después)</span></p>",
     );
-    expect(html).toContain("Vencía el 1 nov · Pagó el 5 nov (4 días después)");
+  });
+
+  it("shows each month's result in the table as a colored word, not a badge", () => {
+    expect(html).toContain('<td><span class="status-text pending">Con atraso</span></td>');
+    expect(html).toContain('<td><span class="status-text paid">A tiempo</span></td>');
+    expect(html).not.toContain("badge");
   });
 
   it("shows the period from the oldest to the newest month", () => {
@@ -54,7 +61,7 @@ describe("ReportView", () => {
   it("leaves the paid date out of a stacked row for an unpaid month", () => {
     const unpaid = { ...SAMPLE_REPORT.months[0], paid: false, onTime: false, paidDate: undefined, daysLate: 15 };
     const out = renderToStaticMarkup(<ReportView report={{ ...SAMPLE_REPORT, months: [unpaid] }} />);
-    expect(out).toContain("Sin pagar");
+    expect(out).toContain('<span class="status-text late">Sin pagar</span>');
     expect(out).toMatch(/<span>Vencía el 1 nov<\/span>/);
   });
 
@@ -64,12 +71,12 @@ describe("ReportView", () => {
     expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
-  it("labels the sample as an example only when asked, with a neutral badge and the note under the name", () => {
+  it("labels the sample as an example only when asked, in neutral status text, with the note under the name", () => {
     expect(html).not.toContain("datos ficticios");
     expect(html).not.toContain("Datos de ejemplo");
     const sample = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />);
     expect(sample).toContain("Reporte de ejemplo");
-    expect(sample).toContain('<span class="badge neutral">Datos de ejemplo</span>');
+    expect(sample).toContain('<span class="status-text neutral">Datos de ejemplo</span>');
     expect(sample).not.toContain("Verificado con CoDi");
     const header = sample.slice(0, sample.indexOf("</header>"));
     expect(header).toContain("datos ficticios");

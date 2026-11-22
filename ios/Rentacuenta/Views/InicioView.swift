@@ -29,7 +29,7 @@ struct InicioView: View {
     NavigationStack(path: $path) {
       content
         .navigationTitle("Inicio")
-        .background(Palette.canvas)
+        .canvasBackground()
         .toolbar {
           // While setting up, the steps on screen are the way to add things.
           if vm.content == .home && vm.collects && cobros.content == .list {

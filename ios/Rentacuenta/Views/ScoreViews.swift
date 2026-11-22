@@ -26,7 +26,7 @@ struct PuntajeView: View {
     NavigationStack {
       content
         .navigationTitle("Puntaje")
-        .background(Palette.canvas)
+        .canvasBackground()
         .sheet(isPresented: $invites) { InviteLandlordView(session: session, ownPhone: model.me?.user.phone) }
         .sheet(isPresented: $creates) { NewShareLinkView(session: session) }
     }
@@ -235,7 +235,7 @@ struct ScoreCalculationView: View {
       }
     }
     .canvasList()
-    .background(Palette.canvas)
+    .canvasBackground()
     .navigationTitle("Cómo se calcula")
     .navigationBarTitleDisplayMode(.inline)
     .accessibilityIdentifier("score.calculation.screen")
@@ -260,7 +260,7 @@ struct ReportPreviewView: View {
         .canvasBlock()
         ReportHeader(
           eyebrow: report.isSample ? "Reporte de ejemplo" : "Reporte de historial de renta", name: report.tenantName,
-          badge: report.isSample ? "Datos de ejemplo" : report.verifiedNote,
+          status: report.isSample ? "Datos de ejemplo" : report.verifiedNote,
           tone: report.isSample ? .neutral : .success
         )
         .canvasBlock()
@@ -293,7 +293,7 @@ struct ReportPreviewView: View {
           let result = month.reportResult
           StatusRow(
             title: month.title, detail: "\(month.reportDetail) · \(Money.short(centavos: month.amountCentavos))",
-            badge: result.label, tone: result.tone
+            status: result.label, tone: result.tone
           )
           .canvasRows()
         }
@@ -316,7 +316,7 @@ struct ReportPreviewView: View {
       }
     }
     .canvasList()
-    .background(Palette.canvas)
+    .canvasBackground()
     .navigationTitle(report.isSample ? "Reporte de ejemplo" : "Lo que ve el banco")
     .navigationBarTitleDisplayMode(.inline)
     .accessibilityIdentifier("report.preview")
@@ -374,7 +374,7 @@ struct ShareLinksView: View {
       }
     }
     .canvasList()
-    .background(Palette.canvas)
+    .canvasBackground()
     // The header names the screen; the title stays for VoiceOver and the back menu.
     .navigationTitle("Compartir con un banco o una financiera")
     .navigationBarTitleDisplayMode(.inline)
@@ -396,7 +396,7 @@ struct ShareLinksView: View {
     NavigationLink {
       ShareLinkDetailView(vm: vm, linkId: link.id)
     } label: {
-      StatusRow(title: link.title, detail: link.detail, badge: link.status.label, tone: link.status.tone)
+      StatusRow(title: link.title, detail: link.detail, status: link.status.label, tone: link.status.tone)
     }
     .accessibilityIdentifier("share.row")
     .canvasRows()
@@ -417,7 +417,7 @@ struct ShareLinkDetailView: View {
           LinkText(url: link.url).canvasBlock()
         }
         Section {
-          LabeledContent("Estado") { StatusBadge(text: link.status.label, tone: link.status.tone) }.canvasRows()
+          LabeledContent("Estado") { StatusText(text: link.status.label, tone: link.status.tone) }.canvasRows()
           LabeledContent("Creado", value: MXDate.dayAndTime(link.createdAt)).canvasRows()
           LabeledContent(
             link.status == .expired ? "Venció" : "Vence", value: MXDate.short(MXDate.string(from: link.expiresAt))
@@ -456,7 +456,7 @@ struct ShareLinkDetailView: View {
         }
       }
       .canvasList()
-      .background(Palette.canvas)
+      .canvasBackground()
       .navigationTitle(link.title)
       .navigationBarTitleDisplayMode(.inline)
       .confirmationDialog("¿Desactivar este enlace?", isPresented: $confirmRevoke, titleVisibility: .visible) {

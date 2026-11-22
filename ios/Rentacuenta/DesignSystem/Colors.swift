@@ -15,9 +15,16 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand emerald, only on primary buttons; never on text, status or the app tint. One value in
-  /// both schemes, deep enough for white labels; bluer than the `paid` green so it doesn't read as one.
+  /// The brand emerald, only on primary buttons and the canvas glow; never on text, status or the app
+  /// tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
+  /// doesn't read as one.
   static let primary = Color("Primary")
+  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 6% in light mode and
+  /// 12% in dark mode, where the same alpha on near-black is barely visible.
+  static let canvasGlow = Color("CanvasGlow")
+  /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: an
+  /// ease-out curve, (1 - t)², so it fades out with no visible edge.
+  static let canvasGlowFalloff: [Double] = [1, 0.5625, 0.25, 0.0625, 0]
   /// The label and spinner of a primary button: white in both color schemes.
   static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")
@@ -51,30 +58,17 @@ extension Color {
   static let brand = Color.accentColor
 }
 
-/// Status is the only color in the app. Each badge is a pale fill with dark text (light mode) or a
-/// deep fill with pale text (dark mode), all above 4.5:1. Use only for status, and always next to
-/// a word: status is never shown by color alone.
+/// Status colors, for status text only (`StatusText`, the late dot): dark in light mode, pale in
+/// dark mode, all above 4.5:1 on the canvas. Always on or next to a word: status is never shown by
+/// color alone.
 enum StatusColor {
-  static let paid = Color("StatusPaidFill")
   static let paidText = Color("StatusPaidText")
-  static let pending = Color("StatusPendingFill")
   static let pendingText = Color("StatusPendingText")
-  static let late = Color("StatusLateFill")
   static let lateText = Color("StatusLateText")
-  static let neutral = Color("StatusNeutralFill")
   static let neutralText = Color("StatusNeutralText")
 }
 
-extension BadgeTone {
-  var fill: Color {
-    switch self {
-    case .success: return StatusColor.paid
-    case .warning: return StatusColor.pending
-    case .danger: return StatusColor.late
-    case .neutral: return StatusColor.neutral
-    }
-  }
-
+extension StatusTone {
   /// Text and symbols in this status, on `fill` or on a row background.
   var foreground: Color {
     switch self {

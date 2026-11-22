@@ -36,7 +36,7 @@ struct PaymentLayout<Header: View, Middle: View>: View {
     } action: { _, height in
       visibleHeight = height
     }
-    .background(Palette.canvas)
+    .canvasBackground()
   }
 }
 

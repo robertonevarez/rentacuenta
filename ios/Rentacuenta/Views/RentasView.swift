@@ -35,7 +35,7 @@ struct RentasView: View {
           vm.start()
         }
         .navigationTitle("Rentas")
-        .background(Palette.canvas)
+        .canvasBackground()
         .toolbar {
           ToolbarItem(placement: .topBarTrailing) { addMenu }
         }
@@ -288,7 +288,7 @@ struct RentalDetailView: View {
     }
     .navigationTitle(titles.title)
     .navigationSubtitle(titles.subtitle)
-    .background(Palette.canvas)
+    .canvasBackground()
     .sheet(item: $paymentTarget) { target in
       PaymentSheet(
         session: session, role: vm.isPaying ? .pay : .collect, target: target, fakePey: model.me?.fakePey ?? false)

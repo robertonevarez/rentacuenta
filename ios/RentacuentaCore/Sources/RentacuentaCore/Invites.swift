@@ -13,7 +13,7 @@ public enum InviteStatus: String, Decodable, Sendable {
     }
   }
 
-  public var tone: BadgeTone {
+  public var tone: StatusTone {
     switch self {
     case .pending: return .warning
     case .accepted: return .success

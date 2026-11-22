@@ -50,7 +50,7 @@ struct ChargeDetailView: View {
     }
     .navigationTitle(titles.title)
     .navigationSubtitle(titles.subtitle)
-    .background(Palette.canvas)
+    .canvasBackground()
     .sheet(isPresented: $declares) {
       DeclarePaymentView(vm: vm)
     }

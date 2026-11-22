@@ -168,7 +168,7 @@ struct SentInvitesView: View {
 
   var body: some View {
     content
-      .background(Palette.canvas)
+      .canvasBackground()
       .navigationTitle("Invitaciones")
       .navigationBarTitleDisplayMode(.inline)
       .confirmationDialog("¿Cancelar esta invitación?", isPresented: revokeDialog, titleVisibility: .visible) {
@@ -243,7 +243,7 @@ struct SentInvitesView: View {
       StatusRow(
         title: invite.title,
         detail: "\(invite.detail) · \(Money.short(centavos: invite.rentCentavos))",
-        badge: invite.status.label, tone: invite.status.tone)
+        status: invite.status.label, tone: invite.status.tone)
       if invite.status == .pending {
         HStack(spacing: Spacing.inlineGap) {
           ShareLink(item: InviteLandlordViewModel.shareText(url: invite.url)) { Text("Compartir enlace") }

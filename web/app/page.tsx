@@ -3,6 +3,7 @@ import { formatMoney } from "@/lib/format";
 import { SAMPLE_REPORT } from "@/lib/sample-report";
 import { PITCH } from "@/lib/site";
 import { ReportPreview } from "./_components/report";
+import { StatusText } from "./_components/status-text";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
 /** Three of the demo rentals (docs/architecture.md, "Demo data as built"), paid first like the bar. */
@@ -72,14 +73,13 @@ export default function Home() {
               <ul className="ledger-rows">
                 {sampleCharges.map((charge) => (
                   <li key={charge.unit}>
-                    <span className="ledger-who">
+                    <div className="ledger-head">
                       <strong>{charge.name}</strong>
-                      <span>{charge.unit}</span>
-                    </span>
-                    <span className="ledger-what">
                       <span className="amount">{formatMoney(charge.centavos)}</span>
-                      <span className={`badge ${charge.status}`}>{charge.label}</span>
-                    </span>
+                    </div>
+                    <p className="ledger-detail">
+                      <StatusText tone={charge.status}>{charge.label}</StatusText> · {charge.unit}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -138,8 +138,8 @@ export default function Home() {
                   </li>
                   <li>La renta llega directo a tu cuenta.</li>
                   <li>
-                    Ves en vivo quién ya pagó: <span className="badge paid">Pagado</span>{" "}
-                    <span className="badge pending">Pendiente</span> <span className="badge late">Atrasado</span>
+                    Ves en vivo quién ya pagó: <StatusText tone="paid">Pagado</StatusText>{" "}
+                    <StatusText tone="pending">Pendiente</StatusText> <StatusText tone="late">Atrasado</StatusText>
                   </li>
                 </ol>
               </article>

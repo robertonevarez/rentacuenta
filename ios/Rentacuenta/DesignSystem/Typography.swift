@@ -32,7 +32,8 @@ enum Typography {
   static let subheadline = Font.custom(FontFamily.alloRegular, size: 15, relativeTo: .subheadline)
   static let footnote = Font.custom(FontFamily.alloRegular, size: 13, relativeTo: .footnote)
   static let eyebrow = Font.custom(FontFamily.alloMedium, size: 13, relativeTo: .footnote)
-  static let badge = Font.custom(FontFamily.alloMedium, size: 15, relativeTo: .subheadline)
+  /// A status in words ("Pagado", "Activo"), colored by its tone (`StatusText`).
+  static let status = Font.custom(FontFamily.alloMedium, size: 15, relativeTo: .subheadline)
   /// Every button label, on every style: Allo Medium at the body size. No button is semibold.
   static let button = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .body)
   /// Amounts always use monospaced digits (Allo's `tnum` tabular figures).

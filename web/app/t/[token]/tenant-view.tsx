@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useRef } from "react";
 import { QrCode } from "../../_components/qr-code";
+import { StatusText, type StatusTone } from "../../_components/status-text";
 import { UnavailableState } from "../../_components/unavailable";
 import { dueDateFor, formatCountdown, formatDateTime, formatMoney, formatShortDate, nextPeriod } from "@/lib/format";
 import { attemptFailureMessage } from "@/lib/messages";
@@ -43,15 +44,15 @@ export function paymentPhase(
   return { name: "idle" };
 }
 
-const BADGE_CLASS: Record<Badge, string> = {
+const BADGE_TONE: Record<Badge, StatusTone> = {
   Pagado: "paid",
   "Pagado · sin CoDi": "neutral",
   Pendiente: "pending",
   Atrasado: "late",
 };
 
-export function StatusBadge({ badge }: { badge: Badge }) {
-  return <span className={`badge ${BADGE_CLASS[badge]}`}>{badge}</span>;
+function ChargeStatus({ badge }: { badge: Badge }) {
+  return <StatusText tone={BADGE_TONE[badge]}>{badge}</StatusText>;
 }
 
 /** "Vence hoy" on the due date, "Venció el 20 nov" after it, "Vence el 20 nov" before. */
@@ -286,7 +287,7 @@ function ChargeCard({
       <p className="pay-amount">{formatMoney(charge.amountCentavos)}</p>
       {paidNow ? null : (
         <p className="pay-status" ref={phase.name === "idle" ? messageRef : undefined} tabIndex={-1}>
-          <StatusBadge badge={charge.badge} /> <span>{chargeLine(charge, today)}</span>
+          <ChargeStatus badge={charge.badge} /> · <span>{chargeLine(charge, today)}</span>
         </p>
       )}
       {phase.name === "idle" && charge.status === "paid" && nextDue ? (
@@ -317,14 +318,13 @@ function History({ items, truncated, today }: { items: TenantHistoryItem[]; trun
       <ul className="ledger-rows history">
         {items.map((item) => (
           <li key={item._id}>
-            <span className="ledger-who">
+            <div className="ledger-head">
               <strong>{item.periodLabel}</strong>
-              <span>{chargeLine(item, today)}</span>
-            </span>
-            <span className="ledger-what">
               <span className="amount">{formatMoney(item.amountCentavos)}</span>
-              <StatusBadge badge={item.badge} />
-            </span>
+            </div>
+            <p className="ledger-detail">
+              <ChargeStatus badge={item.badge} /> · <span>{chargeLine(item, today)}</span>
+            </p>
           </li>
         ))}
       </ul>
