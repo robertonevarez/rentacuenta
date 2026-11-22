@@ -6,7 +6,7 @@ import SwiftUI
 /// when it flexes under a touch. Each button opts in through one of these.
 extension View {
   /// The single prominent action of a screen, outside a list: full width, glass tinted the primary
-  /// cyan.
+  /// cyan, with a soft cyan glow under it while enabled.
   func primaryActionStyle() -> some View {
     buttonStyle(BeveledGlassButtonStyle(prominent: true))
   }
@@ -52,6 +52,8 @@ private struct BeveledGlassButton<Label: View>: View {
       .overlay { Bevel(shape: Capsule()) }
       .contentShape(Capsule())
       .glassEffect(prominent ? .regular.tint(Palette.primary).interactive() : .regular.interactive(), in: .capsule)
+      .shadow(
+        color: prominent && isEnabled ? Palette.primaryGlow : .clear, radius: Spacing.glowRadius, y: Spacing.glowOffset)
       .opacity(isEnabled ? 1 : Palette.disabledOpacity)
   }
 }

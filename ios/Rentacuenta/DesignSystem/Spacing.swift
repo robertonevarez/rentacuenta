@@ -26,6 +26,9 @@ enum Spacing {
   static let buttonPadding = space4
   /// The hairline of the bevel on buttons and badges.
   static let bevelWidth: CGFloat = 1
+  /// The primary button's glow: its blur radius and how far it drops below the button.
+  static let glowRadius = space3
+  static let glowOffset = space1
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
 
