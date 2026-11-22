@@ -103,7 +103,7 @@ struct ChargeDetailView: View {
     .tabBottomAction {
       if vm.canCollect, let target = vm.paymentTarget {
         Button { paymentTarget = target } label: {
-          Text("Cobrar ahora").foregroundStyle(Palette.onInk)
+          Text("Cobrar ahora").foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("charge.collect")

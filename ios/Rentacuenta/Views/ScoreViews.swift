@@ -84,7 +84,7 @@ struct PuntajeView: View {
     .refreshable { restart() }
     .tabBottomAction {
       Button { invites = true } label: {
-        Text("Pago una renta").foregroundStyle(Palette.onInk)
+        Text("Pago una renta").foregroundStyle(Palette.onPrimary)
       }
       .primaryActionStyle()
       .accessibilityIdentifier("score.invite")
@@ -158,7 +158,7 @@ struct PuntajeView: View {
     .refreshable { restart() }
     .tabBottomAction {
       Button { creates = true } label: {
-        Text("Compartir mi puntaje").foregroundStyle(Palette.onInk)
+        Text("Compartir mi puntaje").foregroundStyle(Palette.onPrimary)
       }
       .primaryActionStyle()
       .disabled(!vm.canShare)
@@ -381,7 +381,7 @@ struct ShareLinksView: View {
     .toolbar(removing: .title)
     .tabBottomAction {
       Button { creates = true } label: {
-        Text("Crear enlace").foregroundStyle(Palette.onInk)
+        Text("Crear enlace").foregroundStyle(Palette.onPrimary)
       }
       .primaryActionStyle()
       .disabled(!vm.hasHistory)
@@ -581,7 +581,7 @@ struct LinkReadyView: View {
     .bottomAction {
       VStack(spacing: Spacing.buttonStackGap) {
         ShareLink(item: shareItem) {
-          Text("Compartir enlace").foregroundStyle(Palette.onInk)
+          Text("Compartir enlace").foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("\(identifier).share")

@@ -109,13 +109,13 @@ struct PaymentSheet: View {
     switch phase {
     case .ready where vm.role == .pay:
       Button { Task { await vm.send() } } label: {
-        Text("Enviar a mi celular").foregroundStyle(Palette.onInk)
+        Text("Enviar a mi celular").foregroundStyle(Palette.onPrimary)
       }
       .primaryActionStyle()
       .accessibilityIdentifier("payment.send")
     case .paid:
       VStack(spacing: Spacing.buttonStackGap) {
-        Button { dismiss() } label: { Text("Listo").foregroundStyle(Palette.onInk) }
+        Button { dismiss() } label: { Text("Listo").foregroundStyle(Palette.onPrimary) }
           .primaryActionStyle()
           .accessibilityIdentifier("payment.done")
         Button(vm.isLoadingReceipt ? "Preparando recibo…" : "Ver recibo") { showReceipt() }
@@ -126,7 +126,7 @@ struct PaymentSheet: View {
     case .expired, .failed:
       VStack(spacing: Spacing.buttonStackGap) {
         Button { Task { await vm.retry() } } label: {
-          Text(vm.retryTitle(for: phase)).foregroundStyle(Palette.onInk)
+          Text(vm.retryTitle(for: phase)).foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("payment.retry")

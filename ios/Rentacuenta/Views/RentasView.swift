@@ -434,7 +434,7 @@ struct RentalDetailView: View {
     .tabBottomAction {
       if let charge = vm.dueCharge, vm.dueStatus != nil {
         Button { request(charge) } label: {
-          Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onInk)
+          Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier(vm.isPaying ? "rental.pay" : "rental.collect")

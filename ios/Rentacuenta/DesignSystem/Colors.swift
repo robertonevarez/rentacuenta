@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
-/// with no hue outside status. Every color
+/// with no hue outside status and the primary buttons' ultramarine. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
   /// The one surface of every screen: white in light mode, near-black in dark mode.
@@ -13,8 +13,13 @@ enum Palette {
   static let inkSecondary = Color("InkSecondary")
   /// Decorative only (progress track, faint glyphs); below 4.5:1, so never for text that matters.
   static let inkTertiary = Color("InkTertiary")
-  /// Text and symbols on an ink fill, such as the label of a prominent button.
+  /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
+  /// The brand ultramarine, only on primary buttons; never on text, status or the app tint. Deeper
+  /// in light mode, lighter in dark mode, white labels at 4.5:1 or more in both.
+  static let primary = Color("Primary")
+  /// The label and spinner of a primary button: white in both color schemes.
+  static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")
   /// The quiet fill: a question's field, avatar circles, unpaid bar segments and month dots.
   static let fill = Color("Fill")
@@ -24,8 +29,8 @@ enum Palette {
   static let chartFadeTop = ink.opacity(0.12)
   static let chartFadeBottom = ink.opacity(0)
   /// The bevel on buttons and badges (`Bevel`): light from above, the same in both color schemes.
-  static let bevelHighlight = Color(white: 1, opacity: 0.28)
-  static let bevelShade = Color(white: 0, opacity: 0.12)
+  static let bevelHighlight = Color(white: 1, opacity: 0.5)
+  static let bevelShade = Color(white: 0, opacity: 0.22)
   /// A disabled glass button.
   static let disabledOpacity = 0.4
 }

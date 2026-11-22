@@ -129,19 +129,19 @@ struct InicioView: View {
       switch primary {
       case .setup(let next):
         Button { sheet = sheetFor(next.kind) } label: {
-          Text(next.actionTitle).foregroundStyle(Palette.onInk)
+          Text(next.actionTitle).foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("setup.next")
       case .newRental:
         Button { sheet = .rental } label: {
-          Text("Nueva renta").foregroundStyle(Palette.onInk)
+          Text("Nueva renta").foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("cobros.none.add")
       case .pay(let target):
         Button { payTarget = target } label: {
-          Text("Pagar").foregroundStyle(Palette.onInk)
+          Text("Pagar").foregroundStyle(Palette.onPrimary)
         }
         .primaryActionStyle()
         .accessibilityIdentifier("inicio.pay.now")

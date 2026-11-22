@@ -5,7 +5,8 @@ import SwiftUI
 /// (docs/design-system.md, Type). The bevel is drawn inside `glassEffect`, so it moves with the glass
 /// when it flexes under a touch. Each button opts in through one of these.
 extension View {
-  /// The single prominent action of a screen, outside a list: full width, ink-tinted glass.
+  /// The single prominent action of a screen, outside a list: full width, glass tinted the primary
+  /// ultramarine.
   func primaryActionStyle() -> some View {
     buttonStyle(BeveledGlassButtonStyle(prominent: true))
   }
@@ -43,14 +44,14 @@ private struct BeveledGlassButton<Label: View>: View {
   var body: some View {
     label
       .font(Typography.button)
-      .foregroundStyle(prominent ? Palette.onInk : Palette.ink)
+      .foregroundStyle(prominent ? Palette.onPrimary : Palette.ink)
       .multilineTextAlignment(.center)
       .padding(.horizontal, Spacing.buttonPadding)
       .padding(.vertical, Spacing.stackRegular)
       .frame(maxWidth: .infinity, minHeight: height)
       .overlay { Bevel(shape: Capsule()) }
       .contentShape(Capsule())
-      .glassEffect(prominent ? .regular.tint(Palette.ink).interactive() : .regular.interactive(), in: .capsule)
+      .glassEffect(prominent ? .regular.tint(Palette.primary).interactive() : .regular.interactive(), in: .capsule)
       .opacity(isEnabled ? 1 : Palette.disabledOpacity)
   }
 }
@@ -89,10 +90,10 @@ struct PrimaryButtonLabel: View {
       .opacity(isLoading ? 0 : 1)
       .overlay {
         if isLoading {
-          ProgressView().controlSize(.regular).tint(Palette.onInk)
+          ProgressView().controlSize(.regular).tint(Palette.onPrimary)
         }
       }
-      .foregroundStyle(Palette.onInk)
+      .foregroundStyle(Palette.onPrimary)
       .accessibilityLabel(title)
       .accessibilityValue(isLoading ? "Cargando" : "")
   }

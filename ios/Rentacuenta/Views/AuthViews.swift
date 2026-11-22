@@ -30,7 +30,7 @@ struct WelcomeView: View {
           NavigationLink {
             PhoneSignInView(api: model.api)
           } label: {
-            Text("Empezar").foregroundStyle(Palette.onInk)
+            Text("Empezar").foregroundStyle(Palette.onPrimary)
           }
           .primaryActionStyle()
           .accessibilityIdentifier("welcome.start")
