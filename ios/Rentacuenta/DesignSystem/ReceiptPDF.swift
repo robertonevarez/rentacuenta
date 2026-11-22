@@ -29,7 +29,7 @@ enum ReceiptPDF {
     let width = page.width - margin * 2
     var y = margin
 
-    y += text("rentacuenta", PrintTypography.wordmark, PrintPalette.ink, at: CGPoint(x: margin, y: y), width: width)
+    y += text("rentacuenta", PrintTypography.wordmark, PrintPalette.primary, at: CGPoint(x: margin, y: y), width: width)
     y += Spacing.receiptBlockGap
     y += text("Recibo de renta", PrintTypography.title, PrintPalette.ink, at: CGPoint(x: margin, y: y), width: width)
     y += Spacing.space2

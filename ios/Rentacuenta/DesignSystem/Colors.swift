@@ -15,8 +15,9 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand emerald, only on primary buttons and the canvas glow; never on text, status or the app
-  /// tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
+  /// The brand emerald, on shapes only: primary buttons, the canvas glow, the score chart and
+  /// component bars, the paid payment mark and the receipt wordmark; never on text in the app,
+  /// status or the app tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
   /// doesn't read as one.
   static let primary = Color("Primary")
   /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 12% in both color
@@ -32,9 +33,10 @@ enum Palette {
   static let fill = Color("Fill")
   /// Validation and server errors. Always paired with an icon and a message.
   static let danger = Color("Danger")
-  /// The soft fade under the score chart's line: ink at low opacity at the line, clear at the base.
-  static let chartFadeTop = ink.opacity(0.12)
-  static let chartFadeBottom = ink.opacity(0)
+  /// The soft fade under the score chart's line: the primary at low opacity at the line, clear at
+  /// the base.
+  static let chartFadeTop = primary.opacity(0.16)
+  static let chartFadeBottom = primary.opacity(0)
   /// The bevel on buttons and badges (`Bevel`): light from above, the same in both color schemes.
   static let bevelHighlight = Color(white: 1, opacity: 0.5)
   static let bevelShade = Color(white: 0, opacity: 0.22)
@@ -47,6 +49,8 @@ enum PrintPalette {
   static let ink = light("Ink")
   static let inkSecondary = light("InkSecondary")
   static let separator = light("Separator")
+  /// The wordmark at the top of the receipt; 5.5:1 on paper.
+  static let primary = light("Primary")
 
   private static func light(_ name: String) -> UIColor {
     (UIColor(named: name) ?? .label).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))

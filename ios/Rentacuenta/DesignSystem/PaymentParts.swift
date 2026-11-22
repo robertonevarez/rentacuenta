@@ -130,7 +130,7 @@ struct PaymentMark: View {
 
   var body: some View {
     ZStack {
-      Circle().fill(isPaid ? Palette.ink : Palette.fill)
+      Circle().fill(isPaid ? Palette.primary : Palette.fill)
       switch kind {
       case .paid:
         IconImage(.check, size: Spacing.paymentMarkIcon, relativeTo: .largeTitle)
@@ -147,7 +147,7 @@ struct PaymentMark: View {
         }
       }
     }
-    .foregroundStyle(isPaid ? Palette.onInk : Palette.ink)
+    .foregroundStyle(isPaid ? Palette.onPrimary : Palette.ink)
     .frame(width: size, height: size)
     .scaleEffect(isPaid && !appeared && !reduceMotion ? 0.5 : 1)
     .opacity(isPaid && !appeared ? 0 : 1)

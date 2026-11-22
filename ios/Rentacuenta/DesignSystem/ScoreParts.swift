@@ -128,8 +128,7 @@ private struct ScoreNumber: View, Animatable {
   }
 }
 
-/// A capsule on the quiet fill with an ink part from the leading edge, like the Cobros
-/// `SegmentedBar`: one score component in "Cómo se calcula" and the report preview.
+/// A capsule on the quiet fill with an emerald part from the leading edge: one score component in "Cómo se calcula" and the report preview.
 struct ScoreBar: View {
   let fraction: Double
   var height = Spacing.barHeight
@@ -142,7 +141,7 @@ struct ScoreBar: View {
           let part = min(max(fraction, 0), 1)
           // A sliver narrower than the bar is tall would draw as a dot, so it starts at a circle.
           Capsule()
-            .fill(Palette.ink)
+            .fill(Palette.primary)
             .frame(width: part > 0 ? max(height, proxy.size.width * part) : 0)
         }
       }
@@ -223,12 +222,12 @@ struct ScoreTrendChart: View {
         .foregroundStyle(
           LinearGradient(colors: [Palette.chartFadeTop, Palette.chartFadeBottom], startPoint: .top, endPoint: .bottom))
         LineMark(x: .value("Mes", point.date, unit: .month), y: .value("Puntaje", point.score))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.primary)
           .lineStyle(StrokeStyle(lineWidth: Spacing.chartLineWidth, lineCap: .round, lineJoin: .round))
       }
       if let last = points.last {
         PointMark(x: .value("Mes", last.date, unit: .month), y: .value("Puntaje", last.score))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.primary)
           .symbolSize(Spacing.chartPointArea)
           .annotation(
             position: .top, spacing: Spacing.stackTight,
