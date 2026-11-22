@@ -19,8 +19,8 @@ enum Palette {
   /// tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
   /// doesn't read as one.
   static let primary = Color("Primary")
-  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 11% in light mode and
-  /// 16% in dark mode, where the same alpha on near-black is less visible.
+  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 12% in both color
+  /// schemes.
   static let canvasGlow = Color("CanvasGlow")
   /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: a
   /// gentle S-curve that holds its strength above the tab bar and fades out with no visible edge.
