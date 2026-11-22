@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
-/// with no hue outside status and the primary buttons' ultramarine. Every color
+/// with no hue outside status and the primary buttons' peach. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
   /// The one surface of every screen: white in light mode, near-black in dark mode.
@@ -15,10 +15,10 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand ultramarine, only on primary buttons; never on text, status or the app tint. Deeper
-  /// in light mode, lighter in dark mode, white labels at 4.5:1 or more in both.
+  /// The brand peach, only on primary buttons; never on text, status or the app tint. Too light for
+  /// white text, so its label is dark ink in both color schemes.
   static let primary = Color("Primary")
-  /// The label and spinner of a primary button: white in both color schemes.
+  /// The label and spinner of a primary button: dark ink in both color schemes.
   static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")
   /// The quiet fill: a question's field, avatar circles, unpaid bar segments and month dots.
