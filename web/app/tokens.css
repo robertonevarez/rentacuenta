@@ -84,7 +84,7 @@
   --letter-spacing-display: -0.015em;
   --letter-spacing-eyebrow: 0.08em;
 
-  /* 6. Color: neutral monochrome (R = G = B), black ink on white and neutral gray; status is the only hue. */
+  /* 6. Color: neutral monochrome (R = G = B), black ink on white and neutral gray; status and the emerald --primary are the only hues. */
   --bg: #f5f5f5;
   --surface: #ffffff;
   --ink: #171717;
@@ -92,6 +92,10 @@
   /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
   --ink-tertiary: #8f8f8f;
   --on-ink: #ffffff;
+  /* Emerald brand shapes: the primary button, the score bars, paid progress segments and the paid mark.
+     Never text, status, links or focus rings. The same in light and dark; --on-primary on it is 5.5:1. */
+  --primary: #047857;
+  --on-primary: #ffffff;
   --border: #e0e0e0;
   --fill: #ebebeb;
   --danger: #b42318;
@@ -117,6 +121,8 @@
     --ink-secondary: #a3a3a3;
     --ink-tertiary: #737373;
     --on-ink: #0a0a0a;
+    --primary: #047857;
+    --on-primary: #ffffff;
     --border: #333333;
     --fill: #262626;
     --danger: #f5a8a0;
@@ -137,6 +143,8 @@
     --ink-secondary: #595959;
     --ink-tertiary: #8f8f8f;
     --on-ink: #ffffff;
+    --primary: #047857;
+    --on-primary: #ffffff;
     --border: #e0e0e0;
     --fill: #ebebeb;
     --danger: #b42318;

@@ -70,11 +70,57 @@ describe("design tokens", () => {
       "--line-height-title",
       "--font-body",
       "--font-display",
-      ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "border", "fill", "danger"].map((c) => `--${c}`),
+      ...["bg", "surface", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
       ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);
+  });
+
+  // Each :root block that sets the palette (light, dark, print) is checked on its own.
+  const colorBlocks = [...tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/:root\s*\{([^{}]*)\}/g)]
+    .map(([, body]) => body)
+    .filter((body) => /--ink\s*:/.test(body));
+
+  it("keeps the palette neutral (R = G = B) except status, danger and the emerald primary", () => {
+    expect(colorBlocks).toHaveLength(3);
+    const hued = colorBlocks.flatMap((body) =>
+      [...body.matchAll(/(--[\w-]+)\s*:\s*#([0-9a-f]{6})\s*;/gi)]
+        .filter(([, , hex]) => !(hex.slice(0, 2) === hex.slice(2, 4) && hex.slice(2, 4) === hex.slice(4, 6)))
+        .map(([, name]) => name),
+    );
+    const allowed = /^--(?:status-[\w-]+|danger|primary)$/;
+    expect(hued.filter((name) => !allowed.test(name))).toEqual([]);
+  });
+
+  it("sets --primary to emerald #047857 and --on-primary to white in every palette", () => {
+    for (const body of colorBlocks) {
+      expect(body).toMatch(/--primary:\s*#047857\s*;/i);
+      expect(body).toMatch(/--on-primary:\s*#ffffff\s*;/i);
+    }
+  });
+
+  it("uses --primary for the primary button and brand shapes, never for text, links or focus rings", () => {
+    const rules = [...readFileSync(join(appDir, "globals.css"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/@media[^{]*\{/g, "")
+      .matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({ selector: selector.trim(), body }));
+    const body = (selector: string) => rules.filter((r) => r.selector === selector).map((r) => r.body).join(";");
+    expect(body(".button.primary")).toMatch(/background:\s*var\(--primary\)/);
+    expect(body(".button.primary")).toMatch(/color:\s*var\(--on-primary\)/);
+    expect(body(".button.secondary")).not.toMatch(/--primary/);
+    expect(body(".ledger-bar span")).toMatch(/background:\s*var\(--primary\)/);
+    expect(body(".points-bar-fill")).toMatch(/fill:\s*var\(--primary\)/);
+    expect(body(".pay-done")).toMatch(/background:\s*var\(--primary\)/);
+    expect(body(".pay-done")).toMatch(/(?:^|[;\s])color:\s*var\(--on-primary\)/);
+    const misuse = rules
+      .flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|[;\s])((?:color|outline(?:-color)?|text-decoration(?:-color)?)\s*:[^;]*var\(--primary\))/g)].map(
+          ([, decl]) => `${selector}: ${decl}`,
+        ),
+      );
+    expect(misuse).toEqual([]);
   });
 
   it("detects raw lengths, and allows 0, auto, percentages and var()", () => {

@@ -194,8 +194,9 @@ b {
 }
 
 .button.primary {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .button.primary:hover {
@@ -253,7 +254,7 @@ b {
   display: block;
   width: 33.333%;
   height: 100%;
-  background: var(--ink);
+  background: var(--primary);
 }
 
 .ledger-rows {
@@ -658,7 +659,7 @@ body > main {
 }
 
 .points-bar-fill {
-  fill: var(--ink);
+  fill: var(--primary);
 }
 
 .report-period {
@@ -810,8 +811,8 @@ body > main {
   width: var(--space-16);
   height: var(--space-16);
   border-radius: var(--radius-full);
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--primary);
+  color: var(--on-primary);
   font-size: var(--type-title-size);
   margin: 0;
 }
