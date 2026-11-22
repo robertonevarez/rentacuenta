@@ -119,11 +119,6 @@
      over --scrim-spread beyond the block on every side. */
   --scrim-blur: 16px;
   --scrim-spread: var(--space-8);
-  /* The bottom glow (CanvasGlow): the emerald at 12% in both schemes, gone by 40% of the hero's height. */
-  --canvas-glow: color-mix(in srgb, var(--primary) 12%, transparent);
-  --canvas-glow-height: 40%;
-  /* How far the glow carries on into the section under the hero, fading out with the same falloff. */
-  --canvas-glow-tail: calc(var(--section-padding) * 3);
 }
 
 @media (min-width: 720px) {

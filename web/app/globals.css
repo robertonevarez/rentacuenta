@@ -155,41 +155,6 @@ b {
   z-index: 1;
 }
 
-/* The bottom glow, as on the iOS canvas: the emerald rising from the hero's bottom edge and gone
-   by --canvas-glow-height, with the falloff 1, 0.7, 0.4, 0.15, 0. */
-.hero::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--canvas-glow-height);
-  background: linear-gradient(
-    to top,
-    var(--canvas-glow),
-    color-mix(in srgb, var(--canvas-glow) 70%, transparent) 25%,
-    color-mix(in srgb, var(--canvas-glow) 40%, transparent) 50%,
-    color-mix(in srgb, var(--canvas-glow) 15%, transparent) 75%,
-    transparent
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* The glow is strongest at the hero's bottom edge, so it carries on into the next section with the
-   same falloff, mirrored, over --canvas-glow-tail: with no rule between them, a short fade there
-   read as a bright band. */
-.hero + .section {
-  background-image: linear-gradient(
-    to bottom,
-    var(--canvas-glow),
-    color-mix(in srgb, var(--canvas-glow) 70%, transparent) calc(var(--canvas-glow-tail) * 0.25),
-    color-mix(in srgb, var(--canvas-glow) 40%, transparent) calc(var(--canvas-glow-tail) * 0.5),
-    color-mix(in srgb, var(--canvas-glow) 15%, transparent) calc(var(--canvas-glow-tail) * 0.75),
-    transparent var(--canvas-glow-tail)
-  );
-}
-
 /* The drifting data backdrop, ported from the iOS welcome screen (WelcomeBackdrop.swift). */
 .hero-backdrop {
   position: absolute;
@@ -362,12 +327,13 @@ b {
 }
 
 .button.secondary {
-  background: transparent;
+  background: var(--fill);
+  border-color: var(--fill);
   color: var(--ink);
 }
 
 .button.secondary:hover {
-  background: var(--fill);
+  opacity: 0.86;
 }
 
 /* The bevel, as on iOS: a hairline inside the capsule, light along the top and dark along the
@@ -571,7 +537,7 @@ b {
    space and their headings, with no rule between them. */
 .blocks {
   display: grid;
-  gap: var(--space-8);
+  gap: 0;
   margin: var(--space-8) 0;
   text-align: left;
 }
@@ -689,6 +655,35 @@ b {
 .placeholder p {
   margin: 0;
   max-width: var(--text-max-width);
+}
+
+/* Where the cards were, separators: a hairline above and below the block, and between the
+   "Cómo funciona" topics, with the block's space inside. */
+.callout,
+.placeholder,
+.report-summary,
+.report-preview,
+.pay-charge,
+.invite .block {
+  padding-block: var(--space-6);
+  border-block: 1px solid var(--border);
+}
+
+.blocks > * {
+  padding-block: var(--space-6);
+}
+
+.blocks > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.blocks {
+  border-block: 1px solid var(--border);
+}
+
+/* The report's numbers start with their own row lines, so the score needs none below it. */
+.report-summary {
+  border-bottom: 0;
 }
 
 /* Footer */
@@ -1109,14 +1104,9 @@ button.button {
   .footer,
   .no-print,
   .hero-backdrop,
-  .hero::before,
   .hero .column::before,
   .ledger::before {
     display: none;
-  }
-
-  .hero + .section {
-    background-image: none;
   }
 
   .simple-page {

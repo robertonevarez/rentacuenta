@@ -69,7 +69,7 @@ describe("design tokens", () => {
       "--font-display",
       ...["bg", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
       ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
-      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "canvas-glow", "canvas-glow-height", "scrim-blur", "scrim-spread"].map((t) => `--${t}`),
+      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "scrim-blur", "scrim-spread"].map((t) => `--${t}`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);
@@ -89,13 +89,20 @@ describe("design tokens", () => {
       selector: selector.trim(),
       body,
     }));
-    const separators = [".topbar", ".section", ".section.band", ".footer", ".blocks", ".report-section,\n.tenant-section", ".report-footer"];
+    const separators = [".topbar", ".section", ".section.band", ".footer", ".report-section,\n.tenant-section", ".report-footer"];
     for (const selector of separators) {
       const bodies = rules.filter((r) => r.selector === selector).map((r) => r.body);
       expect(bodies.length, selector).toBeGreaterThan(0);
       for (const body of bodies) expect(body, selector).not.toMatch(/border/);
     }
     expect(rules.some((r) => r.selector === ".block")).toBe(false);
+  });
+
+  it("separates the old card blocks with hairlines above and below instead of boxes", () => {
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = /\.callout,\s*\.placeholder,\s*\.report-summary,\s*\.report-preview,\s*\.pay-charge,\s*\.invite \.block\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/border-block:\s*1px solid var\(--border\)/);
+    expect(/\.blocks > \* \+ \*\s*\{([^}]*)\}/.exec(css)?.[1] ?? "").toMatch(/border-top:\s*1px solid var\(--border\)/);
   });
 
   it("draws nothing that looks like a card: no panel fills, rounded boxes or shadows", () => {

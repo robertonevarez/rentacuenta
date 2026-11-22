@@ -49,7 +49,7 @@ describe("HeroBackdrop", () => {
     expect(reduced).toMatch(/\.hero-backdrop,\s*\.hero-backdrop-strip\s*\{\s*animation:\s*none/);
     expect(mediaBlocks(/prefers-contrast:\s*more/).join("")).toMatch(/\.hero-backdrop\s*\{\s*display:\s*none/);
     expect(mediaBlocks(/print/).join("")).toMatch(
-      /\.hero-backdrop,\s*\.hero::before,\s*\.hero \.column::before,\s*\.ledger::before\s*\{\s*display:\s*none/,
+      /\.hero-backdrop,\s*\.hero \.column::before,\s*\.ledger::before\s*\{\s*display:\s*none/,
     );
   });
 
@@ -99,23 +99,12 @@ describe("hero scrims", () => {
 });
 
 describe("hero glow", () => {
-  it("is the emerald at 12% rising over the lower 40% of the hero", () => {
-    expect(tokens).toMatch(/--canvas-glow:\s*color-mix\(in srgb, var\(--primary\) 12%, transparent\);/);
-    expect(tokens).toMatch(/--canvas-glow-height:\s*40%;/);
-    const glow = /\.hero::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(glow).toMatch(/height:\s*var\(--canvas-glow-height\)/);
-    expect(glow).toMatch(/to top,\s*var\(--canvas-glow\)/);
-    expect(glow).toMatch(/pointer-events:\s*none/);
-  });
-
-  it("carries on into the next section with the same falloff, so there is no band where the hero ends", () => {
-    expect(tokens).toMatch(/--canvas-glow-tail:\s*calc\(var\(--section-padding\) \* 3\);/);
-    const tail = /\.hero \+ \.section\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    for (const stop of ["70%", "40%", "15%"]) expect(tail).toContain(`var(--canvas-glow) ${stop}, transparent)`);
-    expect(tail).toMatch(/transparent var\(--canvas-glow-tail\)/);
+  it("is gone on the web: no glow tokens and no gradient under or after the hero", () => {
+    expect(tokens).not.toMatch(/--canvas-glow/);
+    expect(css).not.toMatch(/\.hero::before\s*\{/);
+    expect(css).not.toMatch(/\.hero \+ \.section\s*\{/);
   });
 });
-
 describe("SampleCobros", () => {
   const html = renderToStaticMarkup(<SampleCobros />);
 
