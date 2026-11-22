@@ -65,7 +65,7 @@ enum Spacing {
   static let chartLineWidth: CGFloat = 2
   static let chartPointArea: CGFloat = 36
   /// How far up the canvas glow reaches before it is gone, as a fraction of the screen height.
-  static let canvasGlowHeight: CGFloat = 0.35
+  static let canvasGlowHeight: CGFloat = 0.45
 
   // The printed receipt, in PDF points on a US Letter page (the "carta" size used in Mexico).
   static let receiptPageWidth: CGFloat = 612

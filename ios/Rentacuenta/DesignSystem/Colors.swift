@@ -19,12 +19,12 @@ enum Palette {
   /// tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
   /// doesn't read as one.
   static let primary = Color("Primary")
-  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 6% in light mode and
-  /// 12% in dark mode, where the same alpha on near-black is barely visible.
+  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 22% in light mode and
+  /// 30% in dark mode, where the same alpha on near-black is less visible.
   static let canvasGlow = Color("CanvasGlow")
-  /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: an
-  /// ease-out curve, (1 - t)², so it fades out with no visible edge.
-  static let canvasGlowFalloff: [Double] = [1, 0.5625, 0.25, 0.0625, 0]
+  /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: a
+  /// gentle S-curve that holds its strength above the tab bar and fades out with no visible edge.
+  static let canvasGlowFalloff: [Double] = [1, 0.7, 0.4, 0.15, 0]
   /// The label and spinner of a primary button: white in both color schemes.
   static let onPrimary = Color("OnPrimary")
   static let separator = Color("Separator")

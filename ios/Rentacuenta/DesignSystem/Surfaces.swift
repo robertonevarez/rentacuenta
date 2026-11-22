@@ -79,8 +79,8 @@ extension View {
   }
 }
 
-/// The canvas with its glow: a faint emerald rising from the bottom edge and fading out a third of
-/// the way up, so the white (or near-black) surface isn't flat. It reaches the physical edges,
+/// The canvas with its glow: a faint emerald rising from the bottom edge and fading out a little
+/// under halfway up, so the white (or near-black) surface isn't flat. It reaches the physical edges,
 /// behind the bars and the keyboard, and sits behind everything, never over content.
 struct CanvasBackground: View {
   private static let stops: [Gradient.Stop] = {

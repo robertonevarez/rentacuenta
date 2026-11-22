@@ -197,7 +197,7 @@ Contrast ratios use the WCAG 2 relative luminance formula (sRGB).
 | --- | --- | --- | --- |
 | `--bg` (web only) | `#F5F5F5` | `#0A0A0A` | Page background |
 | (iOS only) `Canvas` (also `LaunchBackground`) | `#FFFFFF` | `#0A0A0A` | The one surface of every iOS screen (rows and background are one color) |
-| (iOS only) `CanvasGlow` | `#047857` at 6% | `#047857` at 12% | The bottom glow of the canvas (`CanvasBackground`): a vertical gradient from the bottom edge, fading out over the lower `canvasGlowHeight` (35%) of the screen with the falloff `canvasGlowFalloff` (1, 0.5625, 0.25, 0.0625, 0, an ease-out so there is no visible edge). It reaches the physical edges behind the bars and the keyboard, sits behind everything and carries no meaning; rows are clear so it shows through |
+| (iOS only) `CanvasGlow` | `#047857` at 22% | `#047857` at 30% | The bottom glow of the canvas (`CanvasBackground`): a vertical gradient from the bottom edge, fading out over the lower `canvasGlowHeight` (45%) of the screen with the falloff `canvasGlowFalloff` (1, 0.7, 0.4, 0.15, 0, a gentle S-curve that stays visible above the tab bar and leaves no visible edge; 6% was tried first and could not be seen). It reaches the physical edges behind the bars and the keyboard, sits behind everything and carries no meaning; rows are clear so it shows through |
 | `--surface` (web only) | `#FFFFFF` | `#1C1C1C` | The web hero card and cards |
 | `--ink` / `Ink` = `AccentColor` | `#171717` | `#F5F5F5` | Text, tint, primary buttons. Light: 16.4:1 on `bg`, 17.9:1 on `surface`, 15.0:1 on `fill`. Dark: 18.2:1, 15.6:1, 13.9:1 |
 | `--ink-secondary` / `InkSecondary` | `#595959` | `#A3A3A3` | Secondary text. Light: 6.4:1 on `bg`, 7.0:1 on `surface`, 5.9:1 on `fill`. Dark: 7.9:1, 6.8:1, 6.0:1 |
