@@ -179,6 +179,7 @@ b {
 }
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -210,6 +211,27 @@ b {
 
 .button.secondary:hover {
   background: var(--fill);
+}
+
+/* The bevel, as on iOS: a hairline inside the capsule, light along the top and dark along the
+   bottom, clear through the middle. The mask keeps only the ring between the padding and content boxes. */
+.button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: var(--bevel-width);
+  border-radius: inherit;
+  background: linear-gradient(
+    to bottom,
+    var(--bevel-highlight),
+    transparent 40%,
+    transparent 60%,
+    var(--bevel-shade)
+  );
+  mask:
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
+  pointer-events: none;
 }
 
 /* A sample of the iOS Cobros screen. */

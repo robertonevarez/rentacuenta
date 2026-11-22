@@ -96,7 +96,10 @@
      Never text, status, links or focus rings. The same in light and dark; --on-primary on it is 5.5:1. */
   --primary: #047857;
   --on-primary: #ffffff;
-  --border: #e0e0e0;
+  /* The button bevel: the same in light and dark, since the light comes from above. */
+  --bevel-width: 1px;
+  --bevel-highlight: rgb(255 255 255 / 0.5);
+  --bevel-shade: rgb(0 0 0 / 0.22);  --border: #e0e0e0;
   --fill: #ebebeb;
   --danger: #b42318;
   /* Status colors are reserved for status text, always a word, never color alone (all at least 6.5:1). */
