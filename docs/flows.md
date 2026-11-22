@@ -160,7 +160,7 @@ flowchart TD
   Any -- yes --> List["Cobras rows, Pagas rows (labels only when both), Propiedades libres"]
   List -- "free property" --> NewRental[["Nueva renta with that property chosen"]]
   List -- "rental row" --> Detail["Rental detail (8)"]
-  List -- "+ menu" --> Menu["Nueva renta / Agregar propiedad / Agregar inquilino"]
+  List -- "+ menu" --> Menu["Nueva renta / Agregar propiedad / Agregar inquilino / Pago una renta"]
 ```
 
 ## 7. Cuenta

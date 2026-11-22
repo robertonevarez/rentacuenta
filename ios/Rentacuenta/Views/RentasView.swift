@@ -66,7 +66,7 @@ struct RentasView: View {
         .accessibilityIdentifier("rentas.add.unit")
       Button { sheet = .tenant } label: { Label("Agregar inquilino", image: IconName.userPlus.rawValue) }
         .accessibilityIdentifier("rentas.add.tenant")
-      Button { sheet = .paying } label: { Label("Pago una renta", image: IconName.house.rawValue) }
+      Button { sheet = .paying } label: { Label("Pago una renta", image: IconName.smartphone.rawValue) }
         .accessibilityIdentifier("rentas.add.pay")
     } label: {
       Label("Agregar", image: IconName.plus.rawValue)
