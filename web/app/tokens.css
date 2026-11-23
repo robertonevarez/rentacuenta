@@ -14,23 +14,29 @@
   --space-12: 3rem;
   /* Web only: section padding on wide screens, for a calm vertical rhythm. */
   --space-16: 4rem;
+  --space-20: 5rem;
 
   /* 2. Semantic spacing */
   --screen-margin: var(--space-4);
   --section-gap: var(--space-6);
-  --section-header-gap: var(--space-2);
+  /* Under a page or section heading, a little more than the 8 between lines of a group. */
+  --section-header-gap: var(--space-3);
+  /* From a section's intro to its content (rows, topics, buttons). */
+  --content-gap: var(--space-8);
+  /* Above and below the text of each row in a list, between hairlines. */
+  --row-padding: var(--space-4);
   --card-gap: var(--space-3);
   --stack-tight: var(--space-1);
   --stack-regular: var(--space-2);
   --field-gap: var(--space-4);
   --inline-gap: var(--space-3);
   --button-stack-gap: var(--space-3);
-  /* Between the blocks of one page (the report's parts, the tenant's charge and history), as the
-     iOS Puntaje rhythm (heroSectionBreak, rowsBreak): 32. */
-  --section-break: var(--space-8);
-  /* Vertical padding of each landing section: space.6 on phones, space.8 from 720 px, so two
-     sections sit 48 / 64 apart, a moderate step above the 32 inside a page. */
-  --section-padding: var(--space-6);
+  /* Between the blocks of one page (the report's parts, the tenant's charge and history, the
+     sample Cobros under the hero copy): 48, roomier than the iOS 32 on a web page. */
+  --section-break: var(--space-12);
+  /* Vertical padding of each landing section: space.12 on phones, space.20 from 720 px, so two
+     sections sit 96 / 160 apart, well above the 48 inside a page. */
+  --section-padding: var(--space-12);
 
   /* 3. Sizes */
   --min-tap-target: 44px;
@@ -136,7 +142,7 @@
 @media (min-width: 720px) {
   :root {
     --screen-margin: var(--space-6);
-    --section-padding: var(--space-8);
+    --section-padding: var(--space-20);
     --type-display-size: 2.75rem;
     --type-title-size: 1.75rem;
   }
