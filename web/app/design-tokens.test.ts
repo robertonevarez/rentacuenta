@@ -282,6 +282,7 @@ describe("design tokens", () => {
       ".ledger-total",
       ".pay-amount",
       ".report-score",
+      ".stat-figure",
       ".wordmark",
       "h1",
       "h2",

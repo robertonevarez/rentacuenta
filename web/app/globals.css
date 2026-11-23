@@ -111,7 +111,7 @@ b {
 
 /* Lora loads as a variable font up to 700, so bold markup inside serif text would render at 700.
    Every serif element stays at the heading weight (500). */
-:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount, .hero-backdrop-name, .hero-backdrop-score) :is(strong, b) {
+:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount, .stat-figure, .hero-backdrop-name, .hero-backdrop-score) :is(strong, b) {
   font-weight: var(--type-heading-weight);
 }
 
@@ -589,10 +589,12 @@ b {
   margin: 0;
 }
 
+/* A figure leads its fact like a heading, so it is Lora at the title size like the section headings. */
 .stat-figure {
+  font-family: var(--font-display);
   font-size: var(--type-title-size);
-  font-weight: var(--type-headline-weight);
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-title-weight);
+  letter-spacing: var(--letter-spacing-display);
   line-height: var(--line-height-title);
 }
 
