@@ -11,12 +11,20 @@ export const TIER_TEXT: Record<Tier, string> = {
   "En construcción": "El historial todavía es corto (menos de 3 meses) o el puntaje es menor a 60.",
 };
 
+/**
+ * The score as on iOS (ScoreHero): "83.0/100", the scale in sans on the number's baseline. Screen
+ * readers get "83.0 de 100", since "/100" reads as a fraction.
+ */
 function ScoreNumber({ score }: { score: number | null }) {
-  return score === null ? (
-    <p className="report-score">Sin puntaje</p>
-  ) : (
+  if (score === null) return <p className="report-score none">Sin puntaje</p>;
+  const points = formatPoints(score);
+  return (
     <p className="report-score">
-      {formatPoints(score)} <span className="report-score-max">de 100</span>
+      <span aria-hidden="true">
+        {points}
+        <span className="report-score-max">/100</span>
+      </span>
+      <span className="visually-hidden">{points} de 100</span>
     </p>
   );
 }
@@ -38,8 +46,8 @@ export function ScoreComponents({ components }: { components: ScoreComponent[] }
         <li key={c.key}>
           <div className="report-component-head">
             <strong>{c.label}</strong>
-            <span className="amount">
-              {formatPoints(c.points)} <span className="report-component-max">de {c.maxPoints}</span>
+            <span className="report-component-points">
+              {formatPoints(c.points)} de {c.maxPoints}
             </span>
           </div>
           <PointsBar points={c.points} maxPoints={c.maxPoints} />
@@ -72,8 +80,9 @@ export function reportPeriod(months: ScoreMonth[]): string | null {
 }
 
 /**
- * The months twice: a table for wide screens and print, and stacked rows for phones, where five
- * columns don't fit. CSS shows one of them, so assistive tech only meets the visible one.
+ * The months twice: a table for wide screens and print, and rows for phones, where five columns
+ * don't fit. CSS shows one of them, so assistive tech only meets the visible one. A phone row is the
+ * iOS row: the month with the amount trailing, then "Resultado · dates".
  */
 function MonthsTable({ months }: { months: ScoreMonth[] }) {
   return (
@@ -112,9 +121,11 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
           const result = monthResult(month);
           return (
             <li key={month.period}>
-              <strong className="report-month-title">{month.periodLabel}</strong>
-              <p className="report-month-amount amount">{formatMoney(month.amountCentavos)}</p>
-              <p className="report-month-detail">
+              <div className="ledger-head">
+                <strong>{month.periodLabel}</strong>
+                <span className="amount">{formatMoney(month.amountCentavos)}</span>
+              </div>
+              <p className="ledger-detail">
                 <StatusText tone={result.tone}>{result.label}</StatusText> ·{" "}
                 <span>
                   Vencía el {formatShortDate(month.dueDate)}
@@ -135,7 +146,7 @@ function MonthsTable({ months }: { months: ScoreMonth[] }) {
 export function ReportView({ report, sample = false, actions }: { report: Report; sample?: boolean; actions?: ReactNode }) {
   return (
     <article className="report">
-      <header className="report-header centered">
+      <header className="report-header">
         <h1>{report.tenantName}</h1>
         {sample ? null : <p className="report-kind">Reporte de historial de renta</p>}
         <p>
@@ -153,7 +164,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         ) : null}
       </header>
 
-      <section className="report-summary centered" aria-label="Puntaje de renta">
+      <section className="report-summary" aria-label="Puntaje de renta">
         <ScoreNumber score={report.score} />
         <p className="report-tier">{report.tier}</p>
         <p className="report-tier-text">{TIER_TEXT[report.tier]}</p>
@@ -199,7 +210,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         )}
       </section>
 
-      <section className="report-section" aria-labelledby="significado">
+      <section className="report-section report-meaning" aria-labelledby="significado">
         <h2 id="significado">Qué significa este reporte</h2>
         <p>
           El puntaje de renta va de 0 a 100 y resume cuatro aspectos de los pagos: cuántos llegaron a tiempo, cuánto
@@ -219,7 +230,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
         <p className="note">Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.</p>
       </section>
 
-      <footer className="report-footer centered">
+      <footer className="report-footer">
         <p>Generado el {formatLongDate(report.generatedDate)} con rentacuenta.</p>
         {actions}
       </footer>
@@ -232,12 +243,12 @@ export function ReportUnavailable() {
   return (
     <UnavailableState
       title="Este reporte no está disponible"
-      body="Es posible que el enlace haya vencido o que se haya desactivado. Si lo necesita, pida a la persona que se lo compartió un enlace nuevo."
+      body="Puede que el enlace haya vencido o se haya desactivado. Pida uno nuevo a quien se lo compartió."
     />
   );
 }
 
-/** The compact sample on the landing page: score, tier and the four components. */
+/** The compact sample on the landing page, like the iOS Puntaje sample: score, tier, attribution and the four components. */
 export function ReportPreview({ report }: { report: Report }) {
   return (
     <aside className="report-preview" aria-label="Vista previa del reporte de ejemplo">

@@ -21,7 +21,7 @@ describe("landing page", () => {
 
   it("has one Próximamente placeholder, with the sample report meanwhile", () => {
     expect(html.match(/Próximamente/g)).toHaveLength(1);
-    expect(html).toContain('<a class="button secondary" href="/r/ejemplo">Mientras tanto, abre el reporte de ejemplo</a>');
+    expect(html).toContain('<a class="button secondary" href="/r/ejemplo">Mientras tanto, abre el ejemplo</a>');
     expect(html).not.toMatch(/href="\/t\//);
   });
 
@@ -53,6 +53,16 @@ describe("landing page", () => {
   it("lays out the two Cómo funciona topics as flat blocks, not cards", () => {
     expect(html.match(/<article class="block">/g)).toHaveLength(2);
     expect(html).not.toMatch(/class="cards?"/);
+  });
+
+  it("centers only the hero, like the iOS Welcome; the sections under it are left-aligned", () => {
+    expect(html.match(/centered/g)).toHaveLength(1);
+    const sections = html.slice(html.indexOf('<section class="section"'));
+    expect(sections).not.toContain("centered");
+  });
+
+  it("shows the preview's score as 83.0/100, as on iOS", () => {
+    expect(html).toContain('83.0<span class="report-score-max">/100</span>');
   });
 
   it("names the Banxico date with its source", () => {

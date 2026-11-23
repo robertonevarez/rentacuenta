@@ -8,7 +8,10 @@ describe("ReportView", () => {
 
   it("shows the sample as 83.0 Excelente, verified with CoDi", () => {
     expect(html).toContain('<h1>Ana López</h1><p class="report-kind">Reporte de historial de renta</p>');
-    expect(html).toMatch(/83\.0 <span class="report-score-max">de 100<\/span>/);
+    expect(html).toContain(
+      '<p class="report-score"><span aria-hidden="true">83.0<span class="report-score-max">/100</span></span>' +
+        '<span class="visually-hidden">83.0 de 100</span></p><p class="report-tier">Excelente</p>',
+    );
     expect(html).toContain('<p class="report-tier">Excelente</p>');
     expect(html).toContain('<span class="status-text paid">Verificado con CoDi');
   });
@@ -36,14 +39,32 @@ describe("ReportView", () => {
     expect(html).toContain("3 días después de la fecha límite");
   });
 
-  it("also lists each month as stacked levels for phones: month, amount, then the result word and the dates", () => {
-    const rows = html.match(/<li><strong class="report-month-title">/g) ?? [];
-    expect(rows).toHaveLength(13);
+  it("also lists each month for phones as the iOS row: month with the amount trailing, then the result word and the dates", () => {
+    const list = html.slice(html.indexOf('<ul class="report-months">'));
+    expect(list.match(/<li><div class="ledger-head">/g)).toHaveLength(13);
     expect(html).toContain(
-      '<strong class="report-month-title">noviembre 2025</strong><p class="report-month-amount amount">$12,500</p>' +
-        '<p class="report-month-detail"><span class="status-text pending">Con atraso</span> · ' +
+      '<div class="ledger-head"><strong>noviembre 2025</strong><span class="amount">$12,500</span></div>' +
+        '<p class="ledger-detail"><span class="status-text pending">Con atraso</span> · ' +
         "<span>Vencía el 1 nov · Pagó el 5 nov (4 días después)</span></p>",
     );
+  });
+
+  it("lists the four numbers as label and value rows, like iOS LabeledContent", () => {
+    expect(html).toContain(
+      '<dl class="report-stats"><div><dt>Meses considerados</dt><dd>13</dd></div>' +
+        "<div><dt>Pagados a tiempo</dt><dd>12 de 13</dd></div>",
+    );
+  });
+
+  it("shows each part's points as one quiet value, like iOS ScoreComponentRow", () => {
+    expect(html).toContain(
+      '<strong>Pagos a tiempo</strong><span class="report-component-points">36.9 de 40</span>',
+    );
+  });
+
+  it("is left-aligned like the iOS report preview: nothing on the report is centered", () => {
+    expect(html).not.toContain("centered");
+    expect(renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />)).not.toContain("centered");
   });
 
   it("shows each month's result in the table as a colored word, not a badge", () => {
@@ -88,7 +109,8 @@ describe("ReportView", () => {
         report={{ ...SAMPLE_REPORT, score: null, tier: "En construcción", components: [], months: [], monthsCounted: 0 }}
       />,
     );
-    expect(empty).toContain("Sin puntaje");
+    expect(empty).toContain('<p class="report-score none">Sin puntaje</p>');
+    expect(empty).not.toContain("/100");
     expect(empty).toContain("En construcción");
     expect(empty).not.toContain("Cómo se forma el puntaje");
   });
@@ -103,10 +125,10 @@ describe("ReportUnavailable", () => {
 });
 
 describe("ReportPreview", () => {
-  it("shows the score, tier and months", () => {
+  it("shows the score as 83.0/100, the tier and the months, like the iOS Puntaje sample", () => {
     const html = renderToStaticMarkup(<ReportPreview report={SAMPLE_REPORT} />);
-    expect(html).toContain("83.0");
-    expect(html).toContain("Excelente");
+    expect(html).toContain('83.0<span class="report-score-max">/100</span>');
+    expect(html).toContain('<p class="report-tier">Excelente</p>');
     expect(html).toContain("Ejemplo: Ana López · 13 meses verificados con CoDi");
   });
 });

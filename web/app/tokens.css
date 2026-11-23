@@ -25,8 +25,12 @@
   --field-gap: var(--space-4);
   --inline-gap: var(--space-3);
   --button-stack-gap: var(--space-3);
-  /* Vertical padding of web page sections: space.8 on phones, space.12 on wide screens. */
-  --section-padding: var(--space-8);
+  /* Between the blocks of one page (the report's parts, the tenant's charge and history), as the
+     iOS Puntaje rhythm (heroSectionBreak, rowsBreak): 32. */
+  --section-break: var(--space-8);
+  /* Vertical padding of each landing section: space.6 on phones, space.8 from 720 px, so two
+     sections sit 48 / 64 apart, a moderate step above the 32 inside a page. */
+  --section-padding: var(--space-6);
 
   /* 3. Sizes */
   --min-tap-target: 44px;
@@ -43,6 +47,9 @@
   --sample-max-width: 26rem;
   /* The CoDi QR on the tenant page, as wide as the column allows up to this. */
   --qr-code-size: 280px;
+  /* The paid mark on the tenant page and its check, as iOS paymentMarkSize and paymentMarkIcon. */
+  --payment-mark-size: 88px;
+  --payment-mark-icon: 2.5rem;
 
   /* 4. Corner radius */
   /* No cards on the web: the only shapes are capsules and the QR code's rounded corners. */
@@ -53,15 +60,20 @@
   /* --font-allo and --font-lora are set by next/font in layout.tsx; the rest covers a failed load. */
   --font-body: var(--font-allo, system-ui), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: var(--font-lora, Georgia), Georgia, "Times New Roman", serif;
-  --type-display-size: clamp(2.25rem, 8.5vw, 3.25rem);
+  /* Phone sizes equal the iOS points at the default Dynamic Type size; from 720 px the serif
+     roles step up a little (see the media query below). */
+  --type-display-size: 2.125rem;
   /* Every Lora heading (display, title, hero number, wordmark) is medium, 500. */
   --type-heading-weight: 500;
   --type-display-weight: var(--type-heading-weight);
-  --type-title-size: clamp(1.625rem, 5vw, 2.125rem);
+  --type-title-size: 1.375rem;
   --type-title-weight: var(--type-heading-weight);
-  --type-hero-number-size: clamp(2rem, 7vw, 2.75rem);
+  --type-hero-number-size: 3rem;
   --type-hero-number-weight: var(--type-heading-weight);
-  --type-points-size: 1.375rem;
+  /* The score on the report and the landing preview, as iOS scoreHero: Lora 64, proportional
+     figures, tracked in by scoreHeroTracking (-1.6 pt at 64, -0.025em). */
+  --type-score-hero-size: 4rem;
+  --letter-spacing-score-hero: -0.025em;
   --type-headline-size: 1.0625rem;
   /* Allo medium: no sans text is heavier than the Lora headings. */
   --type-headline-weight: 500;
@@ -71,7 +83,7 @@
   --type-subheadline-weight: 400;
   --type-footnote-size: 0.8125rem;
   --type-footnote-weight: 400;
-  --type-status-size: 0.875rem;
+  --type-status-size: 0.9375rem;
   --type-status-weight: 500;
   /* The web has no eyebrows; only the hero backdrop's words use this role, as on iOS. */
   --type-eyebrow-size: 0.8125rem;
@@ -124,7 +136,9 @@
 @media (min-width: 720px) {
   :root {
     --screen-margin: var(--space-6);
-    --section-padding: var(--space-16);
+    --section-padding: var(--space-8);
+    --type-display-size: 2.75rem;
+    --type-title-size: 1.75rem;
   }
 }
 

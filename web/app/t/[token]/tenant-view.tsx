@@ -174,10 +174,10 @@ function PaymentPanel({ phase, error, now, canPay, nextDue, today, messageRef, o
             {phase.kind === "qr" ? "Escanea este código con la app de tu banco." : "Esperando el pago…"}
           </p>
           {phase.kind === "push" ? (
-            <p className="pay-help">Abre la app de tu banco en tu celular para aprobar el pago.</p>
+            <p className="pay-help">Abre la app de tu banco para aprobar el pago.</p>
           ) : null}
           <Countdown kind={phase.kind} expiresAt={phase.expiresAt} now={now} />
-          <p className="pay-help">Puedes cerrar esta página. La renta se marca pagada sola.</p>
+          <p className="pay-help">Puedes cerrar esta página. Se marca pagada sola.</p>
           {canPay ? (
             <button type="button" className="button secondary" onClick={() => onPay(OTHER[phase.kind])}>
               {SWITCH_LABEL[phase.kind]}
@@ -377,7 +377,7 @@ export function TenantView({
 
   return (
     <div className="column tenant">
-      <header className="centered">
+      <header>
         <h1>Hola, {page.tenantFirstName}</h1>
         <p className="lead">
           Tu renta de {page.unitLabel}
@@ -386,7 +386,7 @@ export function TenantView({
       </header>
 
       {ended ? (
-        <p className="note centered">
+        <p className="note">
           {page.unpaidCount > 0
             ? "Esta renta terminó. Todavía puedes pagar lo que quedó pendiente de antes de que terminara."
             : "Esta renta terminó. Aquí está tu historial de pagos."}
@@ -405,20 +405,20 @@ export function TenantView({
           onDismiss={onDismiss}
         />
       ) : (
-        <p className="callout centered">Todavía no hay cobros. El primero vence el día {page.dueDay}.</p>
+        <p className="callout">Todavía no hay cobros. El primero vence el día {page.dueDay}.</p>
       )}
 
       {extraUnpaid > 0 ? (
-        <p className="pay-help centered">
+        <p className="pay-help">
           {extraUnpaid === 1
             ? "Tienes otra renta sin pagar. Al pagar esta, aparece aquí."
-            : `Tienes otras ${extraUnpaid} rentas sin pagar. Empieza por la más antigua; al pagarla, aparece la siguiente.`}
+            : `Tienes otras ${extraUnpaid} rentas sin pagar. Al pagar esta, aparece la siguiente.`}
         </p>
       ) : null}
 
       <History items={history} truncated={page.history.length >= HISTORY_LIMIT} today={today} />
 
-      <p className="callout centered">
+      <p className="callout">
         <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita el pago directo en la cuenta de tu arrendador.
       </p>
     </div>

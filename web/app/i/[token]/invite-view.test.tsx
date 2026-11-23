@@ -7,7 +7,8 @@ const base = { fromFirstName: "Ana", unitLabel: "Casa Coyoacán", expiresAt: Dat
 describe("invite page", () => {
   it("invites the landlord and explains how to accept", () => {
     const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} />);
-    expect(html).toContain("Ana te invitó a cobrar la renta de Casa Coyoacán con rentacuenta");
+    expect(html).toContain('<header><h1 class="leading-title">Ana te invita a cobrar la renta de Casa Coyoacán</h1>');
+    expect(html).not.toContain("centered");
     expect(html).toContain("Entra con el celular al que te llegó esta invitación.");
     expect(html).toContain('<h2 class="block-title">Cómo aceptarla</h2>');
     expect(html).toContain("La invitación vence el 4 dic.");

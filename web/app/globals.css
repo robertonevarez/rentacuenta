@@ -30,7 +30,7 @@ h2 {
   font-family: var(--font-display);
   line-height: var(--line-height-title);
   letter-spacing: var(--letter-spacing-display);
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--stack-regular);
   text-wrap: balance;
 }
 
@@ -48,11 +48,12 @@ h3 {
   font-size: var(--type-headline-size);
   font-weight: var(--type-headline-weight);
   line-height: var(--line-height-title);
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--stack-regular);
 }
 
+/* 4–8 inside a group, as on iOS; blocks set their own larger breaks. */
 p {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--stack-regular);
 }
 
 a {
@@ -78,8 +79,8 @@ a:focus-visible,
   padding: 0 var(--screen-margin);
 }
 
-/* Centered layout: sections sit in one narrow column; headers, intros and actions are centered,
-   lists and blocks inside keep left-aligned text. */
+/* Sections sit in one narrow column, left-aligned like the iOS signed-in screens. Only the landing
+   hero (the web's Welcome) and the tenant's payment moment (the iOS payment sheet) are .centered. */
 .column {
   max-width: var(--column-max-width);
   margin-left: auto;
@@ -99,6 +100,7 @@ a:focus-visible,
 .lead {
   max-width: var(--text-max-width);
   color: var(--ink-secondary);
+  text-wrap: pretty;
 }
 
 /* Browsers draw bold markup at 700, heavier than any heading. Bold sans text is Allo medium. */
@@ -290,9 +292,13 @@ b {
 .actions {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--button-stack-gap);
   margin-top: var(--section-gap);
+}
+
+.centered .actions {
+  align-items: center;
 }
 
 .actions .button {
@@ -360,7 +366,7 @@ b {
 /* A sample of the iOS Cobros screen, flat on the page like the iOS canvas. */
 .ledger {
   max-width: var(--sample-max-width);
-  margin: var(--space-12) auto 0;
+  margin: var(--section-break) auto 0;
 }
 
 .ledger-total {
@@ -372,12 +378,6 @@ b {
   margin: 0 0 var(--space-1);
 }
 
-.ledger-month,
-.ledger-total,
-.ledger-sub {
-  text-align: center;
-}
-
 .ledger-month {
   font-size: var(--type-subheadline-size);
   color: var(--ink-secondary);
@@ -387,7 +387,7 @@ b {
 .ledger-sub {
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--stack-regular);
 }
 
 /* The total counts up in place: tabular figures keep each digit the same width. */
@@ -429,14 +429,17 @@ b {
   transform: scaleX(1);
 }
 
-.ledger-rows {
+.ledger-rows,
+.report-months {
   list-style: none;
-  margin: var(--space-6) 0 0;
+  margin: var(--section-gap) 0 0;
   padding: 0;
 }
 
-/* Each row is two levels: who and how much, then the status word and its detail, which wraps. */
-.ledger-rows li {
+/* Each row is two levels, as iOS LedgerRow: who and how much (headline, the amount trailing), then
+   the status word and its detail in subheadline, which wraps. */
+.ledger-rows li,
+.report-months li {
   padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
 }
@@ -538,8 +541,7 @@ b {
 .blocks {
   display: grid;
   gap: 0;
-  margin: var(--space-8) 0;
-  text-align: left;
+  margin: var(--section-gap) 0;
 }
 
 .steps {
@@ -548,7 +550,7 @@ b {
 }
 
 .steps li {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--stack-regular);
 }
 
 .steps li::marker {
@@ -598,12 +600,10 @@ b {
   list-style: none;
   margin: var(--section-gap) 0 0;
   padding: 0;
-  display: grid;
-  gap: var(--section-gap);
 }
 
 .stats li {
-  padding-top: var(--space-4);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -619,12 +619,12 @@ b {
 }
 
 .stats .stat-figure {
-  margin-bottom: var(--stack-regular);
+  margin-bottom: var(--stack-tight);
 }
 
 .stat-source,
 .stats .stat-source {
-  margin-top: var(--stack-regular);
+  margin-top: var(--stack-tight);
   font-size: var(--type-footnote-size);
   color: var(--ink-secondary);
 }
@@ -645,10 +645,7 @@ b {
 .placeholder {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: var(--stack-regular);
-  text-align: center;
   color: var(--ink-secondary);
 }
 
@@ -679,6 +676,19 @@ b {
 
 .blocks {
   border-block: 1px solid var(--border);
+}
+
+/* A callout right under the blocks shares their bottom hairline instead of drawing a second one. */
+.blocks:has(+ .callout) {
+  margin-bottom: 0;
+}
+
+.blocks + .callout {
+  border-top: 0;
+}
+
+.placeholder {
+  margin-top: var(--section-gap);
 }
 
 /* The report's numbers start with their own row lines, so the score needs none below it. */
@@ -731,11 +741,8 @@ body > main {
 
 /* Pages behind a link: empty states, lender report, tenant page, invite */
 
-.empty-state {
-  padding-top: var(--space-8);
-}
-
-.empty-title {
+/* A page's title when it is a sentence (empty states, the invite), at the iOS LeadingHeader size. */
+.leading-title {
   font-size: var(--type-title-size);
 }
 
@@ -750,10 +757,6 @@ body > main {
   margin: 0 auto;
 }
 
-.report-header h1 {
-  margin-bottom: var(--space-3);
-}
-
 .report-kind {
   font-size: var(--type-subheadline-size);
   color: var(--ink-secondary);
@@ -763,84 +766,104 @@ body > main {
 .report-summary,
 .report-preview,
 .pay-charge {
-  margin: var(--section-gap) 0;
+  margin: var(--section-break) 0;
 }
 
-.report-score,
 .pay-amount {
   font-family: var(--font-display);
   font-size: var(--type-hero-number-size);
   font-weight: var(--type-hero-number-weight);
   line-height: var(--line-height-title);
   letter-spacing: var(--letter-spacing-display);
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--stack-tight);
+}
+
+/* The score as iOS ScoreHero: "83.0/100" on one line, the number in Lora 64 tracked in, "/100" in
+   body secondary on its baseline, then the tier 8 below and its sentence 4 below that. */
+.report-score {
+  font-family: var(--font-display);
+  font-size: var(--type-score-hero-size);
+  font-weight: var(--type-hero-number-weight);
+  line-height: 1;
+  letter-spacing: var(--letter-spacing-score-hero);
+  white-space: nowrap;
+  margin: 0 0 var(--stack-regular);
 }
 
 .report-score-max {
   font-family: var(--font-body);
-  font-size: var(--type-subheadline-size);
+  font-size: var(--type-body-size);
   font-weight: var(--type-body-weight);
   letter-spacing: normal;
   color: var(--ink-secondary);
 }
 
+/* No score yet: "Sin puntaje" reads like the iOS "En construcción" header, at the title size. */
+.report-score.none {
+  font-size: var(--type-title-size);
+  letter-spacing: var(--letter-spacing-display);
+}
+
 .report-tier {
   font-size: var(--type-headline-size);
   font-weight: var(--type-headline-weight);
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--stack-tight);
 }
 
-.report-tier-text,
-.report-preview-sub {
+.report-tier-text {
+  font-size: var(--type-subheadline-size);
   color: var(--ink-secondary);
   margin: 0;
 }
 
+.report-preview-sub {
+  font-size: var(--type-footnote-size);
+  color: var(--ink-secondary);
+  margin: 0;
+}
+
+/* The report's four numbers as rows, like iOS LabeledContent: the label leading, the value
+   trailing in secondary ink, a hairline between rows. Levels, never a grid of cells. */
 .report-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--card-gap);
-  margin: 0 0 var(--section-gap);
+  margin: 0;
 }
 
 .report-stats div {
-  padding-top: var(--space-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--inline-gap);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
 }
 
-.report-stats dt {
-  font-size: var(--type-subheadline-size);
-  color: var(--ink-secondary);
-}
-
 .report-stats dd {
-  margin: var(--stack-tight) 0 0;
-  font-size: var(--type-headline-size);
-  font-weight: var(--type-headline-weight);
+  margin: 0;
+  color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .report-section,
 .tenant-section {
-  margin-top: var(--space-12);
+  margin-top: var(--section-break);
 }
 
+/* The score parts, as iOS ScoreComponentRow: label (headline) with "36.9 de 40" trailing in
+   subheadline secondary, a thin bar, the explanation; one row each under a hairline. */
 .report-components {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--card-gap);
-  text-align: left;
 }
 
 .report-components li {
-  padding-top: var(--space-3);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
 }
 
 .report-preview .report-components {
-  margin-top: var(--space-4);
+  margin-top: var(--section-gap);
 }
 
 .report-component-head {
@@ -850,9 +873,11 @@ body > main {
   gap: var(--inline-gap);
 }
 
-.report-component-max {
-  color: var(--ink-secondary);
+.report-component-points {
   font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .report-components p {
@@ -881,6 +906,12 @@ body > main {
 .report-period {
   color: var(--ink-secondary);
   font-size: var(--type-subheadline-size);
+}
+
+/* "Qué significa este reporte", as on iOS: subheadline in secondary ink. */
+.report-meaning p:not(.note) {
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
 }
 
 .report-table {
@@ -912,32 +943,10 @@ body > main {
   padding-right: 0;
 }
 
-/* Phones: each month is a stacked row (month and amount, then the result and its dates). */
+/* Phones: each month is a two-level row like the tenant's history (see .ledger-rows). */
 .report-months {
   display: none;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: var(--type-subheadline-size);
-  font-variant-numeric: tabular-nums;
-}
-
-.report-months li {
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.report-month-title {
-  display: block;
-}
-
-.report-month-amount {
-  margin: var(--stack-tight) 0 0;
-}
-
-.report-month-detail {
-  margin: var(--stack-tight) 0 0;
-  color: var(--ink-secondary);
+  margin-top: 0;
 }
 
 @media screen and (max-width: 639.98px) {
@@ -951,32 +960,21 @@ body > main {
 }
 
 .report-footer {
-  margin-top: var(--space-12);
+  margin-top: var(--section-break);
   color: var(--ink-secondary);
-  font-size: var(--type-subheadline-size);
-}
-
-.report-preview {
-  max-width: var(--sample-max-width);
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.tenant .lead {
-  margin-left: auto;
-  margin-right: auto;
+  font-size: var(--type-footnote-size);
 }
 
 .pay-period {
   font-size: var(--type-subheadline-size);
   color: var(--ink-secondary);
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--stack-tight);
 }
 
 .pay-status {
   color: var(--ink-secondary);
   font-size: var(--type-subheadline-size);
-  margin: var(--space-2) 0 0;
+  margin: var(--stack-regular) 0 0;
 }
 
 .pay-panel {
@@ -1012,19 +1010,19 @@ body > main {
 }
 
 .tenant > .pay-help {
-  margin-bottom: var(--section-gap);
+  margin-bottom: var(--section-break);
 }
 
 .pay-done {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-16);
-  height: var(--space-16);
+  width: var(--payment-mark-size);
+  height: var(--payment-mark-size);
   border-radius: var(--radius-full);
   background: var(--primary);
   color: var(--on-primary);
-  font-size: var(--type-title-size);
+  font-size: var(--payment-mark-icon);
   margin: 0;
 }
 
@@ -1047,11 +1045,11 @@ body > main {
 }
 
 .tenant > .callout {
-  margin-top: var(--section-gap);
+  margin-top: var(--section-break);
 }
 
 .invite .block {
-  margin: var(--section-gap) 0;
+  margin: var(--section-break) 0;
 }
 
 .invite .callout {
@@ -1064,7 +1062,7 @@ body > main {
   font-size: var(--type-headline-size);
   font-weight: var(--type-headline-weight);
   letter-spacing: normal;
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--stack-regular);
 }
 
 button.button {
@@ -1073,11 +1071,11 @@ button.button {
 }
 
 .pay-next {
-  margin-top: var(--space-2);
+  margin-top: var(--stack-regular);
 }
 
 .history-note {
-  margin-top: var(--space-3);
+  margin-top: var(--stack-regular);
 }
 
 /* On a phone the push is the way to pay; on a wide screen the QR is, to scan with the phone. */
@@ -1090,12 +1088,6 @@ button.button {
 @media (min-width: 720px) {
   .pay-narrow {
     display: none;
-  }
-}
-
-@media (min-width: 720px) {
-  .report-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

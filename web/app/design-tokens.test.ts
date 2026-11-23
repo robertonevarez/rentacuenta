@@ -75,6 +75,55 @@ describe("design tokens", () => {
     expect(missing).toEqual([]);
   });
 
+  it("sizes every type role on phones at its iOS point size (1rem = 16 pt)", () => {
+    const phone = /:root\s*\{([^{}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ""))?.[1] ?? "";
+    const ios: Record<string, number> = {
+      display: 34,
+      title: 22,
+      "hero-number": 48,
+      "score-hero": 64,
+      headline: 17,
+      body: 17,
+      subheadline: 15,
+      footnote: 13,
+      status: 15,
+      eyebrow: 13,
+    };
+    for (const [role, points] of Object.entries(ios)) {
+      const value = new RegExp(`--type-${role}-size:\\s*([\\d.]+)rem\\s*;`).exec(phone)?.[1];
+      expect(Number(value) * 16, role).toBe(points);
+    }
+    // scoreHeroTracking is -1.6 pt at 64 pt.
+    expect(tokens).toMatch(/--letter-spacing-score-hero:\s*-0\.025em;/);
+  });
+
+  it("keeps the iOS rhythm: 4 and 8 inside a group, 32 between the blocks of a page", () => {
+    expect(tokens).toMatch(/--stack-tight:\s*var\(--space-1\);/);
+    expect(tokens).toMatch(/--stack-regular:\s*var\(--space-2\);/);
+    expect(tokens).toMatch(/--section-break:\s*var\(--space-8\);/);
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(/\.report-section,\s*\.tenant-section\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/margin-top:\s*var\(--section-break\)/);
+    expect(/(?:^|\n)p\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/margin:\s*0 0 var\(--stack-regular\)/);
+  });
+
+  it("shows the report's numbers as stacked rows, never a grid of columns", () => {
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const stats = [...css.matchAll(/([^{}]*\.report-stats[^{}]*)\{([^{}]*)\}/g)].map(([, , body]) => body).join(";");
+    expect(stats).not.toMatch(/display:\s*grid|grid-template-columns/);
+    expect(/\.report-stats div\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/border-top:\s*1px solid var\(--border\)/);
+  });
+
+  it("sets the score like iOS ScoreHero: Lora 64 tracked in, the scale in body on its baseline", () => {
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const score = /\.report-score\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(score).toMatch(/font-size:\s*var\(--type-score-hero-size\)/);
+    expect(score).toMatch(/letter-spacing:\s*var\(--letter-spacing-score-hero\)/);
+    const max = /\.report-score-max\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(max).toMatch(/font-family:\s*var\(--font-body\)/);
+    expect(max).toMatch(/font-size:\s*var\(--type-body-size\)/);
+    expect(max).toMatch(/color:\s*var\(--ink-secondary\)/);
+  });
+
   it("drops the card tokens: the web has no cards", () => {
     for (const name of ["--surface", "--radius-md", "--radius-lg", "--card-padding", "--backdrop-clearing"]) {
       expect(tokens, name).not.toMatch(new RegExp(`${name}\\s*:`));

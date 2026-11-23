@@ -14,7 +14,7 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
       return (
         <UnavailableState
           title="Esta invitación ya no está disponible"
-          body="Puede que haya vencido o que se haya cancelado. Pídele a quien te invitó que te envíe una nueva."
+          body="Quizá la cancelaron o ya venció. Pídele una nueva a quien te invitó."
         />
       );
     case "accepted":
@@ -34,16 +34,14 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
     case "pending":
       return (
         <div className="column invite">
-          <header className="centered">
-            <h1>
-              {invite.fromFirstName} te invitó a cobrar la renta de {invite.unitLabel} con rentacuenta
+          <header>
+            <h1 className="leading-title">
+              {invite.fromFirstName} te invita a cobrar la renta de {invite.unitLabel}
             </h1>
-            <p className="lead">
-              Cobra la renta con CoDi: el pago llega directo a tu cuenta y cada mes queda confirmado por el banco.
-            </p>
+            <p className="lead">Al aceptar se crea la renta y tu inquilino te paga con CoDi, directo a tu cuenta.</p>
           </header>
           {appUrl ? null : (
-            <p className="callout centered">
+            <p className="callout">
               La app para iPhone está por salir. Cuando la tengas, sigue estos pasos para aceptar la invitación.
             </p>
           )}
@@ -56,13 +54,13 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
             </ol>
           </article>
           {appUrl ? (
-            <div className="actions centered">
+            <div className="actions">
               <a className="button primary" href={appUrl}>
                 Descargar rentacuenta
               </a>
             </div>
           ) : null}
-          <p className="pay-help centered">La invitación vence el {expiryDay(invite.expiresAt)}.</p>
+          <p className="pay-help">La invitación vence el {expiryDay(invite.expiresAt)}.</p>
         </div>
       );
   }

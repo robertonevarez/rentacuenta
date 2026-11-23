@@ -140,6 +140,13 @@ describe("tenant page", () => {
     expect(html).not.toContain("eyebrow");
   });
 
+  it("is left-aligned like iOS, except the charge, which is centered like the iOS payment sheet", () => {
+    const html = render(pageWith());
+    expect(html).toContain('<div class="column tenant"><header><h1>Hola, Ana</h1>');
+    expect(html.match(/centered/g)).toHaveLength(1);
+    expect(html).toContain('<section class="pay-charge centered"');
+  });
+
   it("says the due date's tense from today's date, not from the status", () => {
     expect(render(pageWith(), null, null, "2026-11-04")).toContain("Vence el 5 nov");
     expect(render(pageWith(), null, null, "2026-11-05")).toContain("Vence hoy");

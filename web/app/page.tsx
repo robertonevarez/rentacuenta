@@ -40,10 +40,7 @@ export default function Home() {
           <div className="wrap">
             <div className="column centered">
               <h1>{PITCH}.</h1>
-              <p className="lead">
-                Cada pago con CoDi queda confirmado por el banco y se vuelve un historial y un puntaje de renta que el
-                inquilino comparte con un banco o una financiera.
-              </p>
+              <p className="lead">Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.</p>
               <div className="actions">
                 <Link className="button primary" href="/r/ejemplo">
                   Ver el reporte de ejemplo
@@ -60,14 +57,11 @@ export default function Home() {
 
         <section className="section" aria-labelledby="problema">
           <div className="wrap column">
-            <div className="centered">
-              <h2 id="problema">El problema</h2>
-              <p className="section-intro">
-                Pagas la renta a tiempo durante años y, cuando pides un crédito, no cuenta. El efectivo o una
-                transferencia suelta no dejan una prueba que un banco pueda verificar. Y el arrendador cobra por WhatsApp
-                y revisa a mano su estado de cuenta.
-              </p>
-            </div>
+            <h2 id="problema">El problema</h2>
+            <p className="section-intro">
+              Pagar la renta a tiempo por años no cuenta para un crédito: no queda una prueba que un banco pueda
+              verificar. Y el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
+            </p>
             <ul className="stats">
               {problemStats.map((stat) => (
                 <li key={stat.figure}>
@@ -84,10 +78,8 @@ export default function Home() {
 
         <section className="section" aria-labelledby="como-funciona">
           <div className="wrap column">
-            <div className="centered">
-              <h2 id="como-funciona">Cómo funciona</h2>
-              <p className="section-intro">Lo que importa es la prueba: el banco confirma cada pago a través de CoDi.</p>
-            </div>
+            <h2 id="como-funciona">Cómo funciona</h2>
+            <p className="section-intro">El banco confirma cada pago con CoDi.</p>
 
             <div className="blocks">
               <article className="block">
@@ -96,7 +88,7 @@ export default function Home() {
                   <li>Pagas con CoDi desde la app de tu banco: una solicitud a tu celular o un código QR.</li>
                   <li>El banco confirma el pago y queda en tu historial.</li>
                   <li>Ves tu puntaje de renta de 0 a 100 y qué lo forma.</li>
-                  <li>Lo compartes solo si quieres, con un enlace que vence en 30 días y que puedes revocar.</li>
+                  <li>Lo compartes solo si quieres, con un enlace que dura 30 días y puedes desactivar.</li>
                 </ol>
               </article>
 
@@ -116,25 +108,24 @@ export default function Home() {
               </article>
             </div>
 
-            <p className="callout centered">
+            <p className="callout">
               <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita cada pago directo en la cuenta del
-              arrendador; solo registramos la confirmación.
+              arrendador.
             </p>
           </div>
         </section>
 
         <section className="section" aria-labelledby="puntaje">
-          <div className="wrap column centered">
+          <div className="wrap column">
             <h2 id="puntaje">El puntaje de renta</h2>
             <p className="section-intro">
-              Un número de 0 a 100 que se explica solo. El inquilino lo comparte con un banco o una financiera como un
-              reporte: meses pagados, fechas y puntaje, sin celulares ni datos del arrendador.
+              Cada mes que pagas con CoDi suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera como
+              un reporte, sin tu celular ni datos de tu arrendador.
             </p>
             <ReportPreview report={SAMPLE_REPORT} />
-            <p>
-              <strong>80 o más</strong> es Excelente y <strong>60 a 79</strong> es Bueno. Con menos de 60, o menos de 3
-              meses de historial, está En construcción. Solo cuentan los pagos confirmados con CoDi; un pago en
-              efectivo registrado a mano aparece como &ldquo;sin CoDi&rdquo; y no cuenta.
+            <p className="note">
+              80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi; un pago en efectivo
+              registrado a mano no cuenta.
             </p>
             <p className="note">
               Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
@@ -148,12 +139,12 @@ export default function Home() {
         </section>
 
         <section className="section band" aria-labelledby="por-que-ahora">
-          <div className="wrap column centered">
+          <div className="wrap column">
             <h2 id="por-que-ahora">¿Por qué ahora?</h2>
             <p>
-              El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico para que todos los bancos
-              muestren igual las transferencias desde el celular, con un código QR para recibir. Pagar desde la app del
-              banco será igual en todos los bancos, y cada pago con CoDi deja un rastro bancario verificable.
+              El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico: todos los bancos
+              mostrarán igual los pagos desde el celular, con un código QR para recibir. Cada pago con CoDi deja un
+              rastro bancario verificable.
             </p>
             <p className="stat-source">
               Fuente: Banxico, Circulares 9/2026 y 10/2026, según{" "}
@@ -163,18 +154,17 @@ export default function Home() {
         </section>
 
         <section className="section" aria-labelledby="demo">
-          <div className="wrap column centered">
+          <div className="wrap column">
             <h2 id="demo">La demo y la app para iPhone</h2>
             <div className="placeholder">
               <p>
-                Próximamente publicaremos aquí el video de un cobro con CoDi de principio a fin y el enlace de TestFlight (iOS 26 o
-                posterior). Para entrar a la app usa tu celular y el código 123456: mientras dura el hackatón no enviamos
-                SMS.
+                Próximamente, el video de un cobro con CoDi y el enlace de TestFlight (iOS 26 o posterior). Entra con tu
+                celular y el código 123456; durante el hackatón no enviamos SMS.
               </p>
             </div>
             <div className="actions">
               <Link className="button secondary" href="/r/ejemplo">
-                Mientras tanto, abre el reporte de ejemplo
+                Mientras tanto, abre el ejemplo
               </Link>
             </div>
           </div>
