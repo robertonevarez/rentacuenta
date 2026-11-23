@@ -197,12 +197,9 @@ describe("design tokens", () => {
     expect(hued.filter((name) => !allowed.test(name))).toEqual([]);
   });
 
-  it("sets --primary to Apple's system blue (#007aff, #0a84ff in dark mode) and --on-primary to white", () => {
-    const [light, dark, print] = colorBlocks;
-    expect(light).toMatch(/--primary:\s*#007aff\s*;/i);
-    expect(dark).toMatch(/--primary:\s*#0a84ff\s*;/i);
-    expect(print).toMatch(/--primary:\s*#007aff\s*;/i);
+  it("sets --primary to Apple's button blue #0071e3 and --on-primary to white in every palette", () => {
     for (const body of colorBlocks) {
+      expect(body).toMatch(/--primary:\s*#0071e3\s*;/i);
       expect(body).toMatch(/--on-primary:\s*#ffffff\s*;/i);
     }
   });

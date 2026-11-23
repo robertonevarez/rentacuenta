@@ -68,7 +68,7 @@ struct ReceivedInviteView: View {
           message: "Al aceptar se crea la renta y tu inquilino puede pagarte con CoDi.")
         .canvasBlock()
       }
-      Section {
+      CanvasSection("La renta") {
         if !invite.fromPhone.isEmpty {
           LabeledContent("Celular", value: Phone.display(invite.fromPhone))
             .accessibilityIdentifier("invite.fromPhone")
@@ -78,8 +78,6 @@ struct ReceivedInviteView: View {
         LabeledContent("Renta", value: Money.short(centavos: invite.rentCentavos)).canvasRows()
         LabeledContent("Día de pago", value: "Día \(invite.dueDay)").canvasRows()
         LabeledContent("Empieza", value: vm.startText).canvasRows()
-      } header: {
-        SectionLabel("La renta")
       }
       accountSection
       Section {
@@ -116,7 +114,7 @@ struct ReceivedInviteView: View {
   }
 
   @ViewBuilder private var accountSection: some View {
-    Section {
+    CanvasSection("Cuenta para cobrar") {
       ForEach(vm.usableAccounts) { account in
         Button { vm.bankAccountId = account.id } label: {
           HStack(spacing: Spacing.inlineGap) {
@@ -137,8 +135,6 @@ struct ReceivedInviteView: View {
           .accessibilityIdentifier("invite.addClabe")
           .canvasRows()
       }
-    } header: {
-      SectionLabel("Cuenta para cobrar")
     } footer: {
       if vm.needsAccount {
         HelpText("Para aceptar, agrega la CLABE donde quieres recibir la renta.")

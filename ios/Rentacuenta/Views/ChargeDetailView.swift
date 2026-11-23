@@ -112,7 +112,7 @@ struct ChargeDetailView: View {
   }
 
   private func declarationSection(_ declaration: Declaration) -> some View {
-    Section {
+    CanvasSection("Pagado · sin CoDi") {
       LabeledContent("Fecha de pago", value: MXDate.long(declaration.paidDate)).canvasRows()
       LabeledContent("Método", value: declaration.method.label).canvasRows()
       if let note = declaration.note, !note.isEmpty {
@@ -124,8 +124,6 @@ struct ChargeDetailView: View {
         .disabled(vm.isUndoing)
         .accessibilityIdentifier("charge.undo")
         .canvasRows()
-    } header: {
-      SectionLabel("Pagado · sin CoDi")
     } footer: {
       HelpText("Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.")
     }
@@ -142,7 +140,7 @@ struct ChargeDetailView: View {
 
   @ViewBuilder private var actionSection: some View {
     if vm.canDeclare || vm.hasOpenRequest {
-      Section {
+      CanvasSection {
         if vm.canDeclare {
           Button {
             vm.resetDeclaration()

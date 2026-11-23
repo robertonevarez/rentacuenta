@@ -13,7 +13,9 @@ extension View {
   }
 
   /// A plain list on the canvas, rows separated by thin dividers, no grouped cards. Margins and
-  /// insets stay the system's.
+  /// insets stay the system's. A section with a label or a footer is a `CanvasSection`, never a
+  /// `Section` header or footer: a plain list pins those while it scrolls, on an opaque band that
+  /// cuts through the glow.
   func canvasList() -> some View {
     listStyle(.plain)
       .scrollContentBackground(.hidden)
@@ -44,13 +46,26 @@ extension View {
   /// sections) sit a token apart. Edges left nil keep the system inset; the side margins are always
   /// the system's.
   func canvasBlock(top: CGFloat? = nil, bottom: CGFloat? = nil) -> some View {
+    rowGaps(top: top, bottom: bottom).canvasBlock()
+  }
+
+  /// A section label or footer row of a `CanvasSection`. Only its bottom divider is hidden: that
+  /// keeps the label off the first row and the footer drawing none, while the divider above a
+  /// footer (under the section's last row) stays.
+  fileprivate func canvasSectionEdge(top: CGFloat, bottom: CGFloat) -> some View {
+    rowGaps(top: top, bottom: bottom)
+      .listRowBackground(Color.clear)
+      .listRowSeparatorTint(Palette.separator)
+      .listRowSeparator(.hidden, edges: .bottom)
+  }
+
+  private func rowGaps(top: CGFloat?, bottom: CGFloat?) -> some View {
     var edges: Edge.Set = []
     if top != nil { edges.insert(.top) }
     if bottom != nil { edges.insert(.bottom) }
     return padding(.top, top ?? 0)
       .padding(.bottom, bottom ?? 0)
       .listRowInsets(edges, 0)
-      .canvasBlock()
   }
 
   /// The field of a question step: the quiet fill on the canvas.
@@ -96,6 +111,42 @@ struct CanvasBackground: View {
     LinearGradient(stops: Self.stops, startPoint: .bottom, endPoint: .top)
       .background(Palette.canvas)
       .ignoresSafeArea()
+  }
+}
+
+/// A section of a canvas list, with its label and footer as clear rows instead of a `Section`
+/// header and footer. A plain list pins a header to the top and a footer to the bottom while the
+/// section scrolls under them and paints each on an opaque band of the canvas color, which leaves
+/// a hard edge across the glow; there is no API to clear that band. As rows they scroll with the
+/// content and the glow shows through. A nil label, or a footer that draws nothing (an `ErrorText`
+/// without a message, an `if` that fails), adds no row.
+struct CanvasSection<Content: View, Footer: View>: View {
+  let label: String?
+  let content: Content
+  let footer: Footer
+
+  init(_ label: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    self.label = label
+    self.content = content()
+    self.footer = footer()
+  }
+
+  var body: some View {
+    Section {
+      if let label {
+        SectionLabel(label)
+          .canvasSectionEdge(top: Spacing.sectionLabelLead, bottom: Spacing.sectionLabelGap)
+      }
+      content
+      footer
+        .canvasSectionEdge(top: Spacing.sectionFooterGap, bottom: Spacing.sectionFooterTrail)
+    }
+  }
+}
+
+extension CanvasSection where Footer == EmptyView {
+  init(_ label: String? = nil, @ViewBuilder content: () -> Content) {
+    self.init(label, content: content, footer: { EmptyView() })
   }
 }
 

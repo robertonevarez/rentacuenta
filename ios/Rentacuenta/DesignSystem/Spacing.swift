@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// Spacing for the inside of our own views (ledger row, status badge, welcome hero), from the
 /// 4-point scale in docs/design-system.md. Lists, forms, sheets, toolbars and buttons take their
-/// margins, insets and section spacing from the system, so nothing here applies to them.
+/// margins, insets and section spacing from the system, so nothing here applies to them, except the
+/// section labels and footers of a canvas list, which are rows (`CanvasSection`).
 enum Spacing {
   static let space1: CGFloat = 4
   static let space2: CGFloat = 8
@@ -36,6 +37,18 @@ enum Spacing {
   static let heroSectionBreak = space8
   /// From the chart to the rows section under it.
   static let rowsBreak = space8
+
+  // A canvas list's section labels and footers are rows (`CanvasSection`), so the system's header
+  // and footer spacing doesn't apply; these stand in for it. Each sits on the neighboring row's own
+  // inset, so the visible gaps are a little larger.
+  /// From the row above to a section label: the break between sections.
+  static let sectionLabelLead = space6
+  /// From a section label to its first row.
+  static let sectionLabelGap = space2
+  /// From the divider under a section's last row to its footer.
+  static let sectionFooterGap = space2
+  /// From a section footer to the next row.
+  static let sectionFooterTrail = space4
 
   // Sizes of the ledger's own marks. Scaled with Dynamic Type through @ScaledMetric where used.
   /// An icon beside a line of text (a checkmark, a chevron, the error mark).

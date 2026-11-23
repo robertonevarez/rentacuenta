@@ -108,7 +108,7 @@ struct RentasView: View {
   private var list: some View {
     List {
       if !vm.rentals.isEmpty {
-        Section {
+        CanvasSection(vm.labelsSections ? "Cobras" : nil) {
           ForEach(vm.rentals) { lease in
             NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
@@ -119,12 +119,10 @@ struct RentasView: View {
             .accessibilityIdentifier("rental.row")
             .canvasRows()
           }
-        } header: {
-          if vm.labelsSections { SectionLabel("Cobras") }
         }
       }
       if !vm.payingRentals.isEmpty {
-        Section {
+        CanvasSection(vm.labelsSections ? "Pagas" : nil) {
           ForEach(vm.payingRentals) { rental in
             NavigationLink(
               value: RentalRoute(
@@ -138,12 +136,10 @@ struct RentasView: View {
             .accessibilityIdentifier("rental.paying.row")
             .canvasRows()
           }
-        } header: {
-          if vm.labelsSections { SectionLabel("Pagas") }
         }
       }
       if !vm.endedLeases.isEmpty || !vm.endedRentals.isEmpty {
-        Section {
+        CanvasSection("Rentas que terminaron") {
           ForEach(vm.endedLeases) { lease in
             NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
@@ -167,12 +163,10 @@ struct RentasView: View {
             .accessibilityIdentifier("rental.ended.row")
             .canvasRows()
           }
-        } header: {
-          SectionLabel("Rentas que terminaron")
         }
       }
       if !vm.freeUnits.isEmpty {
-        Section {
+        CanvasSection("Propiedades libres") {
           ForEach(vm.freeUnits) { unit in
             Button {
               sheet = .rental(unitId: unit.id)
@@ -182,8 +176,6 @@ struct RentasView: View {
             .accessibilityHint("Agrega una renta en esta propiedad")
             .canvasRows()
           }
-        } header: {
-          SectionLabel("Propiedades libres")
         }
       }
       if let message = vm.errorMessage {
@@ -371,7 +363,7 @@ struct RentalDetailView: View {
   /// The tenant page link: the tenant sees their rent and pays with CoDi without the app.
   @ViewBuilder private var tenantLinkSection: some View {
     if !vm.isPaying, vm.tenantLinkLoaded {
-      Section {
+      CanvasSection("Enlace para tu inquilino") {
         if let link = vm.tenantLink {
           LinkText(url: link.url).canvasRows()
           ShareLink(item: link.url) { Text("Compartir enlace") }
@@ -392,8 +384,6 @@ struct RentalDetailView: View {
           .disabled(vm.isRegeneratingLink)
           .accessibilityIdentifier("rental.link.regenerate")
           .canvasRows()
-      } header: {
-        SectionLabel("Enlace para tu inquilino")
       } footer: {
         HelpText("Con este enlace tu inquilino ve su renta y paga con CoDi, sin descargar la app.")
       }
@@ -403,22 +393,16 @@ struct RentalDetailView: View {
   private func detail(@ViewBuilder terms: () -> some View) -> some View {
     List {
       dueSection
-      Section {
+      CanvasSection("Últimos 12 meses") {
         MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
-      } header: {
-        SectionLabel("Últimos 12 meses")
       }
-      Section {
+      CanvasSection("Detalles") {
         terms()
-      } header: {
-        SectionLabel("Detalles")
       }
       tenantLinkSection
       if let charges = vm.charges, !charges.isEmpty {
-        Section {
+        CanvasSection("Pagos") {
           ForEach(charges) { charge in paymentRow(charge) }
-        } header: {
-          SectionLabel("Pagos")
         } footer: {
           if vm.isPaying, charges.contains(where: RentalDetailViewModel.hasReceipt) {
             HelpText("Toca un mes pagado con CoDi para ver su recibo.")

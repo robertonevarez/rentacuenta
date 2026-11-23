@@ -248,15 +248,13 @@ struct InicioView: View {
   /// "Nueva renta").
   private var nothingToCollect: some View {
     Group {
-      Section {
+      CanvasSection(vm.pays ? "Cobros" : nil) {
         LeadingHeader(
           title: "No tienes rentas activas",
           message: "Cuando agregues una renta, aquí verás lo que cobras cada mes.")
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("cobros.none")
           .canvasBlock()
-      } header: {
-        if vm.pays { SectionLabel("Cobros") }
       }
     }
   }
@@ -273,31 +271,25 @@ struct InicioView: View {
 
   private var summary: some View {
     Group {
-      Section {
+      CanvasSection(vm.pays ? "Cobros" : nil) {
         CollectedSummary(
           month: cobros.monthName, paidCentavos: cobros.paidCentavos, totalCentavos: cobros.totalCentavos,
           segments: cobros.segments
         )
         .canvasBlock()
-      } header: {
-        if vm.pays { SectionLabel("Cobros") }
       }
       if !cobros.dueRows.isEmpty {
-        Section {
+        CanvasSection("Por cobrar") {
           ForEach(cobros.dueRows) { row in chargeRow(row) }
-        } header: {
-          SectionLabel("Por cobrar")
         }
       }
       if !cobros.paidRows.isEmpty {
-        Section {
+        CanvasSection("Pagado") {
           ForEach(cobros.paidRows) { row in chargeRow(row) }
-        } header: {
-          SectionLabel("Pagado")
         }
       }
       if !cobros.upcomingLeases.isEmpty {
-        Section {
+        CanvasSection("Próximas") {
           ForEach(cobros.upcomingLeases) { lease in
             NavigationLink(value: RentalRoute(leaseId: lease.id, title: lease.tenantName, subtitle: lease.unitLabel)) {
               LedgerRow(
@@ -307,8 +299,6 @@ struct InicioView: View {
             .navigationLinkIndicatorVisibility(.hidden)
             .canvasRows()
           }
-        } header: {
-          SectionLabel("Próximas")
         }
       }
     }
@@ -332,7 +322,7 @@ struct InicioView: View {
 
   /// Pending invites to collect a tenant's rent; answering one creates the rental.
   private var invitesSection: some View {
-    Section {
+    CanvasSection("Te invitan a cobrar") {
       ForEach(vm.pendingInvites) { invite in
         Button { openInvite = InviteRoute(id: invite.id) } label: {
           LedgerRow(
@@ -343,8 +333,6 @@ struct InicioView: View {
         .accessibilityIdentifier("inicio.invite")
         .canvasRows()
       }
-    } header: {
-      SectionLabel("Te invitan a cobrar")
     }
   }
 

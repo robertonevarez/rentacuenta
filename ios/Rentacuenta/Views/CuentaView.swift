@@ -19,7 +19,7 @@ struct CuentaView: View {
     NavigationStack {
       List {
         if let user = model.me?.user {
-          Section {
+          CanvasSection {
             LedgerRow(name: user.name, detail: Phone.display(user.phone), amount: "")
               .canvasRows()
           } footer: {
@@ -88,7 +88,7 @@ struct CuentaView: View {
   }
 
   @ViewBuilder private var bankSection: some View {
-    Section {
+    CanvasSection("Cuenta para cobrar") {
       ForEach(accounts.accounts ?? []) { account in
         BankAccountRow(account: account, showsExplanation: true)
           .accessibilityIdentifier("account.status")
@@ -101,8 +101,6 @@ struct CuentaView: View {
           .accessibilityIdentifier("cuenta.addClabe")
           .canvasRows()
       }
-    } header: {
-      SectionLabel("Cuenta para cobrar")
     } footer: {
       ErrorText(message: accounts.errorMessage)
     }

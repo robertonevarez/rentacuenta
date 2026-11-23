@@ -216,7 +216,7 @@ struct ScoreCalculationView: View {
           .foregroundStyle(Palette.inkSecondary)
           .canvasBlock()
       }
-      Section {
+      CanvasSection {
         if components.isEmpty {
           ForEach(ScoreExplainer.rows) { row in
             ScoreComponentRow(label: row.label, value: row.maxText, detail: row.detail).canvasRows()
@@ -273,7 +273,7 @@ struct ReportPreviewView: View {
         }
       }
       if !report.components.isEmpty {
-        Section {
+        CanvasSection("Cómo se forma el puntaje") {
           ForEach(report.components) { component in
             ScoreComponentRow(
               label: component.label, value: component.pointsText, fraction: component.fraction,
@@ -281,11 +281,9 @@ struct ReportPreviewView: View {
             )
             .canvasRows()
           }
-        } header: {
-          SectionLabel("Cómo se forma el puntaje")
         }
       }
-      Section {
+      CanvasSection("Pagos verificados") {
         if report.months.isEmpty {
           HelpText("Todavía no hay meses verificados con CoDi.").canvasBlock()
         }
@@ -297,20 +295,16 @@ struct ReportPreviewView: View {
           )
           .canvasRows()
         }
-      } header: {
-        SectionLabel("Pagos verificados")
       } footer: {
         if let period = report.periodText { HelpText(period) }
       }
-      Section {
+      CanvasSection("Qué significa este reporte") {
         VStack(alignment: .leading, spacing: Spacing.stackRegular) {
           ForEach(Self.meaning, id: \.self) { paragraph in
             Text(paragraph).font(Typography.subheadline).foregroundStyle(Palette.inkSecondary)
           }
         }
         .canvasBlock()
-      } header: {
-        SectionLabel("Qué significa este reporte")
       } footer: {
         HelpText(report.generatedText)
       }
@@ -356,17 +350,13 @@ struct ShareLinksView: View {
         Section { HelpText("Todavía no has creado enlaces.").accessibilityIdentifier("share.none").canvasBlock() }
       }
       if !vm.activeLinks.isEmpty {
-        Section {
+        CanvasSection("Activos") {
           ForEach(vm.activeLinks) { link in row(link) }
-        } header: {
-          SectionLabel("Activos")
         }
       }
       if !vm.pastLinks.isEmpty {
-        Section {
+        CanvasSection("Anteriores") {
           ForEach(vm.pastLinks) { link in row(link) }
-        } header: {
-          SectionLabel("Anteriores")
         }
       }
       if let message = vm.errorMessage {
@@ -416,7 +406,7 @@ struct ShareLinkDetailView: View {
           LeadingHeader(title: link.title).canvasBlock()
           LinkText(url: link.url).canvasBlock()
         }
-        Section {
+        CanvasSection("Detalles") {
           LabeledContent("Estado") { StatusText(text: link.status.label, tone: link.status.tone) }.canvasRows()
           LabeledContent("Creado", value: MXDate.dayAndTime(link.createdAt)).canvasRows()
           LabeledContent(
@@ -430,11 +420,9 @@ struct ShareLinkDetailView: View {
           if let lastViewedAt = link.lastViewedAt {
             LabeledContent("Última vista", value: MXDate.dayAndTime(lastViewedAt)).canvasRows()
           }
-        } header: {
-          SectionLabel("Detalles")
         }
         if link.status == .active {
-          Section {
+          CanvasSection {
             ShareLink(item: link.url) { Text("Compartir enlace") }
               .buttonFont()
               .accessibilityIdentifier("share.detail.share")

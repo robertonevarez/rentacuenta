@@ -116,7 +116,7 @@ struct DemoAccountsView: View {
         ScreenHeader(title: title, message: "Elige una cuenta de la demo.")
           .canvasBlock()
       }
-      Section {
+      CanvasSection {
         ForEach(accounts) { account in
           Button {
             signIn(account)

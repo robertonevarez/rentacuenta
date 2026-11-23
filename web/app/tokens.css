@@ -110,9 +110,9 @@
   /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
   --ink-tertiary: #8f8f8f;
   --on-ink: #ffffff;
-  /* Apple's system blue (#007AFF, #0A84FF in dark mode) for brand shapes: the primary button, the score bars, paid progress segments and the paid mark.
-     Never text, status, links or focus rings. White labels on it are 4.0:1 (3.6:1 in dark mode), as on iOS. */
-  --primary: #007aff;
+  /* Apple's button blue (#0071E3, as on apple.com), the same in light and dark, for brand shapes: the primary button, the score bars, paid progress segments and the paid mark.
+     Never text, status, links or focus rings. White labels on it are 4.7:1. */
+  --primary: #0071e3;
   --on-primary: #ffffff;
   /* The button bevel: the same in light and dark, since the light comes from above. */
   --bevel-width: 1px;
@@ -155,7 +155,7 @@
     --ink-secondary: #a3a3a3;
     --ink-tertiary: #737373;
     --on-ink: #0a0a0a;
-    --primary: #0a84ff;
+    --primary: #0071e3;
     --on-primary: #ffffff;
     --border: #333333;
     --fill: #262626;
@@ -177,7 +177,7 @@
     --ink-secondary: #595959;
     --ink-tertiary: #8f8f8f;
     --on-ink: #ffffff;
-    --primary: #007aff;
+    --primary: #0071e3;
     --on-primary: #ffffff;
     --border: #e0e0e0;
     --fill: #ebebeb;
