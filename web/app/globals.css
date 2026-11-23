@@ -433,7 +433,7 @@ b {
   white-space: nowrap;
 }
 
-/* Paid rows dim the amount and add an ink check, like iOS LedgerRow: emerald never marks paid in a row. */
+/* Paid rows dim the amount and add an ink check, like iOS LedgerRow: the primary never marks paid in a row. */
 .ledger-amount {
   display: inline-flex;
   align-items: baseline;

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app has one surface, the canvas (white, or near-black in dark mode, with a faint emerald glow
+/// The app has one surface, the canvas (white, or near-black in dark mode, with a faint blue glow
 /// at the bottom: `CanvasBackground`). Every screen sits on it: the tabs, the sheets, the question
 /// flows, welcome and loading. Rows are clear so the glow shows through, separated by thin dividers;
 /// the only filled shapes are a question's field and the quiet circles and bars.
@@ -79,7 +79,7 @@ extension View {
   }
 }
 
-/// The canvas with its glow: a faint emerald rising from the bottom edge and fading out a little
+/// The canvas with its glow: a faint blue rising from the bottom edge and fading out a little
 /// under halfway up, so the white (or near-black) surface isn't flat. It reaches the physical edges,
 /// behind the bars and the keyboard, and sits behind everything, never over content.
 struct CanvasBackground: View {

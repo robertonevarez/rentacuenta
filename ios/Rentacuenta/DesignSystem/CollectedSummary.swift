@@ -41,7 +41,7 @@ struct CollectedSummary: View {
   }
 }
 
-/// One capsule per rent: emerald when paid, the quiet fill when not. Paid segments come first.
+/// One capsule per rent: primary blue when paid, the quiet fill when not. Paid segments come first.
 struct SegmentedBar: View {
   let segments: [Bool]
 

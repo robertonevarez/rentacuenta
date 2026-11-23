@@ -186,7 +186,7 @@ describe("design tokens", () => {
     .map(([, body]) => body)
     .filter((body) => /--ink\s*:/.test(body));
 
-  it("keeps the palette neutral (R = G = B) except status, danger and the emerald primary", () => {
+  it("keeps the palette neutral (R = G = B) except status, danger and the blue primary", () => {
     expect(colorBlocks).toHaveLength(3);
     const hued = colorBlocks.flatMap((body) =>
       [...body.matchAll(/(--[\w-]+)\s*:\s*#([0-9a-f]{6})\s*;/gi)]
@@ -197,9 +197,12 @@ describe("design tokens", () => {
     expect(hued.filter((name) => !allowed.test(name))).toEqual([]);
   });
 
-  it("sets --primary to emerald #047857 and --on-primary to white in every palette", () => {
+  it("sets --primary to Apple's system blue (#007aff, #0a84ff in dark mode) and --on-primary to white", () => {
+    const [light, dark, print] = colorBlocks;
+    expect(light).toMatch(/--primary:\s*#007aff\s*;/i);
+    expect(dark).toMatch(/--primary:\s*#0a84ff\s*;/i);
+    expect(print).toMatch(/--primary:\s*#007aff\s*;/i);
     for (const body of colorBlocks) {
-      expect(body).toMatch(/--primary:\s*#047857\s*;/i);
       expect(body).toMatch(/--on-primary:\s*#ffffff\s*;/i);
     }
   });

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The neutral monochrome palette from docs/design-system.md: black ink on white and neutral gray,
-/// with no hue outside status and the primary buttons' emerald. Every color
+/// with no hue outside status and the primary, Apple's system blue. Every color
 /// lives in the asset catalog with a dark variant, so screens never pick a raw color.
 enum Palette {
   /// The one surface of every screen: white in light mode, near-black in dark mode.
@@ -15,13 +15,13 @@ enum Palette {
   static let inkTertiary = Color("InkTertiary")
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
-  /// The brand emerald, on shapes only: primary buttons, the canvas glow, the score chart, the
-  /// component bars and the Cobros collected bar, the paid payment mark and the receipt wordmark; never on text in the app,
-  /// status or the app tint. One value in both schemes, deep enough for white labels; bluer than the `paid` green so it
-  /// doesn't read as one.
+  /// Apple's system blue (`systemBlue`, so it follows dark mode and Increase Contrast), on shapes
+  /// only: primary buttons, the canvas glow, the score chart, the component bars and the Cobros
+  /// collected bar, the paid payment mark and the receipt wordmark; never on text in the app,
+  /// status or the app tint.
   static let primary = Color("Primary")
-  /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 12% in both color
-  /// schemes.
+  /// The glow at the bottom of the canvas (`CanvasBackground`): system blue (#007AFF, #0A84FF in
+  /// dark mode) at 12%.
   static let canvasGlow = Color("CanvasGlow")
   /// The glow's strength from the bottom edge up to `Spacing.canvasGlowHeight`, evenly spaced: a
   /// gentle S-curve that holds its strength above the tab bar and fades out with no visible edge.
@@ -49,7 +49,7 @@ enum PrintPalette {
   static let ink = light("Ink")
   static let inkSecondary = light("InkSecondary")
   static let separator = light("Separator")
-  /// The wordmark at the top of the receipt; 5.5:1 on paper.
+  /// The wordmark at the top of the receipt, system blue (#007AFF) on paper.
   static let primary = light("Primary")
 
   private static func light(_ name: String) -> UIColor {

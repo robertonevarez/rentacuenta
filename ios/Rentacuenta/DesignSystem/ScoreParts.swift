@@ -128,7 +128,7 @@ private struct ScoreNumber: View, Animatable {
   }
 }
 
-/// A capsule on the quiet fill with an emerald part from the leading edge: one score component in "Cómo se calcula" and the report preview.
+/// A capsule on the quiet fill with a primary (blue) part from the leading edge: one score component in "Cómo se calcula" and the report preview.
 struct ScoreBar: View {
   let fraction: Double
   var height = Spacing.barHeight
