@@ -69,7 +69,7 @@ describe("design tokens", () => {
       "--font-display",
       ...["bg", "ink", "ink-secondary", "ink-tertiary", "on-ink", "primary", "on-primary", "border", "fill", "danger"].map((c) => `--${c}`),
       ...["paid", "pending", "late", "neutral"].map((status) => `--status-${status}-text`),
-      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "scrim-blur", "scrim-spread"].map((t) => `--${t}`),
+      ...["backdrop-ink", "backdrop-tilt", "backdrop-lift", "backdrop-fade-end", "backdrop-halo", "topbar-height"].map((t) => `--${t}`),
     ];
     const missing = required.filter((name) => !new RegExp(`${name}\\s*:`).test(tokens));
     expect(missing).toEqual([]);

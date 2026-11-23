@@ -48,16 +48,12 @@ describe("HeroBackdrop", () => {
     const reduced = mediaBlocks(/prefers-reduced-motion:\s*reduce/).join("");
     expect(reduced).toMatch(/\.hero-backdrop,\s*\.hero-backdrop-strip\s*\{\s*animation:\s*none/);
     expect(mediaBlocks(/prefers-contrast:\s*more/).join("")).toMatch(/\.hero-backdrop\s*\{\s*display:\s*none/);
-    expect(mediaBlocks(/print/).join("")).toMatch(
-      /\.hero-backdrop,\s*\.hero \.column::before,\s*\.ledger::before\s*\{\s*display:\s*none/,
-    );
+    expect(mediaBlocks(/print/).join("")).toMatch(/\.no-print,\s*\.hero-backdrop\s*\{\s*display:\s*none/);
   });
 
-  it("fades in under the header and out toward the bottom, with no clearing behind the copy", () => {
+  it("starts at full strength at the top, as on iOS, and fades out toward the bottom, with no clearing", () => {
     const rule = /\.hero-backdrop\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(rule).toMatch(
-      /mask-image:\s*linear-gradient\(to bottom, transparent, black var\(--section-gap\), transparent var\(--backdrop-fade-end\)\);/,
-    );
+    expect(rule).toMatch(/mask-image:\s*linear-gradient\(to bottom, black, transparent var\(--backdrop-fade-end\)\);/);
     expect(rule).not.toMatch(/radial-gradient|mask-composite/);
     expect(tokens).not.toContain("--backdrop-clearing");
   });
@@ -70,31 +66,27 @@ describe("HeroBackdrop", () => {
   });
 });
 
-describe("hero scrims", () => {
-  const scrim = /\.hero \.column::before,\s*\.ledger::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-
-  it("puts a feathered frosted scrim behind the copy and the sample, from tokens", () => {
-    expect(tokens).toMatch(/--scrim-blur:\s*16px;/);
-    expect(tokens).toMatch(/--scrim-spread:\s*var\(--space-8\);/);
-    expect(scrim).toMatch(/inset:\s*calc\(-1 \* var\(--scrim-spread\)\)/);
-    expect(scrim).toMatch(/(?:^|[;\s])backdrop-filter:\s*blur\(var\(--scrim-blur\)\)/);
-    expect(scrim).toMatch(/-webkit-backdrop-filter:\s*blur\(var\(--scrim-blur\)\)/);
-    expect(scrim).toMatch(/mask-image:/);
-    expect(scrim).toMatch(/mask-composite:\s*intersect/);
+describe("hero backdrop and header", () => {
+  it("has no scrim: nothing blurs or covers the backdrop behind the copy or the sample", () => {
+    expect(css).not.toMatch(/backdrop-filter/);
+    expect(css).not.toMatch(/\.hero \.column::before|\.ledger::before/);
+    expect(tokens).not.toMatch(/--scrim-/);
   });
 
-  it("sits under the block's content and over the backdrop, and ignores clicks", () => {
-    expect(scrim).toMatch(/z-index:\s*-1/);
-    expect(scrim).toMatch(/pointer-events:\s*none/);
-    expect(css).toMatch(/\.hero \.column,\s*\.ledger\s*\{\s*position:\s*relative;\s*\}/);
-    expect(/\.hero > \.wrap\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/z-index:\s*1/);
-    // The scrims reach past the column, so on a phone the hero clips them instead of scrolling sideways.
-    expect(/\.hero\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/overflow-x:\s*clip/);
+  it("runs under the header, which is transparent and sits above it", () => {
+    const topbar = /\.topbar\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(topbar).not.toMatch(/background/);
+    expect(topbar).toMatch(/position:\s*relative/);
+    expect(topbar).toMatch(/z-index:\s*1/);
+    expect(/\.topbar-inner\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/min-height:\s*var\(--topbar-height\)/);
+    expect(tokens).toMatch(/--topbar-height:\s*56px;/);
+    const rule = /\.hero-backdrop\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/inset:\s*calc\(-1 \* var\(--topbar-height\)\) 0 0;/);
   });
 
-  it("falls back to a feathered page-color scrim without backdrop-filter", () => {
-    const fallback = /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)\s*\{([\s\S]*?\})\s*\}/.exec(css)?.[1] ?? "";
-    expect(fallback).toMatch(/\.hero \.column::before,\s*\.ledger::before\s*\{\s*background:\s*var\(--bg\);/);
+  it("gives the copy and the wordmark over it a page-color halo from a token", () => {
+    expect(tokens).toMatch(/--backdrop-halo:\s*0 0 0\.25em var\(--bg\), 0 0 0\.6em var\(--bg\), 0 0 1\.2em var\(--bg\);/);
+    expect(css).toMatch(/\.hero h1,\s*\.hero \.lead,\s*\.topbar \.wordmark\s*\{\s*text-shadow:\s*var\(--backdrop-halo\);\s*\}/);
   });
 });
 

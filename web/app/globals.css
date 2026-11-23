@@ -117,15 +117,17 @@ b {
 
 /* Header */
 
+/* Transparent, so the hero backdrop runs under it; it stacks above the backdrop to stay clickable. */
 .topbar {
-  background: var(--bg);
+  position: relative;
+  z-index: 1;
 }
 
 .topbar-inner {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
+  min-height: var(--topbar-height);
 }
 
 .wordmark,
@@ -143,12 +145,10 @@ b {
 
 /* Hero */
 
-/* The hero is its own stacking context: the glow and the drifting backdrop sit behind its content.
-   It clips sideways so the scrims, wider than the column, never scroll the page on a phone. */
+/* The hero is its own stacking context: the drifting backdrop sits behind its content. */
 .hero {
   position: relative;
   isolation: isolate;
-  overflow-x: clip;
   padding: var(--section-padding) 0;
 }
 
@@ -157,18 +157,27 @@ b {
   z-index: 1;
 }
 
+/* A soft halo in the page color knocks the backdrop back only right around the letters, so the
+   copy reads without a box or blur over the motion. */
+.hero h1,
+.hero .lead,
+.topbar .wordmark {
+  text-shadow: var(--backdrop-halo);
+}
+
 /* The drifting data backdrop, ported from the iOS welcome screen (WelcomeBackdrop.swift). */
+/* It reaches up under the header, as the iOS one runs under the status bar, and starts at full
+   strength at the top. Nothing covers it behind the copy: like iOS, the faint ink is the contrast. */
 .hero-backdrop {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--topbar-height)) 0 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   color: var(--backdrop-ink);
   line-height: var(--line-height-title);
   white-space: nowrap;
-  /* A short fade in under the header, which has no rule now, and the long fade out toward the bottom. */
-  mask-image: linear-gradient(to bottom, transparent, black var(--section-gap), transparent var(--backdrop-fade-end));
+  mask-image: linear-gradient(to bottom, black, transparent var(--backdrop-fade-end));
   animation: hero-backdrop-in 1.6s ease-out both;
 }
 
@@ -257,37 +266,6 @@ b {
   }
 }
 
-/* A frosted scrim behind each hero block (the copy and the sample Cobros): the blur turns the
-   drifting backdrop into a soft haze where the blocks sit, while the glow, a smooth gradient, comes
-   through unchanged. The mask feathers it on every side so it has no edge. The scrim lives in the
-   stacking context of .hero > .wrap, under the block's content and over the backdrop. */
-.hero .column,
-.ledger {
-  position: relative;
-}
-
-.hero .column::before,
-.ledger::before {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--scrim-spread));
-  z-index: -1;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(var(--scrim-blur));
-  backdrop-filter: blur(var(--scrim-blur));
-  mask-image:
-    linear-gradient(to right, transparent, black var(--scrim-spread), black calc(100% - var(--scrim-spread)), transparent),
-    linear-gradient(to bottom, transparent, black var(--scrim-spread), black calc(100% - var(--scrim-spread)), transparent);
-  mask-composite: intersect;
-}
-
-/* Without backdrop-filter the scrim is the page color, feathered by the same mask. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .hero .column::before,
-  .ledger::before {
-    background: var(--bg);
-  }
-}
 
 .actions {
   display: flex;
@@ -1095,9 +1073,7 @@ button.button {
   .topbar,
   .footer,
   .no-print,
-  .hero-backdrop,
-  .hero .column::before,
-  .ledger::before {
+  .hero-backdrop {
     display: none;
   }
 

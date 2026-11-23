@@ -39,6 +39,8 @@
   --icon-size-sm: 20px;
   --icon-size-md: 24px;
   --icon-size-lg: 64px;
+  /* The header row; the hero backdrop reaches up by this much to run under it. */
+  --topbar-height: 56px;
   --content-max-width: 960px;
   --text-max-width: 40rem;
   /* The centered reading column every section sits in. */
@@ -127,10 +129,8 @@
   --backdrop-tilt: -14deg;
   --backdrop-lift: calc(var(--section-gap) * -4);
   --backdrop-fade-end: 55%;
-  /* The frosted scrim behind each hero block: the backdrop blurred by --scrim-blur, feathered out
-     over --scrim-spread beyond the block on every side. */
-  --scrim-blur: 16px;
-  --scrim-spread: var(--space-8);
+  /* The halo around the copy and the wordmark over the backdrop: page color, sized to the text. */
+  --backdrop-halo: 0 0 0.25em var(--bg), 0 0 0.6em var(--bg), 0 0 1.2em var(--bg);
 }
 
 @media (min-width: 720px) {
