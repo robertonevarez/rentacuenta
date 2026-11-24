@@ -16,10 +16,11 @@ extension View {
     buttonStyle(BeveledGlassButtonStyle(prominent: false))
   }
 
-  /// Allo Medium for buttons that keep their system style: list rows, toolbar items, destructive
-  /// rows and text buttons.
+  /// Allo Medium and the action blue for buttons that keep their system style: text buttons and
+  /// destructive rows in lists. The blue sets them apart from plain text, since the app tint is
+  /// ink; a destructive role still draws its label red.
   func buttonFont() -> some View {
-    font(Typography.button)
+    font(Typography.button).tint(Palette.action)
   }
 }
 
@@ -109,7 +110,7 @@ struct CloseButton: ToolbarContent {
   var body: some ToolbarContent {
     ToolbarItem(placement: .topBarTrailing) {
       Button(role: .close, action: action)
-        .buttonFont()
+        .font(Typography.button)
         .disabled(isDisabled)
         .accessibilityIdentifier(identifier)
     }
