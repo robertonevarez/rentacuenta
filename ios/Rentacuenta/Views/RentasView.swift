@@ -514,7 +514,7 @@ struct RentalDetailView: View {
       vm.stop()
       vm.start()
     }
-    .confirmationDialog("¿Generar un nuevo enlace?", isPresented: $confirmNewLink, titleVisibility: .visible) {
+    .alert("¿Generar un nuevo enlace?", isPresented: $confirmNewLink) {
       Button("Generar nuevo enlace") {
         Task { _ = await vm.regenerateTenantLink() }
       }

@@ -51,7 +51,7 @@ struct CuentaView: View {
       }
       .canvasBackground()
       .navigationTitle("Cuenta")
-      .confirmationDialog("¿Cerrar sesión?", isPresented: $confirmLogout, titleVisibility: .visible) {
+      .alert("¿Cerrar sesión?", isPresented: $confirmLogout) {
         Button("Cerrar sesión", role: .destructive) {
           Task { await model.logOut() }
         }

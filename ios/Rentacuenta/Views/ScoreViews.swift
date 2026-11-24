@@ -447,7 +447,7 @@ struct ShareLinkDetailView: View {
       .canvasBackground()
       .navigationTitle(link.title)
       .navigationBarTitleDisplayMode(.inline)
-      .confirmationDialog("¿Desactivar este enlace?", isPresented: $confirmRevoke, titleVisibility: .visible) {
+      .alert("¿Desactivar este enlace?", isPresented: $confirmRevoke) {
         Button("Desactivar enlace", role: .destructive) {
           Task { _ = await vm.revoke(linkId) }
         }

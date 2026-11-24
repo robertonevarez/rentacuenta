@@ -133,7 +133,7 @@ struct ChargeDetailView: View {
           ? "Si fue un error, deshazlo."
           : "Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.")
     }
-    .confirmationDialog("¿Deshacer el pago sin CoDi?", isPresented: $confirmUndo, titleVisibility: .visible) {
+    .alert("¿Deshacer el pago sin CoDi?", isPresented: $confirmUndo) {
       Button("Deshacer", role: .destructive) {
         Task { _ = await vm.undo() }
       }
@@ -179,7 +179,7 @@ struct ChargeDetailView: View {
           HelpText("Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi.")
         }
       }
-      .confirmationDialog("¿Eliminar este cobro?", isPresented: $confirmDelete, titleVisibility: .visible) {
+      .alert("¿Eliminar este cobro?", isPresented: $confirmDelete) {
         Button("Eliminar cobro", role: .destructive) {
           Task { if await vm.delete() { dismiss() } }
         }

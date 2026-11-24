@@ -92,7 +92,7 @@ struct ReceivedInviteView: View {
       }
     }
     .canvasList()
-    .confirmationDialog("¿Rechazar esta invitación?", isPresented: $confirmDecline, titleVisibility: .visible) {
+    .alert("¿Rechazar esta invitación?", isPresented: $confirmDecline) {
       Button("Rechazar", role: .destructive) {
         Task { _ = await vm.decline() }
       }

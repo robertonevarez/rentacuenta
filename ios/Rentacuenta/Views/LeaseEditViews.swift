@@ -142,7 +142,7 @@ struct EndRentalView: View {
           ErrorText(message: vm.errorMessage)
         }
       }
-      .confirmationDialog(vm.confirmationTitle, isPresented: $confirms, titleVisibility: .visible) {
+      .alert(vm.confirmationTitle, isPresented: $confirms) {
         Button("Terminar renta", role: .destructive) { save() }
           .accessibilityIdentifier("endRental.confirm")
         Button("Cancelar", role: .cancel) {}

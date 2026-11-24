@@ -171,7 +171,7 @@ struct SentInvitesView: View {
       .canvasBackground()
       .navigationTitle("Invitaciones")
       .navigationBarTitleDisplayMode(.inline)
-      .confirmationDialog("¿Cancelar esta invitación?", isPresented: revokeDialog, titleVisibility: .visible) {
+      .alert("¿Cancelar esta invitación?", isPresented: revokeDialog) {
         if let invite = revokeTarget {
           Button("Cancelar invitación", role: .destructive) {
             Task {
