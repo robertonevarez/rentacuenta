@@ -5,8 +5,12 @@ import { canReceivePayments } from "./lib/accounts";
 import { setState } from "./lib/appState";
 import { ensureCharge, isRent, leaseCoversPeriod } from "./lib/charges";
 import { revokeLeaseLinks } from "./lib/links";
+import { notifyDueTomorrow, notifyLate } from "./lib/notifications";
 import { openAttempt, requestPayment } from "./lib/payments";
-import { GRACE_DAYS, addDays, mexicoDate, periodOf } from "./lib/time";
+import { GRACE_DAYS, addDays, mexicoDate, mexicoTimeMs, periodOf } from "./lib/time";
+
+/** Hour (Mexico City) at which notifications decided overnight are delivered. */
+const NOTIFY_HOUR = 9;
 
 const STUCK_CREATED_MS = 5 * 60_000;
 
@@ -59,6 +63,7 @@ export const midnight = internalMutation({
 
     // Extras are marked late too, by the same rule, so they read "Atrasado" like rent; nothing is sent.
     let markedLate = 0;
+    const lateNotifyAt = mexicoTimeMs(today, NOTIFY_HOUR);
     const lastDueStillInGrace = addDays(today, -GRACE_DAYS);
     const canPay = new Map<Id<"leases">, Doc<"leases"> | null>();
     for (const status of ["scheduled", "sent", "expired"] as const) {
@@ -73,6 +78,7 @@ export const midnight = internalMutation({
         // A tenant who could not pay (lease over, or the landlord's account not ACTIVE) is never marked late.
         if (!lease || (lease.endDate && charge.dueDate > lease.endDate)) continue;
         await ctx.db.patch(charge._id, { status: "late" });
+        await notifyLate(ctx, charge, lateNotifyAt);
         markedLate++;
       }
     }
@@ -168,6 +174,31 @@ export const morningPushes = internalMutation({
     return { today, dueCandidates: due.length, reminderCandidates: reminders.length, sent, refused, skipped };
   },
 });
+
+/**
+ * 09:00: "Renta por vencer" to the tenant of every unpaid charge (rent and extras) due tomorrow.
+ * The notifications log keeps a re-run from telling anyone twice.
+ */
+export const dueTomorrowReminders = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const today = mexicoDate(Date.now());
+    const charges = await ctx.db
+      .query("charges")
+      .withIndex("by_due", (q) => q.eq("dueDate", addDays(today, 1)))
+      .collect();
+    const leases = new Map<Id<"leases">, Doc<"leases"> | null>();
+    let queued = 0;
+    for (const charge of charges) {
+      if (charge.status === "paid") continue;
+      if (!leases.has(charge.leaseId)) leases.set(charge.leaseId, await ctx.db.get(charge.leaseId));
+      const lease = leases.get(charge.leaseId);
+      if (lease && (await notifyDueTomorrow(ctx, charge, lease))) queued++;
+    }
+    return { today, candidates: charges.length, queued };
+  },
+});
+
 export const expireAttempt = internalMutation({
   args: { attemptId: v.id("payment_attempts") },
   handler: async (ctx, { attemptId }) => {

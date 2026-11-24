@@ -24,10 +24,11 @@ async function chargesFor(t: TestConvex, leaseId: Id<"leases">) {
 }
 
 describe("crons", () => {
-  test("four jobs at the documented UTC times", () => {
+  test("five jobs at the documented UTC times", () => {
     const jobs = (crons as unknown as { crons: Record<string, { schedule: { cron?: string } }> }).crons;
     expect(Object.values(jobs).map((j) => j.schedule.cron).sort()).toEqual([
       "*/10 * * * *",
+      "0 15 * * *",
       "1 6 * * *",
       "17 */3 * * *",
       "7 14 * * *",

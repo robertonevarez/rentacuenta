@@ -40,6 +40,14 @@ export const attemptStatus = v.union(
   v.literal("expired"),
   v.literal("failed"),
 );
+export const pushEnvironment = v.union(v.literal("development"), v.literal("production"));
+export const notificationKind = v.union(
+  v.literal("payment_received"),
+  v.literal("due_tomorrow"),
+  v.literal("late"),
+  v.literal("new_charge"),
+  v.literal("test"),
+);
 export const webhookOutcome = v.union(
   v.literal("matched"),
   v.literal("duplicate_event"),
@@ -330,6 +338,42 @@ export default defineSchema({
     label: v.string(),
     addedAt: v.number(),
   }).index("by_phone", ["phone"]),
+
+  /** One row per device (APNs token), owned by the person signed in on it. */
+  push_tokens: defineTable({
+    userId: v.id("users"),
+    token: v.string(),
+    environment: pushEnvironment,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_token", ["token"])
+    .index("by_user", ["userId"]),
+
+  /** "Avisos": every notification queued, at most one per (kind, charge, person), with its outcome. */
+  notifications: defineTable({
+    kind: notificationKind,
+    userId: v.id("users"),
+    role: v.optional(v.union(v.literal("landlord"), v.literal("tenant"))),
+    chargeId: v.optional(v.id("charges")),
+    title: v.string(),
+    body: v.string(),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sent"),
+      v.literal("fake"),
+      v.literal("failed"),
+      v.literal("skipped"),
+    ),
+    detail: v.optional(v.string()),
+    tokenCount: v.optional(v.number()),
+    sentCount: v.optional(v.number()),
+    createdAt: v.number(),
+    deliverAt: v.optional(v.number()),
+    deliveredAt: v.optional(v.number()),
+  })
+    .index("by_kind_charge_user", ["kind", "chargeId", "userId"])
+    .index("by_user", ["userId", "createdAt"]),
 
   app_state: defineTable({
     key: v.string(),

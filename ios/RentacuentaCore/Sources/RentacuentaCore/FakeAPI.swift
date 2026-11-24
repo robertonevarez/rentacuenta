@@ -127,6 +127,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var tenantLinks: [String: TenantLink] = [:]
     /// Tokens `renewSession` was called with, in order.
     var renewedTokens: [String] = []
+    /// APNs device tokens by token: who they belong to and their environment, as `push_tokens`.
+    var pushTokens: [String: (userId: String, environment: PushEnvironment)] = [:]
     var nextId = 1
 
     mutating func newId(_ prefix: String) -> String {
@@ -1475,6 +1477,35 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       }
       Self.removeCharge(chargeId, in: &state)
       state.declarations.removeValue(forKey: chargeId)
+    }
+  }
+
+  // MARK: - Avisos
+
+  public func registerPush(token: String, deviceToken: String, environment: PushEnvironment) async throws {
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard deviceToken.count >= 64, deviceToken.allSatisfy(\.isHexDigit) else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      state.pushTokens[deviceToken.lowercased()] = (user.id, environment)
+    }
+  }
+
+  public func unregisterPush(token: String, deviceToken: String) async throws {
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      if state.pushTokens[deviceToken.lowercased()]?.userId == user.id {
+        state.pushTokens.removeValue(forKey: deviceToken.lowercased())
+      }
+    }
+  }
+
+  /// Test hook: the registered device tokens with the phone of their owner and the environment.
+  public var pushRegistrations: [String: (phone: String, environment: PushEnvironment)] {
+    locked { state in
+      state.pushTokens.reduce(into: [:]) { result, entry in
+        let phone = state.users.first { $0.id == entry.value.userId }?.phone ?? ""
+        result[entry.key] = (phone, entry.value.environment)
+      }
     }
   }
 

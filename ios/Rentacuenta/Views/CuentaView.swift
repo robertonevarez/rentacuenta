@@ -9,6 +9,10 @@ struct CuentaView: View {
   @State private var confirmLogout = false
   @State private var addsClabe = false
   @State private var invitesLandlord = false
+  @State private var avisosStatus: PushAuthorization?
+  @State private var showsAvisos = false
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.openURL) private var openURL
 
   init(session: SessionContext) {
     self.session = session
@@ -30,6 +34,7 @@ struct CuentaView: View {
         }
         if let me = model.me { invitesSection(me) }
         if model.me?.isLandlord == true { bankSection }
+        avisosSection
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
             .buttonFont()
@@ -59,8 +64,16 @@ struct CuentaView: View {
       .sheet(isPresented: $invitesLandlord) {
         InviteLandlordView(session: session, ownPhone: model.me?.user.phone)
       }
+      .sheet(isPresented: $showsAvisos, onDismiss: refreshAvisos) {
+        AvisosSheet(message: Avisos.message(isLandlord: model.me?.isLandlord ?? false, isTenant: model.me?.isTenant ?? false))
+      }
     }
     .task { accounts.start() }
+    .task { refreshAvisos() }
+    // Back from Settings, where the person may have just turned them on or off.
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { refreshAvisos() }
+    }
     .onDisappear { accounts.stop() }
   }
 
@@ -104,6 +117,33 @@ struct CuentaView: View {
     } footer: {
       ErrorText(message: accounts.errorMessage)
     }
+  }
+
+  /// "Avisos" with "Activados" or "Desactivados": not asked yet opens the Avisos sheet; otherwise
+  /// only Settings can change it, so the row opens the app's notification settings.
+  private var avisosSection: some View {
+    Section {
+      Button { avisosTapped() } label: {
+        LabeledContent(Avisos.rowTitle, value: avisosStatus.map(Avisos.statusLabel) ?? "")
+      }
+      .disabled(avisosStatus == nil)
+      .accessibilityIdentifier("cuenta.avisos")
+      .canvasRows()
+    }
+  }
+
+  private func avisosTapped() {
+    guard let avisosStatus else { return }
+    switch Avisos.rowAction(for: avisosStatus) {
+    case .presentPrompt:
+      showsAvisos = true
+    case .openSettings:
+      if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+    }
+  }
+
+  private func refreshAvisos() {
+    Task { avisosStatus = await PushCenter.shared.authorizationStatus() }
   }
 
   private static var version: String {

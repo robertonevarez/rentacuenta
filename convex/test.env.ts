@@ -10,5 +10,10 @@ delete testEnv.PEY_API_KEY;
 delete testEnv.PEY_ONE_CENTAVO_ONLY;
 delete testEnv.SMS_MODE;
 delete testEnv.SMS_STATIC_CODE;
+delete testEnv.APNS_KEY_ID;
+delete testEnv.APNS_TEAM_ID;
+delete testEnv.APNS_PRIVATE_KEY;
+delete testEnv.APNS_BUNDLE_ID;
+delete testEnv.APNS_ENV;
 
 export { testEnv };

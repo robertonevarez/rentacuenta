@@ -40,6 +40,11 @@ export function conceptForCharge(charge: Pick<Doc<"charges">, "period" | "kind" 
   return conceptFor(charge.period, unitLabel, charge.kind === "extra" ? (charge.label ?? "Cobro") : "Renta");
 }
 
+/** "2026-11" -> "noviembre". */
+export function monthName(period: string): string {
+  return MONTHS[Number(period.slice(5, 7)) - 1] ?? "";
+}
+
 /** "2026-11" -> "noviembre 2026". */
 export function periodLabel(period: string): string {
   return `${MONTHS[Number(period.slice(5, 7)) - 1] ?? ""} ${period.slice(0, 4)}`.trim();

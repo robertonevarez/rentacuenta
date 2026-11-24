@@ -98,6 +98,11 @@ public protocol RentacuentaAPI: Sendable {
   func createExtraCharge(token: String, charge: NewExtraCharge) async throws -> String
   /// "Eliminar cobro": only an unpaid extra with no CoDi request in flight.
   func deleteExtraCharge(token: String, chargeId: String) async throws
+
+  /// "Avisos": saves this device's APNs token (hex) for the signed-in person.
+  func registerPush(token: String, deviceToken: String, environment: PushEnvironment) async throws
+  /// Forgets this device's APNs token for the signed-in person; called on logout.
+  func unregisterPush(token: String, deviceToken: String) async throws
 }
 
 /// Convex function names, from docs/architecture.md section 8.
@@ -150,6 +155,8 @@ public enum ConvexFunction {
   public static let leasesEnd = "leases:end"
   public static let chargesCreateExtra = "charges:createExtra"
   public static let chargesDeleteExtra = "charges:deleteExtra"
+  public static let pushRegister = "push:register"
+  public static let pushUnregister = "push:unregister"
 }
 
 public struct ConvexAPI: RentacuentaAPI {
@@ -444,5 +451,18 @@ public struct ConvexAPI: RentacuentaAPI {
   public func deleteExtraCharge(token: String, chargeId: String) async throws {
     let _: WireNull? = try await transport.mutation(
       ConvexFunction.chargesDeleteExtra, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
+  }
+
+  public func registerPush(token: String, deviceToken: String, environment: PushEnvironment) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.pushRegister,
+      args: [
+        "sessionToken": .string(token), "token": .string(deviceToken), "environment": .string(environment.rawValue),
+      ])
+  }
+
+  public func unregisterPush(token: String, deviceToken: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.pushUnregister, args: ["sessionToken": .string(token), "token": .string(deviceToken)])
   }
 }

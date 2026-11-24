@@ -416,6 +416,13 @@ async function deleteDemo(ctx: MutationCtx) {
       .withIndex("by_phone", (q) => q.eq("phone", user.phone))
       .collect();
     for (const code of codes) await del("sms_codes", code._id);
+    for (const table of ["push_tokens", "notifications"] as const) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .collect();
+      for (const row of rows) await del(table, row._id);
+    }
     await del("users", user._id);
   }
   return counts;

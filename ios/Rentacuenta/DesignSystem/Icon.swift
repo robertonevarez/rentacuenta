@@ -4,7 +4,7 @@ import SwiftUI
 /// Assets.xcassets/Icons by ios/scripts/sync-icons.sh as template images, so they take the
 /// foreground color. SF Symbols are not used, so every icon is drawn with the same hand.
 enum IconName: String {
-  case banknote, check, house, info, landmark, plus
+  case banknote, bell, check, house, info, landmark, plus
   case building = "building-2"
   case chartLine = "chart-line"
   case chevronRight = "chevron-right"

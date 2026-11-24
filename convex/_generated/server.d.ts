@@ -30,6 +30,11 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly APNS_BUNDLE_ID: string | undefined;
+  readonly APNS_ENV: "development" | "production" | undefined;
+  readonly APNS_KEY_ID: string | undefined;
+  readonly APNS_PRIVATE_KEY: string | undefined;
+  readonly APNS_TEAM_ID: string | undefined;
   readonly APP_ENV: "dev" | "prod";
   readonly FAKE_PEY_AUTOPAY_SECONDS: string | undefined;
   readonly PEY_API_KEY: string | undefined;

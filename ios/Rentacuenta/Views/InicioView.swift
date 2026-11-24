@@ -12,6 +12,7 @@ struct InicioView: View {
   @State private var openInvite: InviteRoute?
   /// Pushed routes, so accepting an invite can open the new rental.
   @State private var path = NavigationPath()
+  @State private var avisos: AvisosPromptModel
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -21,6 +22,10 @@ struct InicioView: View {
   init(session: SessionContext) {
     self.session = session
     _vm = State(initialValue: InicioViewModel(session: session))
+    _avisos = State(
+      initialValue: AvisosPromptModel(flag: AvisosPromptFlag(), suppressed: false) {
+        await PushCenter.shared.authorizationStatus()
+      })
   }
 
   private var cobros: CobrosViewModel { vm.cobros }
@@ -59,8 +64,33 @@ struct InicioView: View {
           }
         }
     }
+    .sheet(isPresented: $avisos.isPresented) {
+      AvisosSheet(message: Avisos.message(isLandlord: model.me?.isLandlord ?? false, isTenant: model.me?.isTenant ?? false))
+    }
     .task { vm.start() }
+    .task { await promptForAvisos() }
+    .onChange(of: model.pendingPushRoute, initial: true) { _, route in
+      if let route { open(route) }
+    }
     .onDisappear { vm.stop() }
+  }
+
+  /// "Activa los avisos", a moment after Inicio settles, unless something else is already open.
+  private func promptForAvisos() async {
+    guard !AppEnvironment.suppressesAvisosPrompt(model), await avisos.isDueAfterDelay() else { return }
+    guard sheet == nil, payTarget == nil, openInvite == nil else { return }
+    avisos.present()
+  }
+
+  /// A tapped notification: a landlord's charge opens its detail; anything else lands on Inicio.
+  private func open(_ route: PushRoute) {
+    model.pendingPushRoute = nil
+    sheet = nil
+    payTarget = nil
+    openInvite = nil
+    var routes = NavigationPath()
+    if let chargeId = route.landlordChargeId { routes.append(ChargeRoute(chargeId: chargeId)) }
+    path = routes
   }
 
   @ViewBuilder private var content: some View {

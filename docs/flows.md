@@ -175,6 +175,9 @@ flowchart TD
   C([Cuenta]) --> Who["Name and celular"]
   C --> Collects{Collects rent?}
   Collects -- yes --> Bank["Cuenta para cobrar: each CLABE + status; footer explains the first one"] --> AddClabe[["Agregar CLABE / Agregar otra CLABE"]]
+  C --> Avisos["Avisos: Activados / Desactivados"]
+  Avisos -- "iOS has not asked" --> AvisosSheet[["Activa los avisos: Activar avisos / Ahora no"]]
+  Avisos -- "already answered" --> Settings(["iOS notification settings"])
   C --> Logout["Cerrar sesión, confirm"] --> Out([Welcome])
   C --> Version["Versión"]
 ```
@@ -214,6 +217,10 @@ flowchart TD
   Extra(["Landlord: Nuevo cobro"]) --> ExtraCharge["extra charge (scheduled, or late when back-dated past grace); late after grace like rent, no 08:07 pushes"]
   Poll(["Every 3 h"]) --> Accounts["Pending CLABEs: Activa or No válida"]
 ```
+
+Avisos (APNs notifications, decided 2026-11-24) ride on these events, at most once per charge and person, and only to someone with a registered iPhone: the webhook's CoDi payment sends "Pago recibido" to the landlord; the 09:00 job sends "Renta por vencer" to the tenant the day before the due date; the midnight job's late marking sends "Renta atrasada" to both at 09:00 (dropped if paid by then); "Nuevo cobro" tells the tenant about a new extra. Declared payments send nothing. Tapping one opens Inicio, and a landlord's notification about a charge opens that charge's detail.
+
+The permission sheet "Activa los avisos" comes up once per install on Inicio after sign-in, only while iOS has not asked; "Ahora no" leaves it for the Cuenta row.
 
 ## 10. Web
 

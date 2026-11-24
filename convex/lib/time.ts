@@ -51,4 +51,9 @@ export function addMonths(period: string, months: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
+/** The instant it is `hour`:00 in Mexico City on `date`. */
+export function mexicoTimeMs(date: string, hour: number): number {
+  return parseDate(date) + hour * 3_600_000 + MEXICO_CITY_OFFSET_MS;
+}
+
 export const GRACE_DAYS = 3;

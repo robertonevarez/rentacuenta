@@ -47,6 +47,8 @@ scripts/install-device.sh --no-launch          # install without opening the app
 
 It builds with automatic development signing for team `497964PB6L`, using the App Store Connect API key from `~/.appstoreconnect/rentacuenta.env`. That lets Xcode register a new iPhone and refresh the development profile. Then it installs and launches the app with `xcrun devicectl`. The phone must be connected (by cable the first time), unlocked, trusting this Mac, and have Developer Mode on (Settings > Privacy & Security > Developer Mode).
 
+Avisos (push notifications): `Rentacuenta/Rentacuenta.entitlements` sets `aps-environment` from the `APS_ENVIRONMENT` build setting in `project.yml` (`development` for Debug, `production` for Release), and the app tells the backend which one its token belongs to. The App ID needs the Push Notifications capability; automatic signing adds it to the development profile. The backend sends only once the `APNS_*` Convex variables are set (docs/architecture.md, section 11).
+
 ## TestFlight (fallback)
 
 Xcode Cloud will deliver to TestFlight later. Until then, `scripts/testflight.sh` archives with automatic signing, exports an IPA and uploads it. Use `--skip-upload` to stop after the export. The App Store Connect app record for `com.rentacuenta.app` must exist first.

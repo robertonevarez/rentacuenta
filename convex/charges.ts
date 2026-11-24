@@ -7,6 +7,7 @@ import { storedToday } from "./lib/appState";
 import { extraLabelFor, isRent, nextNumRef } from "./lib/charges";
 import { appError } from "./lib/errors";
 import { leaseAllowsPayment } from "./lib/leases";
+import { notifyNewCharge } from "./lib/notifications";
 import { isOpenAttempt, latestAttemptOf } from "./lib/payments";
 import { badgeFor } from "./lib/status";
 import { GRACE_DAYS, addDays, isValidDate, periodOf } from "./lib/time";
@@ -343,7 +344,7 @@ export const createExtra = mutation({
     const account = await ctx.db.get(lease.bankAccountId);
     // Same rule as the midnight job, so a back-dated extra does not read "Pendiente" until tomorrow.
     const status = graceEndDate < today && canReceivePayments(account) ? "late" : "scheduled";
-    return await ctx.db.insert("charges", {
+    const chargeId = await ctx.db.insert("charges", {
       leaseId: lease._id,
       landlordId: lease.landlordId,
       tenantId: lease.tenantId,
@@ -357,6 +358,8 @@ export const createExtra = mutation({
       numRef: await nextNumRef(ctx),
       status,
     });
+    await notifyNewCharge(ctx, (await ctx.db.get(chargeId))!, user.name);
+    return chargeId;
   },
 });
 

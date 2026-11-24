@@ -12,6 +12,7 @@ set -euo pipefail
 VERSION="0.5.0"
 ICONS=(
   banknote
+  bell
   building-2
   chart-line
   check

@@ -226,6 +226,16 @@ A key-value table. `key` (string), `value` (string), `updatedAt`. Index: `by_key
 - `numRefSeq`: the last numRef issued. It runs from 1 to 9,999,999, then wraps, and any value still in use is skipped.
 - `lastMidnightRun`, `lastMorningRun`: audit markers.
 
+### push_tokens
+One row per iPhone that allowed Avisos (APNs notifications, not CoDi pushes; see "Avisos (APNs)" in section 5).
+
+`userId`, `token` (the APNs device token, lowercase hex), `environment` ("development" \| "production", the APNs environment the build was signed for), `createdAt`, `updatedAt`. Indexes: `by_token [token]`, `by_user [userId]`. Written by `push.register` (a token that signs in to another account moves to it) and `push.unregister`; rows APNs reports dead are deleted on delivery.
+
+### notifications
+One row per Avisos notification, recorded before it is sent.
+
+`kind` ("payment_received" \| "due_tomorrow" \| "late" \| "new_charge" \| "test"), `userId`, `role` (optional, "landlord" \| "tenant"), `chargeId` (optional), `title`, `body`, `status` ("queued" \| "sent" \| "fake" \| "failed" \| "skipped"), `detail` (optional: the APNs reason or why it was skipped), `tokenCount`, `sentCount` (optional), `createdAt`, `deliverAt` (optional, for the 09:00 late notice), `deliveredAt` (optional). Indexes: `by_kind_charge_user [kind, chargeId, userId]` (the once-per-charge dedupe), `by_user [userId, createdAt]`.
+
 ---
 
 ## 3. State machines
@@ -452,6 +462,7 @@ Convex `crons.cron()` uses UTC (https://docs.convex.dev/scheduling/cron-jobs). M
 | --- | --- | --- | --- |
 | Midnight | 00:01 daily | `"1 6 * * *"` | `internal.jobs.midnight` (mutation) |
 | Morning pushes | 08:07 daily | `"7 14 * * *"` | `internal.jobs.morningPushes` (mutation) |
+| Due tomorrow (Avisos) | 09:00 daily | `"0 15 * * *"` | `internal.jobs.dueTomorrowReminders` (mutation): "Renta por vencer" to the tenant of each unpaid charge due tomorrow |
 | Bank account poll | every 3 h | `"17 */3 * * *"` | `internal.bankAccounts.pollPending` (action) |
 | Stuck CLABE registrations | every 10 min | `"*/10 * * * *"` | `internal.bankAccounts.failStuckRegistering` (mutation): REGISTERING rows older than 10 minutes with no Pey id become REGISTER_FAILED. The `by_status` index read is almost always empty. |
 
@@ -465,6 +476,8 @@ Midnight runs at 00:01 rather than 00:00 because Convex discourages schedules at
 4. Attempts that are `pending` with `expiresAt < now`, or `created` and older than 5 minutes, become `expired`. The charge moves to `expired` when it has no pending attempts and is not late.
 5. Pending invites past `expiresAt` become `expired`.
 
+Each charge step 3 marks late also queues "Renta atrasada" for its tenant and landlord, delivered at 09:00 Mexico City the same day (`deliverAt`), and dropped if the charge is paid by then.
+
 If the number of leases ever exceeds what fits in one mutation, step 2 fans out with `ctx.scheduler.runAfter(0, internal.jobs.ensureLeaseCharge, { leaseId })`. This is not needed for the hackathon.
 
 **`jobs.morningPushes`** sends each push at most once per charge and kind:
@@ -477,6 +490,15 @@ If the number of leases ever exceeds what fits in one mutation, step 2 fans out 
 - For each other one, in the same mutation: set the claim marker, insert a `created` attempt (`cron_due` or `cron_reminder`, to the tenant row's phone) and schedule `sendPush`. Because the claim is written in the same transaction that schedules the send, a re-run or overlap cannot send twice. A guard refusal, for example a live push to a phone not on the allow-list, is recorded as a `failed` attempt with the `GUARD_*` code and nothing is sent.
 - Returns `{ today, dueCandidates, reminderCandidates, sent, refused, skipped }`.
 **Per-attempt expiry**: `internal.jobs.expireAttempt({ attemptId })` is scheduled with `runAt(expiresAt + 60s)`. It does nothing if the attempt is no longer pending.
+
+### Avisos (APNs)
+
+App notifications through Apple Push Notification service, separate from Pey's CoDi push requests (decisions, "Avisos").
+
+- **Events** (`convex/lib/notifications.ts`): "Pago recibido" to the landlord when the webhook pays a charge with CoDi (declared payments send nothing); "Renta por vencer" to the tenant at 09:00 the day before the due date (`jobs.dueTomorrowReminders`, skipped for paid charges, inactive or ended leases and a due date after the lease's end); "Renta atrasada" to both when `jobs.midnight` marks a charge late, delivered at 09:00; "Nuevo cobro" to the tenant from `charges.createExtra`. Extras use their name ("Cobro por vencer", "Cobro atrasado"). Only a tenant row linked to an account can be told.
+- **Queue**: `queueNotification` runs inside the mutation that caused the event. It records nothing when the person has no device, and nothing when `notifications.by_kind_charge_user` already has that kind, charge and person, so each is sent at most once. Otherwise it inserts a `queued` row and schedules `internal.push.deliver` (`runAfter(0)`, or `runAt(deliverAt)`); nothing is sent inside the mutation.
+- **Delivery** (`internal.push.deliver`, an action, with `convex/lib/apns.ts`): loads the row and the person's tokens of the server's APNs environment, marks it `skipped` when it went stale (a reminder or late notice for a charge paid meanwhile) or there are no tokens, and otherwise sends. Without APNs settings it records `fake` and sends nothing (the dev default and every test). With them it calls `internal.apns.send` (`convex/apns.ts`, a `"use node"` action): one HTTP/2 POST per token to `api.sandbox.push.apple.com` or `api.push.apple.com` (`APNS_ENV`), with `apns-topic` = `APNS_BUNDLE_ID`, `apns-push-type: alert`, `apns-priority: 10` and an ES256 provider JWT (key id, team id, `iat`) signed with the `.p8` key through `node:crypto` and reused for 50 minutes. The payload is `{ aps: { alert: { title, body }, sound: "default" }, kind, chargeId?, role? }`; the app routes a tap with `kind`, `chargeId` and `role`. The row ends `sent` (at least one token accepted, with `sentCount`) or `failed` (with APNs' reason in `detail`). A 410, or a 400 `BadDeviceToken` or `Unregistered`, deletes that token.
+- **Tokens**: the app registers after sign-in and whenever iOS hands it a token (`push.register`, with the environment of its build: Debug signs `aps-environment` development, Release production), and unregisters before "Cerrar sesión". A token of the other environment is kept but not sent to.
 
 ---
 
@@ -673,8 +695,9 @@ Every function takes `sessionToken` unless it is marked "token". Queries are liv
 | Sign-in: Empezar (phone, code, name if new) and Iniciar sesión (phone, code; "Crear cuenta" when `isNewUser`) | `auth.requestCode`, `auth.verifyCode`, `auth.completeSignUp` (mutations) |
 | Iniciar sesión picker "¿Con qué cuenta entras?" (static SMS only) | `auth.demoAccounts({})` (query, no session): `Array<{ name, phone, role: "arrendador" \| "inquilino" \| "sin_rentas", detail }>`, `[]` unless static SMS (section 6). A tap runs `auth.requestCode`, then `auth.verifyCode` with its `demoCode`; `isNewUser`, `needsName` or no `demoCode` hand over to the phone flow with that celular. The welcome screen subscribes while it shows. |
 | Inicio (home) | `auth.me` (`isLandlord` decides whether Cobros shows; `pendingInvites` for "Te invitan a cobrar" and the tab badge; `sentInvitesPending` keeps the home instead of the choices), `charges.listForTenant()` ("Tu renta": active rentals, and ended ones while a month is still payable), `invites.listMine` ("Invitación enviada" rows for pending invites), and the Cobros functions below when `isLandlord` |
-| Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone, `sentInvitesTotal` for the "Invitaciones enviadas" row), `auth.logOut`; the CLABE section uses `bankAccounts.listMine` when `isLandlord` |
+| Cuenta tab | `auth.me` (query: user, `isLandlord`, `isTenant`, pending invites for my phone, `sentInvitesTotal` for the "Invitaciones enviadas" row), `push.unregister` then `auth.logOut`; the CLABE section uses `bankAccounts.listMine` when `isLandlord` |
 | App start | `auth.renewSession` (mutation, also on returning to the foreground), `auth.me` (`today`), or `appState.today` (query) |
+| Avisos (after sign-in, and whenever iOS hands over a device token) | `push.register({ sessionToken, token, environment: "development" \| "production" })` (mutation, upsert; a malformed token throws `DATOS_INVALIDOS`), `push.unregister({ sessionToken, token })` (mutation, removes only the caller's own row) |
 
 ### iOS: collecting rent
 | Screen | Functions |
@@ -812,7 +835,8 @@ Shared types:
 Consent text (version `2026-11-21`, from `shareLinks.consent`): "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. Puedo desactivar el enlace cuando quiera."
 ### Internal only
 - Pey: `pey.actions.sendPush`, `pey.actions.createQr`, `pey.actions.registerBankAccount`, `pey.attempts.loadForSend`, `pey.attempts.markPending`, `pey.attempts.markFailed`, `pey.webhook.process`, `devtools.autopay` (fake mode, `FAKE_PEY_AUTOPAY_SECONDS`).
-- Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.expireAttempt`.
+- Jobs: `jobs.midnight`, `jobs.morningPushes`, `jobs.dueTomorrowReminders`, `jobs.expireAttempt`.
+- Avisos: `push.deliver`, `push.loadDelivery`, `push.recordDelivery`, `apns.send`; dev tools `push.sendTest({ userId? | phone?, title?, body? })` (dev deployment only: `npx convex run push:sendTest '{"phone":"5512345678"}'`) and `push.recent({ userId?, limit? })` (the newest notifications with their status, and the person's devices by environment and last six token characters).
 - Bank accounts: `bankAccounts.pollPending`, `bankAccounts.applyStatus`.
 - Admin and demo: `allowList.add`, `allowList.remove`, `auth.adminResetPin`, `demo.links()` (Ana's `/t` and `/r` tokens and URLs: `npx convex run demo:links '{}'`), `demo.seed({ demoDate, anaPhone? })`, `demo.reset({ demoDate, anaPhone? })` (deletes the `seeded` rows, the demo live charge and everything hanging off them or created by the seeded users, then seeds again; see "Demo data as built" in section 7), `appState.setToday` (tests and demo only).
 
@@ -899,6 +923,8 @@ web/lib/convex.ts       NEXT_PUBLIC_CONVEX_URL, imports ../../convex/_generated/
 
 Declare the variables in `convex/convex.config.ts` (`env: { … }`) so a missing or misspelled variable fails at deploy time. Use `v.optional` for the dev-only ones (https://docs.convex.dev/production/environment-variables). Required on both deployments: `APP_ENV` (`dev` | `prod`), `PIN_PEPPER`, `PEY_WEBHOOK_SECRET`. Optional: `PEY_MODE`, `PEY_API_KEY`, `PEY_ONE_CENTAVO_ONLY`, `PEY_PUSH_EXPIRATION_SECONDS`, `FAKE_PEY_AUTOPAY_SECONDS`, `SMS_MODE` (`static` | `live`, default `static`), `SMS_STATIC_CODE` (default `123456`), and `PUBLIC_WEB_URL` (base of the tenant, lender report and invite URLs, default `https://rentacuenta.com`). Code reads them through `convex/lib/env.ts`.
 
+Avisos (APNs), all optional: `APNS_KEY_ID` (the key's id), `APNS_TEAM_ID` (`497964PB6L`), `APNS_PRIVATE_KEY` (the `.p8` contents; literal `\n` sequences are turned into newlines), `APNS_BUNDLE_ID` (`com.rentacuenta.app`) and `APNS_ENV` (`development` | `production`, default `development`). Until the first four are set, notifications run in fake mode: rows are recorded as `fake` and nothing is sent. Dev uses `APNS_ENV=development` for Debug builds installed from this Mac; prod uses `production` for TestFlight and App Store builds. The same key works for both environments. Set the key with `npx convex env set APNS_PRIVATE_KEY -- "$(cat AuthKey_XXXX.p8)"` and never print it back.
+
 **Two keys vs one key**: Pey allows one webhook per key.
 
 - **Two keys (preferred)**: each deployment has its own `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` and webhook URL. Dev can switch to `PEY_MODE=live` for agent tests at 0.01.
@@ -913,7 +939,7 @@ Other deployment notes:
   - Convex prod is deployed from the repo root with `npx convex deploy` before or with the web deploy. Vercel does not deploy Convex.
 - **Phones**: direct install from this Mac first with `ios/scripts/install-device.sh [name|UDID|all] [Debug|Release]`. It does development signing with automatic provisioning and the ASC API key, so new devices are registered on first build, then runs `xcrun devicectl device install app` and launches the app. Debug uses the dev Convex URL. Xcode Cloud builds `main` and delivers to TestFlight later, using `ios/ci_scripts/ci_post_clone.sh` to install XcodeGen and generate the project.
 - **TestFlight (manual fallback)**: `xcodegen generate`, then `xcodebuild archive` (Release), then `xcodebuild -exportArchive` and upload with the App Store Connect API key (`-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`). The key is still missing on this Mac. Only one simulator or build runs at a time.
-- **Secrets**: these exist only in Convex environment variables and git-ignored `.env.local` files: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER`, and the ASC key path. `.gitignore` covers `.env*`, `*.p8`, `ios/*.xcodeproj` and `build/`. The iOS and web builds contain only public Convex URLs.
+- **Secrets**: these exist only in Convex environment variables and git-ignored `.env.local` files: `PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `PIN_PEPPER`, `APNS_PRIVATE_KEY`, and the ASC key path. `.gitignore` covers `.env*`, `*.p8`, `ios/*.xcodeproj` and `build/`. The iOS and web builds contain only public Convex URLs.
 - **Node**: Node 24 LTS locally (`.nvmrc` = `24`). The root `package.json` holds Convex and vitest. `web/package.json` holds Next.js.
 - **Repo layout**: `/convex` (functions plus tests) with the root `package.json`, `/web`, and `/ios`.
 
@@ -941,6 +967,7 @@ Other deployment notes:
 | Tenant edits | `convex/tenants.test.ts` | `tenants.update` re-links the row to the new celular's account, refusals |
 | Demo score | `convex/demo.test.ts` | seed gives 79.8 through `score.mine` and the seeded share link; `cobrarAhora` + simulated payment on the due date gives 83.0; one day late gives 82.9 |
 | iOS Core | `ios/Packages/RentacuentaCore/Tests/…` (`swift test`) | Money formatting, Double → centavos, DTO decoding fixtures, badge mapping, validators (CLABE check digit), phone sign-in view model (wrong-code countdown, expiry, new vs known phone), QR countdown, ReceiptModel includes the CFDI text, view models against FakeBackend; `PuntajeTests.swift`: `score.mine` with `history`/`nextStep` and `reports.sample` decoding, next-step copy, chart point mapping and summary, FakeAPI's port of `scoreHistory`/`nextChargeFor`/`scoreOutlook`, and the Puntaje view model's three states, report preview and links |
+| Avisos | `convex/push.test.ts`, `ios/RentacuentaCore/Tests/RentacuentaCoreTests/AvisosTests.swift` | register, upsert and move between accounts, unregister only one's own; payment received once per charge (none for declared), due tomorrow at 09:00 only for unpaid active rentals, late to both at 09:00 and skipped when paid meanwhile, new charge, and a deleted extra not delivered; nobody without a device; fake mode; APNs payload and dead tokens deleted, other tokens kept on a failure; `sendTest` dev only (`convex/jobs.test.ts` checks the five crons). On iOS: the token hex, the build's environment, the sheet's copy per role and once-per-install rule, the Cuenta row's action, registration on sign-in and unregistration on logout, tap routing |
 | Web | `web`: `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint CLI) | types against `convex/_generated/api`, lint clean |
 
 Vitest config: `environment: "edge-runtime"`, with `convex-test`, `vitest` and `@edge-runtime/vm` as dev dependencies (https://docs.convex.dev/testing/convex-test).

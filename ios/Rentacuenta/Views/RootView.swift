@@ -26,7 +26,13 @@ struct RootView: View {
     // The AccentColor asset alone left glass-prominent buttons system blue on iOS 26, so the
     // ink tint is set explicitly; sheets set it again because they are separate presentations.
     .tint(Palette.ink)
-    .task { model.start() }
+    .task {
+      model.start()
+      PushCenter.shared.attach(model)
+    }
+    .onChange(of: model.phase) { _, phase in
+      if phase == .signedIn { PushCenter.shared.flushPendingRoute() }
+    }
     .onChange(of: scenePhase) { _, phase in
       if phase == .background {
         wasInBackground = true
@@ -58,6 +64,7 @@ struct SignedInView: View {
       Tab("Puntaje", image: IconName.chartLine.rawValue, value: AppTab.puntaje) { PuntajeView(session: session) }
       Tab("Cuenta", image: IconName.circleUser.rawValue, value: AppTab.cuenta) { CuentaView(session: session) }
     }
+    .onChange(of: model.pushOpenCount) { tab = .inicio }
   }
 }
 

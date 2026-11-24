@@ -18,6 +18,14 @@ public final class AppModel {
   public private(set) var errorMessage: String?
   /// Set when the session works now but could not be kept for the next launch.
   public private(set) var sessionWarning: String?
+  /// A tapped notification waiting for Inicio to open it.
+  public var pendingPushRoute: PushRoute?
+  /// Counts taps on notifications, so the tab bar can switch to Inicio even after Inicio took the route.
+  public private(set) var pushOpenCount = 0
+  /// This device's APNs token (hex) and environment, once iOS hands it over.
+  public private(set) var pushDevice: (token: String, environment: PushEnvironment)?
+  /// The (session, device token) pair last sent to the backend, so a repeat is skipped.
+  @ObservationIgnored private var registeredPush: (session: String, device: String)?
 
   public let api: any RentacuentaAPI
   public let isDemo: Bool
@@ -55,6 +63,37 @@ public final class AppModel {
     self.token = token
     phase = .signedIn
     watchMe(token: token)
+    registerPushDevice()
+  }
+
+  /// iOS gave this device an APNs token (at launch, after "Activar avisos", or when it changes).
+  public func didReceivePushToken(_ deviceToken: String, environment: PushEnvironment) {
+    pushDevice = (deviceToken, environment)
+    registerPushDevice()
+  }
+
+  /// A notification was tapped.
+  public func openPush(_ route: PushRoute) {
+    guard phase == .signedIn else { return }
+    pendingPushRoute = route
+    pushOpenCount += 1
+  }
+
+  /// Saves the device token for the signed-in person; failures are retried on the next launch or
+  /// token change, so they stay quiet.
+  private func registerPushDevice() {
+    guard phase == .signedIn, let token, let device = pushDevice else { return }
+    if let registeredPush, registeredPush.session == token, registeredPush.device == device.token { return }
+    registeredPush = (token, device.token)
+    Task { [weak self, api] in
+      do {
+        try await api.registerPush(token: token, deviceToken: device.token, environment: device.environment)
+      } catch {
+        guard let self, self.registeredPush?.session == token, self.registeredPush?.device == device.token else { return }
+        self.registeredPush = nil
+        if error.isUnauthorized { self.handle(error, token: token) }
+      }
+    }
   }
 
   private func watchMe(token: String) {
@@ -104,8 +143,12 @@ public final class AppModel {
   /// of them reads its own NO_AUTORIZADO as "Tu sesión terminó".
   public func logOut() async {
     let token = self.token
+    let device = pushDevice?.token
     signOutLocally(notice: nil)
-    if let token { try? await api.logOut(token: token) }
+    guard let token else { return }
+    // Before the session ends, so this phone stops getting the person's notifications.
+    if let device { try? await api.unregisterPush(token: token, deviceToken: device) }
+    try? await api.logOut(token: token)
   }
 
   /// Returns the message to show. NO_AUTORIZADO signs out and sends the person to login, unless it
@@ -126,6 +169,8 @@ public final class AppModel {
     me = nil
     errorMessage = nil
     sessionWarning = nil
+    pendingPushRoute = nil
+    registeredPush = nil
     self.notice = notice
     phase = .signedOut
   }

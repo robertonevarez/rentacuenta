@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import { appEnv } from "../lib/env";
+import { notifyPaymentReceived } from "../lib/notifications";
 import { daysBetween, mexicoDate } from "../lib/time";
 import { webhookOutcome } from "../schema";
 import type { Infer } from "convex/values";
@@ -154,6 +155,7 @@ async function handlePayment(
       daysLate: Math.max(0, daysBetween(charge.dueDate, paidDate)),
       paidPaymentId: paymentId,
     });
+    await notifyPaymentReceived(ctx, charge);
   }
   return outcome;
 }

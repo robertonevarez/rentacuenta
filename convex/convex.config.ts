@@ -14,6 +14,11 @@ const app = defineApp({
     PUBLIC_WEB_URL: v.optional(v.string()),
     SMS_MODE: v.optional(v.union(v.literal("static"), v.literal("live"))),
     SMS_STATIC_CODE: v.optional(v.string()),
+    APNS_KEY_ID: v.optional(v.string()),
+    APNS_TEAM_ID: v.optional(v.string()),
+    APNS_PRIVATE_KEY: v.optional(v.string()),
+    APNS_BUNDLE_ID: v.optional(v.string()),
+    APNS_ENV: v.optional(v.union(v.literal("development"), v.literal("production"))),
   },
 });
 
