@@ -429,7 +429,7 @@ struct ShareLinkDetailView: View {
               .canvasRows()
             CopyLinkButton(url: link.url, identifier: "share.detail.copy").buttonFont().canvasRows()
             Button("Desactivar enlace", role: .destructive) { confirmRevoke = true }
-              .buttonFont()
+              .destructiveButtonFont()
               .disabled(vm.revokingId != nil)
               .accessibilityIdentifier("share.revoke")
               .canvasRows()

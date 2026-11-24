@@ -82,7 +82,7 @@ struct ReceivedInviteView: View {
       accountSection
       Section {
         Button("Rechazar", role: .destructive) { confirmDecline = true }
-          .buttonFont()
+          .destructiveButtonFont()
           .disabled(vm.isBusy)
           .accessibilityIdentifier("invite.decline")
           .canvasRows()

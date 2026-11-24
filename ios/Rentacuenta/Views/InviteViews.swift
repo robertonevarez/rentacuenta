@@ -250,7 +250,7 @@ struct SentInvitesView: View {
             .buttonFont()
             .accessibilityIdentifier("invites.share")
           Button("Cancelar invitación", role: .destructive) { revokeTarget = invite }
-            .buttonFont()
+            .destructiveButtonFont()
             .disabled(vm.revokingId != nil)
             .accessibilityIdentifier("invites.revoke")
         }

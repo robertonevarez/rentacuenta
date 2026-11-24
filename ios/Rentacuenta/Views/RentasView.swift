@@ -245,7 +245,7 @@ struct RentalDetailView: View {
             .canvasRows()
           if vm.canEditLease {
             Button("Terminar renta", role: .destructive) { endRental = lease }
-              .buttonFont()
+              .destructiveButtonFont()
               .accessibilityIdentifier("rental.end")
               .canvasRows()
           }

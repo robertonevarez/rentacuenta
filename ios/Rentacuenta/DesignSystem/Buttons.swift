@@ -16,11 +16,26 @@ extension View {
     buttonStyle(BeveledGlassButtonStyle(prominent: false))
   }
 
-  /// Allo Medium and the action blue for buttons that keep their system style: text buttons and
-  /// destructive rows in lists. The blue sets them apart from plain text, since the app tint is
-  /// ink; a destructive role still draws its label red.
+  /// Allo Medium in the action blue for text buttons that keep their system style in lists, so they
+  /// never read as plain text. Sets the foreground rather than the tint: a plain list draws button
+  /// labels in the label color and ignores the tint.
   func buttonFont() -> some View {
-    font(Typography.button).tint(Palette.action)
+    modifier(TextActionLabel())
+  }
+
+  /// Allo Medium for a destructive text button (`role: .destructive`), which keeps the system red.
+  func destructiveButtonFont() -> some View {
+    font(Typography.button)
+  }
+}
+
+private struct TextActionLabel: ViewModifier {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func body(content: Content) -> some View {
+    content
+      .font(Typography.button)
+      .foregroundStyle(Palette.action.opacity(isEnabled ? 1 : Palette.disabledOpacity))
   }
 }
 

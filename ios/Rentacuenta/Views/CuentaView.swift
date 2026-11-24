@@ -37,7 +37,7 @@ struct CuentaView: View {
         avisosSection
         Section {
           Button("Cerrar sesión", role: .destructive) { confirmLogout = true }
-            .buttonFont()
+            .destructiveButtonFont()
             .accessibilityIdentifier("cuenta.logout")
             .canvasRows()
           LabeledContent("Versión", value: Self.version).canvasRows()

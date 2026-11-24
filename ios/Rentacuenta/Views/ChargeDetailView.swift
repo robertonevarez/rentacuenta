@@ -123,7 +123,7 @@ struct ChargeDetailView: View {
       }
       LabeledContent("Marcado", value: MXDate.dayAndTime(declaration.declaredAt)).canvasRows()
       Button("Deshacer", role: .destructive) { confirmUndo = true }
-        .buttonFont()
+        .destructiveButtonFont()
         .disabled(vm.isUndoing)
         .accessibilityIdentifier("charge.undo")
         .canvasRows()
@@ -169,7 +169,7 @@ struct ChargeDetailView: View {
         }
         if vm.canDelete {
           Button("Eliminar cobro", role: .destructive) { confirmDelete = true }
-            .buttonFont()
+            .destructiveButtonFont()
             .disabled(vm.isDeleting)
             .accessibilityIdentifier("charge.delete")
             .canvasRows()
