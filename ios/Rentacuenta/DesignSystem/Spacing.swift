@@ -31,10 +31,9 @@ enum Spacing {
   static let sectionGap = space6
   /// Between the words of `TextTabs` ("Este mes   Historial").
   static let textTabGap = space6
-  /// The marker stroke behind the chosen `TextTabs` word: its height from the bottom of the word,
-  /// and how far it reaches past each end, like a highlighter swipe.
-  static let textTabMarkHeight: CGFloat = 10
-  static let textTabMarkBleed: CGFloat = 4
+  /// The underline below the chosen `TextTabs` word: its thickness, and its gap under the word.
+  static let textTabMarkHeight: CGFloat = 3
+  static let textTabMarkGap: CGFloat = 4
   /// The smallest height of something tappable we draw ourselves (a `TextTabs` word); Apple's minimum.
   static let minTapTarget: CGFloat = 44
 

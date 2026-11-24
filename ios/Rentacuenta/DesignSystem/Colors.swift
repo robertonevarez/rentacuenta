@@ -16,7 +16,7 @@ enum Palette {
   /// Text and symbols on an ink fill, such as the paid check and filled avatars.
   static let onInk = Color("OnInk")
   /// Apple's button blue (#0071E3, as on apple.com), on shapes only: primary buttons, the canvas glow, the score chart, the component bars and the Cobros
-  /// collected bar, the paid payment mark and the receipt wordmark; never on text in the app,
+  /// collected bar, the chosen text tab's underline, the paid payment mark and the receipt wordmark; never on text in the app,
   /// status, text buttons or the app tint. One value in both schemes, deep enough for white labels (4.7:1);
   /// darker (#005BBF) with Increase Contrast.
   static let primary = Color("Primary")
@@ -24,9 +24,6 @@ enum Palette {
   /// blue, #0066CC (5.6:1 on the canvas), and #2997FF in dark mode (6.6:1), darker and lighter with
   /// Increase Contrast. Never on shapes, status or the app tint.
   static let action = Color("Action")
-  /// The marker stroke behind the chosen `TextTabs` word: the primary blue at 16%, 35% in dark mode
-  /// so it still shows on the near-black canvas. A shape behind ink text, never text itself.
-  static let tabMarker = Color("TabMarker")
   /// The glow at the bottom of the canvas (`CanvasBackground`): the primary at 12% in both color
   /// schemes.
   static let canvasGlow = Color("CanvasGlow")
