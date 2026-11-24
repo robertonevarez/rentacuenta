@@ -34,6 +34,9 @@ public final class PaymentSheetViewModel {
   public private(set) var isLoadingReceipt = false
   /// A mutation or subscription error ("Esta renta ya está pagada."), shown under the middle area.
   public private(set) var errorMessage: String?
+  /// A CoDi request sent to the tenant's celular ("Cobrar ahora"), and every send or request that
+  /// failed. A QR shows itself and the tenant's own bank app buzzes for theirs, so neither confirms.
+  public private(set) var outcomes = SubmitOutcomes()
   /// When this sheet first saw the request paid, for backends that don't send `paidAt`.
   private var seenPaidAt: Date?
   private var attemptId: String?
@@ -268,10 +271,12 @@ public final class PaymentSheetViewModel {
         ? try await session.api.cobrarAhora(token: session.token, chargeId: target.chargeId, kind: kind)
         : try await session.api.pagarPush(token: session.token, chargeId: target.chargeId)
       watch(id)
+      if role == .collect && kind == .push { outcomes.succeed() }
     } catch {
       errorMessage = session.onError(error)
       // The request on screen (if any) is still the one the sheet shows.
       method = previous
+      outcomes.fail()
     }
   }
 
@@ -335,6 +340,7 @@ public final class PaymentSheetViewModel {
       onValue: { [weak self] value in
         guard let self, self.attemptId == value.id else { return }
         if value.isPaid && self.seenPaidAt == nil { self.seenPaidAt = self.now() }
+        if value.status == .failed && self.attempt?.status != .failed { self.outcomes.fail() }
         self.attempt = value
         // A late update from the request being replaced must not undo the method just chosen.
         if !self.isSending { self.method = value.kind }

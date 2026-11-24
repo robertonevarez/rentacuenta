@@ -202,6 +202,7 @@ struct ChargeDetailView: View {
 /// "Marcar como pagado sin CoDi": the date, the method and an optional note, one question per screen.
 struct DeclarePaymentView: View {
   @Bindable var vm: ChargeDetailViewModel
+  @State private var methodPicks = 0
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -227,13 +228,14 @@ struct DeclarePaymentView: View {
             title: "¿Cómo te pagó?", actionTitle: "Continuar",
             canContinue: vm.canContinue(.method), identifier: "declare.method.next", action: next
           ) { _ in
-            Picker("Método", selection: $vm.method) {
+            Picker("Método", selection: $vm.method.onPick { methodPicks += 1 }) {
               ForEach(DeclaredMethod.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
             .accessibilityIdentifier("declare.method")
           }
+          .haptic(.selection, trigger: methodPicks)
         case .note:
           QuestionStep(
             title: "¿Quieres dejar una nota?", message: "Opcional. Solo tú la ves.",
@@ -253,6 +255,9 @@ struct DeclarePaymentView: View {
         }
       }
     }
+    // The confirm plays here, not as Cobros or the rental sees the charge turn paid: a payment marked
+    // without CoDi never plays the money haptic.
+    .submitHaptics(vm.declareOutcomes)
     .onChange(of: vm.detail?.isDeclared == true) { _, declared in
       if declared { dismiss() }
     }
@@ -325,6 +330,7 @@ struct EditTenantView: View {
         }
       }
     }
+    .submitHaptics(vm.outcomes)
   }
 
   private func save() {

@@ -44,6 +44,9 @@
 #    every use of its name in the file is inside such a closure (PaymentSheet's `actions(phase)`).
 #    QuestionStep pins its own button in DesignSystem/. The one exception is WelcomeView, whose
 #    buttons sit at the bottom of a fixed, non-scrolling screen (see INLINE_PRIMARY_TYPES).
+# 11. Haptics come from the Haptic vocabulary (DesignSystem/Haptics.swift: money, selection,
+#    confirm, failure), played with .haptic(...) or submitHaptics(...). .sensoryFeedback is flagged
+#    everywhere except Haptics.swift, so no screen invents its own feedback.
 #
 # Output uses the file:line: error: format so Xcode shows violations inline.
 set -euo pipefail
@@ -61,6 +64,8 @@ import sys
 TOKEN_FILES = {"Spacing.swift"}
 COLOR_FILES = {"Colors.swift"}
 TYPE_FILES = {"Typography.swift"}
+HAPTIC_FILES = {"Haptics.swift"}
+SENSORY_FEEDBACK_RULE = re.compile(r"(?<![\w])sensoryFeedback\s*\(")
 RAW_TYPE_RULES = [
     ("custom font", re.compile(r"\b(?:Font\.custom|\.custom|UIFont)\(\s*(?:name:\s*)?\"")),
     ("system text style", re.compile(r"\.font\(\s*(?:Font)?\.(?:largeTitle|title|title2|title3|headline|subheadline|body|callout|footnote|caption|caption2|system)\b")),
@@ -275,6 +280,11 @@ for root_arg in sys.argv[1:]:
                                     f"{path}:{lineno}: error: {label}; use a Typography role "
                                     "(docs/design-system.md, Type)"
                                 )
+                    if not (in_design_system and name in HAPTIC_FILES) and SENSORY_FEEDBACK_RULE.search(code):
+                        violations.append(
+                            f"{path}:{lineno}: error: .sensoryFeedback outside Haptics.swift; play a Haptic "
+                            "(money, selection, confirm, failure) with .haptic(...) (docs/design-system.md, Haptics)"
+                        )
                     if SF_SYMBOL_RULE.search(code):
                         violations.append(
                             f"{path}:{lineno}: error: SF Symbol; use an IconName from DesignSystem/Icon.swift "
@@ -306,5 +316,5 @@ for v in violations:
 if violations:
     print(f"{len(violations)} design rule violation(s).", file=sys.stderr)
     sys.exit(1)
-print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen, icons are sketchyicons, primary buttons sit in the bottom bar.")
+print("Design rules OK: custom views use tokens, screens leave layout to system containers, colors come from the palette, type comes from Typography, one input per screen, icons are sketchyicons, primary buttons sit in the bottom bar, haptics come from Haptics.swift.")
 PY

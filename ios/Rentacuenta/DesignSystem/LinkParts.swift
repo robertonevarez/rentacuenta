@@ -69,7 +69,8 @@ struct LinkText: View {
   }
 }
 
-/// "Copiar enlace", which reads "Enlace copiado" for two seconds after it copies. The caller picks
+/// "Copiar enlace", which reads "Enlace copiado" for two seconds after it copies, with the confirm
+/// tap. The caller picks
 /// the style (`buttonFont()` in a list, `secondaryActionStyle()` under a primary action).
 struct CopyLinkButton: View {
   let url: String
@@ -83,7 +84,7 @@ struct CopyLinkButton: View {
     } label: {
       Text(copied ? "Enlace copiado" : "Copiar enlace")
     }
-    .sensoryFeedback(.success, trigger: copied) { _, new in new }
+    .haptic(trigger: copied) { _, new in new ? .confirm : nil }
     .task(id: copied) {
       guard copied else { return }
       try? await Task.sleep(for: .seconds(2))

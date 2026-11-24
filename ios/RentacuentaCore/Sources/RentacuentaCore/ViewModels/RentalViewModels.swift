@@ -116,6 +116,10 @@ public final class RentalDetailViewModel {
   public internal(set) var tenantLink: TenantLink?
   public private(set) var tenantLinkLoaded = false
   public private(set) var isRegeneratingLink = false
+  /// Months and extras on screen that turned paid with CoDi while subscribed.
+  public private(set) var paidTransition = LiveTransition()
+  /// "Generar enlace" and "Generar nuevo enlace".
+  public private(set) var linkOutcomes = SubmitOutcomes()
 
   /// The backend's date, or `today` from init until it arrives.
   public internal(set) var today: String
@@ -268,6 +272,7 @@ public final class RentalDetailViewModel {
     let api = session.api, token = session.token, id = leaseId
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.errorMessage = self?.session.onError($0) }
     errorMessage = nil
+    paidTransition.reset()
     queries.add(api.today(token: token), onValue: { [weak self] in self?.today = $0 }, onError: fail)
     if isPaying {
       queries.add(
@@ -276,6 +281,7 @@ public final class RentalDetailViewModel {
           let rental = rentals.first { $0.leaseId == id }
           self?.paidRental = rental
           self?.charges = rental?.charges
+          self?.paidTransition.observe(leaseCharges: rental?.charges ?? [])
           self?.leasesLoaded = true
         }, onError: fail)
       return
@@ -286,7 +292,12 @@ public final class RentalDetailViewModel {
         self?.lease = leases.first { $0.id == id }
         self?.leasesLoaded = true
       }, onError: fail)
-    queries.add(api.leaseCharges(token: token, leaseId: id), onValue: { [weak self] in self?.charges = $0 }, onError: fail)
+    queries.add(
+      api.leaseCharges(token: token, leaseId: id),
+      onValue: { [weak self] charges in
+        self?.charges = charges
+        self?.paidTransition.observe(leaseCharges: charges)
+      }, onError: fail)
     queries.add(
       api.tenantLink(token: token, leaseId: id),
       onValue: { [weak self] link in
@@ -303,9 +314,11 @@ public final class RentalDetailViewModel {
     defer { isRegeneratingLink = false }
     do {
       tenantLink = try await session.api.regenerateTenantLink(token: session.token, leaseId: leaseId)
+      linkOutcomes.succeed()
       return true
     } catch {
       errorMessage = session.onError(error)
+      linkOutcomes.fail()
       return false
     }
   }
@@ -319,6 +332,8 @@ public final class RentalDetailViewModel {
 public final class AccountsViewModel {
   public internal(set) var accounts: [BankAccount]?
   public private(set) var errorMessage: String?
+  /// CLABEs that turned "Activa" while subscribed; Cuenta plays the money haptic.
+  public private(set) var activationTransition = LiveTransition()
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
@@ -328,8 +343,13 @@ public final class AccountsViewModel {
   public func start() {
     guard !queries.isRunning else { return }
     errorMessage = nil
+    activationTransition.reset()
     queries.add(
-      session.api.bankAccounts(token: session.token), onValue: { [weak self] in self?.accounts = $0 },
+      session.api.bankAccounts(token: session.token),
+      onValue: { [weak self] accounts in
+        self?.accounts = accounts
+        self?.activationTransition.observe(accounts: accounts)
+      },
       onError: { [weak self] in self?.errorMessage = self?.session.onError($0) })
   }
 
@@ -414,6 +434,7 @@ public final class NewRentalViewModel {
 
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
   /// The step where the answer behind `errorMessage` is typed; nil when no single answer caused it.
   public private(set) var errorStep: Step?
   /// The chosen property, dropped because it got a rental while this flow was open.
@@ -686,10 +707,12 @@ public final class NewRentalViewModel {
           unitId: unitId, tenantId: tenantId, bankAccountId: accountId, rentCentavos: rent, dueDay: dueDay,
           startDate: startDate))
       didSave = true
+      outcomes.succeed()
       return leaseId
     } catch {
       errorMessage = session.onError(error)
       errorStep = step(for: error)
+      outcomes.fail()
       return nil
     }
   }

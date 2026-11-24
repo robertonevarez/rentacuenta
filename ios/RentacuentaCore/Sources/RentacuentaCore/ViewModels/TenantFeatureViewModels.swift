@@ -154,6 +154,7 @@ public final class NewShareLinkViewModel {
   public private(set) var isCreating = false
   public private(set) var created: ShareLinkCreated?
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
   public private(set) var errorStep: Step?
 
   private let session: SessionContext
@@ -212,9 +213,11 @@ public final class NewShareLinkViewModel {
       let link = try await session.api.createShareLink(
         token: session.token, label: trimmedLabel.isEmpty ? nil : trimmedLabel)
       created = link
+      outcomes.succeed()
       return link
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       switch (error as? APIError)?.code {
       case "CONSENTIMIENTO_REQUERIDO":
         accepted = false
@@ -268,6 +271,7 @@ public final class InviteLandlordViewModel {
   public private(set) var isSaving = false
   public private(set) var created: InviteCreated?
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
   public private(set) var errorStep: Step?
 
   private let session: SessionContext
@@ -387,9 +391,11 @@ public final class InviteLandlordViewModel {
           unitLabel: unitLabel.trimmingCharacters(in: .whitespacesAndNewlines), rentCentavos: rent, dueDay: dueDay,
           startDate: startDate))
       created = invite
+      outcomes.succeed()
       return invite
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       switch (error as? APIError)?.code {
       case "TELEFONO_PROPIO":
         // The shared message asks for the tenant's celular; here it is the landlord's.

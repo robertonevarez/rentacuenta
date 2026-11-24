@@ -27,7 +27,7 @@ struct TextTabs<Tab: TextTab>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: selection)
-    .sensoryFeedback(.selection, trigger: selection)
+    .haptic(.selection, trigger: selection)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isTabBar)
     .accessibilityIdentifier(identifier)

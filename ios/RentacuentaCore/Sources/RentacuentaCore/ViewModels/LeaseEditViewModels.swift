@@ -26,6 +26,7 @@ public final class EditRentalViewModel {
   public private(set) var errorMessage: String?
   /// The step where the answer behind `errorMessage` is typed; nil when no single answer caused it.
   public private(set) var errorStep: Step?
+  public private(set) var outcomes = SubmitOutcomes()
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
@@ -194,10 +195,12 @@ public final class EditRentalViewModel {
     defer { isSaving = false }
     do {
       try await session.api.updateLease(token: session.token, leaseId: lease.id, changes: changes)
+      outcomes.succeed()
       return true
     } catch {
       errorMessage = session.onError(error)
       errorStep = step(for: error)
+      outcomes.fail()
       return false
     }
   }

@@ -24,8 +24,11 @@ public final class ReceivedInviteViewModel {
   public var otherErrorMessage: String? { isAccountError ? nil : errorMessage }
   /// The backend's date, or the phone's until it arrives.
   public internal(set) var today = MXDate.provisionalToday()
-  /// Set once accepted, so the screen can open the new rental.
+  /// Set once accepted, so the screen can open the new rental (and play the money haptic).
   public private(set) var acceptedLeaseId: String?
+  /// "Aceptar" failures; declining stays silent like every destructive action.
+  public private(set) var outcomes = SubmitOutcomes()
+
   /// True once declined here, so the screen can close instead of reading as gone.
   public private(set) var didDecline = false
 
@@ -101,6 +104,7 @@ public final class ReceivedInviteViewModel {
     } catch {
       errorMessage = session.onError(error)
       isAccountError = ["CLABE_DE_PRUEBA", "CUENTA_NO_VALIDA"].contains((error as? APIError)?.code)
+      outcomes.fail()
       return nil
     }
   }
@@ -147,6 +151,8 @@ public final class ChargeDetailViewModel {
   public private(set) var isDeclaring = false
   public private(set) var declareError: String?
   public private(set) var declareErrorStep: DeclareStep?
+  /// "Marcar como pagado sin CoDi" saves; undoing and deleting stay silent like every destructive action.
+  public private(set) var declareOutcomes = SubmitOutcomes()
 
   public private(set) var isUndoing = false
   public private(set) var isDeleting = false
@@ -322,9 +328,11 @@ public final class ChargeDetailViewModel {
       _ = try await session.api.declarePayment(
         token: session.token, chargeId: chargeId, paidDate: paidDate, method: method,
         note: trimmedNote.isEmpty ? nil : trimmedNote)
+      declareOutcomes.succeed()
       return true
     } catch {
       declareError = session.onError(error)
+      declareOutcomes.fail()
       return false
     }
   }
@@ -428,6 +436,7 @@ public final class EditTenantViewModel {
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
   public private(set) var errorStep: Step?
+  public private(set) var outcomes = SubmitOutcomes()
 
   private let session: SessionContext
   private let ownPhone: String?
@@ -496,9 +505,11 @@ public final class EditTenantViewModel {
       try await session.api.updateTenant(
         token: session.token, tenantId: tenantId, name: nameChanged ? trimmedName : nil,
         phone: phoneChanged ? Phone.normalize(phone) : nil)
+      outcomes.succeed()
       return true
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       switch (error as? APIError)?.code {
       case "TELEFONO_INVALIDO", "TELEFONO_PROPIO", "INQUILINO_EXISTE": errorStep = .phone
       case "DATOS_INVALIDOS": errorStep = nameChanged && !isNameValid ? .name : nil

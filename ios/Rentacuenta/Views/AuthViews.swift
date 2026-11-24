@@ -143,6 +143,7 @@ struct DemoAccountsView: View {
       }
     }
     .canvasList()
+    .submitHaptics(demo.outcomes, confirms: false)
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(removing: .title)
@@ -201,6 +202,7 @@ struct PhoneSignInView: View {
           }
         }
         .onAppear { vm.clearError() }
+        .submitHapticsWhileVisible(vm.outcomes, confirms: false)
         .navigationDestination(isPresented: $isCreatingAccount) {
           PhoneSignInView(api: api, mode: .start, phone: vm.phone)
         }
@@ -231,6 +233,7 @@ struct PhoneSignInView: View {
           }
         }
         .onAppear { vm.clearError() }
+        .submitHapticsWhileVisible(vm.outcomes, confirms: false)
         .onChange(of: vm.code) { _, code in
           if SMSCode.isValid(code) { verify(then: next) }
         }
@@ -252,6 +255,7 @@ struct PhoneSignInView: View {
             ErrorText(message: vm.errorMessage, identifier: "signin.error")
           }
         }
+        .submitHapticsWhileVisible(vm.outcomes, confirms: false)
       }
     }
   }

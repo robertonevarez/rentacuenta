@@ -5,6 +5,7 @@ import SwiftUI
 /// "Detalles". Only what changed is sent.
 struct EditRentalView: View {
   @State private var vm: EditRentalViewModel
+  @State private var accountPicks = 0
   @Environment(\.dismiss) private var dismiss
 
   init(session: SessionContext, lease: LeaseItem) {
@@ -28,6 +29,7 @@ struct EditRentalView: View {
           .toolbar { CloseButton { dismiss() } }
       }
     }
+    .submitHaptics(vm.outcomes)
     .task { vm.start() }
     .onDisappear { vm.stop() }
   }
@@ -86,7 +88,7 @@ struct EditRentalView: View {
         title: "¿A qué cuenta llega la renta?", actionTitle: actionTitle, isLoading: vm.isSaving,
         canContinue: vm.canContinue(step), identifier: identifier, action: action
       ) { _ in
-        Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
+        Picker("Cuenta CLABE", selection: $vm.bankAccountId.onPick { accountPicks += 1 }) {
           ForEach(vm.accountChoices) { account in
             Text("\(account.alias) \(CLABE.masked(account.clabe)) · \(account.status.label)").tag(account.id)
           }
@@ -102,6 +104,7 @@ struct EditRentalView: View {
           ErrorText(message: vm.footerError(for: step))
         }
       }
+      .haptic(.selection, trigger: accountPicks)
     }
   }
 

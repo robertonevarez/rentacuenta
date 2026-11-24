@@ -11,6 +11,8 @@ struct CuentaView: View {
   @State private var invitesLandlord = false
   @State private var avisosStatus: PushAuthorization?
   @State private var showsAvisos = false
+  /// The list is on screen (not behind "Invitaciones enviadas" or on another tab).
+  @State private var isVisible = false
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.openURL) private var openURL
 
@@ -49,6 +51,12 @@ struct CuentaView: View {
         accounts.stop()
         accounts.start()
       }
+      // A CLABE turning "Activa" in "Cuenta para cobrar", only while it is what you see.
+      .haptic(
+        .money, whenGrows: accounts.activationTransition.count,
+        isOn: isVisible && model.me?.isLandlord == true && !addsClabe && !invitesLandlord && !showsAvisos)
+      .onAppear { isVisible = true }
+      .onDisappear { isVisible = false }
       .canvasBackground()
       .navigationTitle("Cuenta")
       .alert("¿Cerrar sesión?", isPresented: $confirmLogout) {

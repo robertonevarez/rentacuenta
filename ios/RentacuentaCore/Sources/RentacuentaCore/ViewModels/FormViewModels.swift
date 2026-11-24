@@ -21,6 +21,7 @@ public final class AddUnitViewModel {
   public var address = ""
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
 
   private let session: SessionContext
 
@@ -40,11 +41,14 @@ public final class AddUnitViewModel {
     defer { isSaving = false }
     do {
       let trimmedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
-      return try await session.api.createUnit(
+      let id = try await session.api.createUnit(
         token: session.token, label: label.trimmingCharacters(in: .whitespacesAndNewlines),
         address: trimmedAddress.isEmpty ? nil : trimmedAddress)
+      outcomes.succeed()
+      return id
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       return nil
     }
   }
@@ -59,6 +63,7 @@ public final class AddTenantViewModel {
   }
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
 
   private let session: SessionContext
   private let ownPhone: String?
@@ -86,10 +91,13 @@ public final class AddTenantViewModel {
     errorMessage = nil
     defer { isSaving = false }
     do {
-      return try await session.api.createTenant(
+      let id = try await session.api.createTenant(
         token: session.token, name: name.trimmingCharacters(in: .whitespacesAndNewlines), phone: Phone.normalize(phone))
+      outcomes.succeed()
+      return id
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       return nil
     }
   }
@@ -115,6 +123,7 @@ public final class AddClabeViewModel {
   public var entity: BankEntity = .person
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
   /// The step where the answer behind `errorMessage` is typed; nil when no single answer caused it.
   public private(set) var errorStep: Step?
 
@@ -157,13 +166,16 @@ public final class AddClabeViewModel {
     errorStep = nil
     defer { isSaving = false }
     do {
-      return try await session.api.registerBankAccount(
+      let id = try await session.api.registerBankAccount(
         token: session.token,
         account: NewBankAccount(
           alias: alias.trimmingCharacters(in: .whitespacesAndNewlines),
           holderName: holderName.trimmingCharacters(in: .whitespacesAndNewlines), clabe: clabe, entity: entity))
+      outcomes.succeed()
+      return id
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       switch (error as? APIError)?.code {
       case "CLABE_REPETIDA", "CLABE_INVALIDA": errorStep = .clabe
       default: errorStep = nil

@@ -21,6 +21,8 @@ struct InicioView: View {
   /// Not persisted: every launch opens on "Este mes"; kept while moving in and out of pushed screens.
   @State private var tab: InicioTab = .month
   @State private var historial: HistorialViewModel
+  /// The home list is on screen (not behind a pushed screen or on another tab).
+  @State private var isVisible = false
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -207,8 +209,23 @@ struct InicioView: View {
     }
     .animation(.smooth, value: cobros.paidRows.map(\.id))
     .animation(.smooth, value: vm.payingRentals.map { $0.dueCharge?.id })
-    .sensoryFeedback(trigger: cobros.paidRows.count) { old, new in new > old ? .success : nil }
+    .haptic(.money, whenGrows: cobros.paidTransition.count, isOn: playsLive && cobros.content == .list)
+    .haptic(.money, whenGrows: cobros.activationTransition.count, isOn: playsLive && isSettingUp)
+    .onAppear { isVisible = true }
+    .onDisappear { isVisible = false }
     .refreshable { restartSubscriptions() }
+  }
+
+  /// A charge turning paid or a CLABE turning "Activa" plays only while Cobros is what you see: the
+  /// list on screen, on "Este mes", with no sheet over it (the Pagar sheet plays its own).
+  private var playsLive: Bool {
+    isVisible && vm.shows(.cobros, on: tab) && sheet == nil && payTarget == nil && openInvite == nil
+      && !avisos.isPresented
+  }
+
+  private var isSettingUp: Bool {
+    if case .setup = cobros.content { return true }
+    return false
   }
 
   /// The home's one primary button, pinned above the tab bar on "Este mes".

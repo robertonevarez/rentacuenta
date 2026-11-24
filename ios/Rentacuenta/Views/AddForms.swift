@@ -46,6 +46,7 @@ struct AddUnitView: View {
         }
       }
     }
+    .submitHaptics(vm.outcomes)
   }
 
   private func save() {
@@ -101,6 +102,7 @@ struct AddTenantView: View {
         }
       }
     }
+    .submitHaptics(vm.outcomes)
   }
 
   private func save() {
@@ -110,6 +112,7 @@ struct AddTenantView: View {
 
 struct AddClabeView: View {
   @State private var vm: AddClabeViewModel
+  @State private var entityPicks = 0
   @Environment(\.dismiss) private var dismiss
 
   typealias Step = AddClabeViewModel.Step
@@ -160,13 +163,14 @@ struct AddClabeView: View {
             title: "¿La cuenta es de una persona o de una empresa?", actionTitle: "Continuar",
             canContinue: true, identifier: "clabe.entity.next", action: next
           ) { _ in
-            Picker("Tipo de titular", selection: $vm.entity) {
+            Picker("Tipo de titular", selection: $vm.entity.onPick { entityPicks += 1 }) {
               ForEach(BankEntity.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
             .accessibilityIdentifier("clabe.entity")
           }
+          .haptic(.selection, trigger: entityPicks)
         case .alias:
           QuestionStep(
             title: "¿Cómo quieres llamarla?", message: "Para reconocer la cuenta.", actionTitle: "Guardar",
@@ -186,6 +190,7 @@ struct AddClabeView: View {
         }
       }
     }
+    .submitHaptics(vm.outcomes)
   }
 
   private func save() {
@@ -201,6 +206,10 @@ struct NewRentalView: View {
   @State private var vm: NewRentalViewModel
   @State private var firstStep: NewRentalViewModel.Step?
   @State private var addsClabe = false
+  /// Picks in each option list, one count per step so only the step on screen plays.
+  @State private var unitPicks = 0
+  @State private var tenantPicks = 0
+  @State private var accountPicks = 0
   @Environment(\.dismiss) private var dismiss
 
   init(session: SessionContext, ownPhone: String?, unitId: String? = nil) {
@@ -229,6 +238,7 @@ struct NewRentalView: View {
           .toolbar { closeButton }
       }
     }
+    .submitHaptics(vm.outcomes)
     .task { vm.start() }
     .onDisappear { vm.stop() }
     // Fixed once loaded, so the first screen doesn't change when the new unit appears on save.
@@ -287,7 +297,7 @@ struct NewRentalView: View {
         title: "¿Qué propiedad?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
         identifier: identifier(step), action: action
       ) { _ in
-        Picker("Propiedad", selection: $vm.unitChoice) {
+        Picker("Propiedad", selection: $vm.unitChoice.onPick { unitPicks += 1 }) {
           ForEach(vm.availableUnits) { Text($0.label).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
           Text("Otra propiedad").tag(NewRentalViewModel.Choice?.some(.new))
         }
@@ -297,6 +307,7 @@ struct NewRentalView: View {
       } footer: {
         ErrorText(message: vm.footerError(for: step), identifier: "rental.unitError")
       }
+      .haptic(.selection, trigger: unitPicks)
     case .unitLabel:
       QuestionStep(
         title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.",
@@ -317,7 +328,7 @@ struct NewRentalView: View {
         title: "¿Quién la renta?", actionTitle: actionTitle(step), canContinue: vm.canContinue(step),
         identifier: identifier(step), action: action
       ) { _ in
-        Picker("Inquilino", selection: $vm.tenantChoice) {
+        Picker("Inquilino", selection: $vm.tenantChoice.onPick { tenantPicks += 1 }) {
           ForEach(vm.tenants) { Text($0.name).tag(NewRentalViewModel.Choice?.some(.existing($0.id))) }
           Text("Otro inquilino").tag(NewRentalViewModel.Choice?.some(.new))
         }
@@ -325,6 +336,7 @@ struct NewRentalView: View {
         .labelsHidden()
         .accessibilityIdentifier("rental.tenant")
       }
+      .haptic(.selection, trigger: tenantPicks)
     case .tenantName:
       QuestionStep(
         title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", actionTitle: actionTitle(step),
@@ -402,7 +414,7 @@ struct NewRentalView: View {
         title: "¿A qué cuenta llega la renta?", actionTitle: actionTitle(step), isLoading: vm.isSaving,
         canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { _ in
-        Picker("Cuenta CLABE", selection: $vm.bankAccountId) {
+        Picker("Cuenta CLABE", selection: $vm.bankAccountId.onPick { accountPicks += 1 }) {
           ForEach(vm.usableAccounts) { account in
             Text("\(account.alias) \(CLABE.masked(account.clabe)) · \(account.status.label)")
               .tag(String?.some(account.id))
@@ -414,6 +426,7 @@ struct NewRentalView: View {
       } footer: {
         ErrorText(message: vm.footerError(for: step))
       }
+      .haptic(.selection, trigger: accountPicks)
     }
   }
 

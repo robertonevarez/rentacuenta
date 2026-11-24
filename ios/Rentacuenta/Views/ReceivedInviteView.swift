@@ -8,6 +8,7 @@ struct ReceivedInviteView: View {
   @State private var vm: ReceivedInviteViewModel
   @State private var confirmDecline = false
   @State private var addsClabe = false
+  @State private var accountPicks = 0
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
   private let onAccepted: (RentalRoute) -> Void
@@ -48,6 +49,9 @@ struct ReceivedInviteView: View {
     .sheet(isPresented: $addsClabe) {
       AddClabeView(session: session, holderName: model.me?.user.name ?? "")
     }
+    // Accepting starts collecting this rent: the money haptic, as the sheet closes on the new rental.
+    .haptic(trigger: vm.acceptedLeaseId) { old, new in old == nil && new != nil ? .money : nil }
+    .submitHaptics(vm.outcomes, confirms: false)
     .onChange(of: vm.acceptedLeaseId) { _, leaseId in
       guard let leaseId else { return }
       onAccepted(
@@ -92,6 +96,7 @@ struct ReceivedInviteView: View {
       }
     }
     .canvasList()
+    .haptic(.selection, trigger: accountPicks)
     .alert("¿Rechazar esta invitación?", isPresented: $confirmDecline) {
       Button("Rechazar", role: .destructive) {
         Task { _ = await vm.decline() }
@@ -116,7 +121,11 @@ struct ReceivedInviteView: View {
   @ViewBuilder private var accountSection: some View {
     CanvasSection("Cuenta para cobrar") {
       ForEach(vm.usableAccounts) { account in
-        Button { vm.bankAccountId = account.id } label: {
+        Button {
+          guard vm.bankAccountId != account.id else { return }
+          vm.bankAccountId = account.id
+          accountPicks += 1
+        } label: {
           HStack(spacing: Spacing.inlineGap) {
             BankAccountRow(account: account)
             if vm.bankAccountId == account.id {

@@ -28,6 +28,7 @@ public final class NewExtraChargeViewModel {
   public private(set) var isSaving = false
   public private(set) var errorMessage: String?
   public private(set) var errorStep: Step?
+  public private(set) var outcomes = SubmitOutcomes()
 
   private let session: SessionContext
 
@@ -130,13 +131,16 @@ public final class NewExtraChargeViewModel {
     errorStep = nil
     defer { isSaving = false }
     do {
-      return try await session.api.createExtraCharge(
+      let id = try await session.api.createExtraCharge(
         token: session.token,
         charge: NewExtraCharge(
           leaseId: leaseId, category: category, label: category == .other ? name : nil, amountCentavos: amount,
           dueDate: dueDate))
+      outcomes.succeed()
+      return id
     } catch {
       errorMessage = session.onError(error)
+      outcomes.fail()
       return nil
     }
   }

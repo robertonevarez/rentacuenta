@@ -492,6 +492,7 @@ struct NewShareLinkView: View {
           .toolbar { CloseButton { dismiss() } }
       }
     }
+    .submitHaptics(vm.outcomes)
     .task { vm.start() }
     .onDisappear { vm.stop() }
   }

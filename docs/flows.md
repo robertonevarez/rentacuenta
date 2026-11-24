@@ -95,7 +95,7 @@ flowchart TD
   Setup -- "CLABE in validation counts as done" --> Setup
   Setup -- "first lease created" --> Ledger
   Ledger -- "newest CLABE failed" --> Alert["Error line + Agregar otra CLABE"]
-  Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, haptic"]
+  Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, money haptic only while the screen is watching (loads and 'sin CoDi' stay silent)"]
   Ledger -- "a charge in an earlier month" --> Tabs["Text tabs Este mes | Historial at the top (Este mes on launch)"]
   Tabs -- "Este mes" --> Ledger
   Tabs -- "Historial" --> Historial["Historial inline: Cobrado en 2026, de $X; one row per month, newest first (year labels only across years); no pinned button"]

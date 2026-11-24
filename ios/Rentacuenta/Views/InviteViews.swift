@@ -24,6 +24,7 @@ struct InviteLandlordView: View {
         flow
       }
     }
+    .submitHaptics(vm.outcomes)
     .task { vm.start() }
     .onDisappear { vm.stop() }
   }

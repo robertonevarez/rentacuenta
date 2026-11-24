@@ -201,6 +201,8 @@ struct RentalDetailView: View {
   @State private var newExtra: LeaseItem?
   @State private var confirmNewLink = false
   @State private var tab: RentalTab = .payments
+  /// The list is on screen (not behind a pushed charge detail or on another tab).
+  @State private var isVisible = false
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
   private let route: RentalRoute
@@ -300,6 +302,13 @@ struct RentalDetailView: View {
     .quickLookPreview($receiptURL)
     .task { vm.start() }
     .onDisappear { vm.stop() }
+  }
+
+  /// A month or an extra turning paid plays only while "Pagos" is what you see, with no sheet over
+  /// it (the Cobrar ahora and Pagar sheets play their own).
+  private var playsPaid: Bool {
+    isVisible && (vm.shows(.payments, on: tab) || vm.shows(.extras, on: tab)) && paymentTarget == nil
+      && editTenant == nil && editRental == nil && endRental == nil && newExtra == nil && receiptURL == nil
   }
 
   private func request(_ charge: LeaseCharge) {
@@ -514,6 +523,10 @@ struct RentalDetailView: View {
       vm.stop()
       vm.start()
     }
+    .haptic(.money, whenGrows: vm.paidTransition.count, isOn: playsPaid)
+    .submitHaptics(vm.linkOutcomes)
+    .onAppear { isVisible = true }
+    .onDisappear { isVisible = false }
     .alert("¿Generar un nuevo enlace?", isPresented: $confirmNewLink) {
       Button("Generar nuevo enlace") {
         Task { _ = await vm.regenerateTenantLink() }

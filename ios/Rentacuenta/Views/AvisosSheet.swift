@@ -8,6 +8,8 @@ struct AvisosSheet: View {
   let message: String
   @Environment(\.dismiss) private var dismiss
   @State private var isEnabling = false
+  /// Bumped when the person allows notifications in the system prompt.
+  @State private var granted = 0
 
   var body: some View {
     NavigationStack {
@@ -33,13 +35,14 @@ struct AvisosSheet: View {
       }
     }
     .tint(Palette.ink)
+    .haptic(.confirm, trigger: granted)
     .accessibilityIdentifier("avisos.sheet")
   }
 
   private func enable() {
     isEnabling = true
     Task {
-      await PushCenter.shared.requestAuthorization()
+      if await PushCenter.shared.requestAuthorization() { granted += 1 }
       dismiss()
     }
   }

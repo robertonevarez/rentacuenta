@@ -28,6 +28,8 @@ public final class PhoneSignInViewModel {
   public var name = ""
   public private(set) var isWorking = false
   public private(set) var errorMessage: String?
+  /// Failed submits (a wrong or expired code, a server error); signing in needs no confirm.
+  public private(set) var outcomes = SubmitOutcomes()
   public private(set) var isNewUser = false
   /// The fixed code while the backend runs in static (demo) SMS mode; nil once real SMS is on.
   public private(set) var demoCode: String?
@@ -105,6 +107,7 @@ public final class PhoneSignInViewModel {
       return true
     } catch {
       errorMessage = Messages.forError(error)
+      outcomes.fail()
       return false
     }
   }
@@ -133,6 +136,7 @@ public final class PhoneSignInViewModel {
         errorMessage = Messages.verify(outcome)
         lastAttemptsLeft = left
         code = ""
+        outcomes.fail()
         return nil
       case .expired:
         // The server says "expired" both for an old code and after the last wrong try. Either way
@@ -141,14 +145,17 @@ public final class PhoneSignInViewModel {
         lastAttemptsLeft = nil
         resendAvailableAt = now()
         code = ""
+        outcomes.fail()
         return nil
       case .unknown:
         errorMessage = Messages.verify(outcome)
         code = ""
+        outcomes.fail()
         return nil
       }
     } catch {
       errorMessage = Messages.forError(error)
+      outcomes.fail()
       return nil
     }
   }
@@ -170,6 +177,7 @@ public final class PhoneSignInViewModel {
       } else {
         errorMessage = Messages.forError(error)
       }
+      outcomes.fail()
       return nil
     }
   }
@@ -194,6 +202,7 @@ public final class DemoSignInViewModel {
   /// The account being signed in, for the progress on its row.
   public private(set) var workingPhone: String?
   public private(set) var errorMessage: String?
+  public private(set) var outcomes = SubmitOutcomes()
 
   public var isWorking: Bool { workingPhone != nil }
 
@@ -227,10 +236,12 @@ public final class DemoSignInViewModel {
       case .needsName: return .phoneFlow(.start, phone: account.phone)
       case .wrongCode, .expired, .unknown:
         errorMessage = Messages.verify(outcome)
+        outcomes.fail()
         return nil
       }
     } catch {
       errorMessage = Messages.forError(error)
+      outcomes.fail()
       return nil
     }
   }

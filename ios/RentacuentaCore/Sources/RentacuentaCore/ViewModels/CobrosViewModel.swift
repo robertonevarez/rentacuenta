@@ -41,6 +41,10 @@ public final class CobrosViewModel {
   public internal(set) var leases: [LeaseItem]?
   public internal(set) var accounts: [BankAccount]?
   public private(set) var errorMessage: String?
+  /// Charges on screen that turned paid with CoDi while subscribed; Inicio plays the money haptic.
+  public private(set) var paidTransition = LiveTransition()
+  /// CLABEs that turned "Activa" while subscribed; Inicio plays the money haptic during setup.
+  public private(set) var activationTransition = LiveTransition()
 
   private let session: SessionContext
   @ObservationIgnored private let queries = LiveQueries()
@@ -158,11 +162,23 @@ public final class CobrosViewModel {
   public func start() {
     guard !queries.isRunning else { return }
     errorMessage = nil
+    paidTransition.reset()
+    activationTransition.reset()
     let api = session.api, token = session.token
     let fail: @MainActor (Error) -> Void = { [weak self] in self?.fail($0) }
-    queries.add(api.charges(token: token, period: nil), onValue: { [weak self] in self?.page = $0 }, onError: fail)
+    queries.add(
+      api.charges(token: token, period: nil),
+      onValue: { [weak self] page in
+        self?.page = page
+        self?.paidTransition.observe(charges: page.rows + page.overdue)
+      }, onError: fail)
     queries.add(api.leases(token: token), onValue: { [weak self] in self?.leases = $0 }, onError: fail)
-    queries.add(api.bankAccounts(token: token), onValue: { [weak self] in self?.accounts = $0 }, onError: fail)
+    queries.add(
+      api.bankAccounts(token: token),
+      onValue: { [weak self] accounts in
+        self?.accounts = accounts
+        self?.activationTransition.observe(accounts: accounts)
+      }, onError: fail)
   }
 
   public func stop() { queries.cancel() }

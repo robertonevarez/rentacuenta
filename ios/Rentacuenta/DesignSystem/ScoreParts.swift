@@ -77,7 +77,7 @@ struct ScoreHero: View {
     .onChange(of: score) {
       if visible { show() }
     }
-    .sensoryFeedback(.success, trigger: rises)
+    .haptic(.money, trigger: rises)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       [

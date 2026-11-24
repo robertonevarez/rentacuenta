@@ -6,6 +6,7 @@ import SwiftUI
 /// shows under "Otros cobros", where "Cobrar ahora" is one tap away.
 struct NewExtraChargeView: View {
   @State private var vm: NewExtraChargeViewModel
+  @State private var categoryPicks = 0
   @Environment(\.dismiss) private var dismiss
 
   init(session: SessionContext, lease: LeaseItem, today: String) {
@@ -19,6 +20,7 @@ struct NewExtraChargeView: View {
         stepView(step, next: next)
       }
     }
+    .submitHaptics(vm.outcomes)
   }
 
   private func actionTitle(_ step: NewExtraChargeViewModel.Step) -> String {
@@ -39,7 +41,7 @@ struct NewExtraChargeView: View {
         title: "¿Qué vas a cobrar?", message: "Es aparte de la renta y no cuenta para el puntaje.",
         actionTitle: actionTitle(step), canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { _ in
-        Picker("Cobro", selection: $vm.category) {
+        Picker("Cobro", selection: $vm.category.onPick { categoryPicks += 1 }) {
           ForEach(ExtraCategory.allCases) { Text($0.label).tag(ExtraCategory?.some($0)) }
         }
         .pickerStyle(.inline)
@@ -48,6 +50,7 @@ struct NewExtraChargeView: View {
       } footer: {
         ErrorText(message: vm.footerError(for: step))
       }
+      .haptic(.selection, trigger: categoryPicks)
     case .label:
       QuestionStep(
         title: "¿Cómo se llama el cobro?", message: "Por ejemplo, Pintura o Llaves.",

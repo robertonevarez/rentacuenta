@@ -25,7 +25,8 @@ struct PaymentSheet: View {
       .toolbar { CloseButton(identifier: "payment.close") { dismiss() } }
     }
     .tint(Palette.ink)
-    .sensoryFeedback(trigger: vm.attempt?.isPaid == true) { old, new in new && !old ? .success : nil }
+    .haptic(trigger: vm.attempt?.isPaid == true) { old, new in new && !old ? .money : nil }
+    .submitHaptics(vm.outcomes)
     .quickLookPreview($receiptURL)
     .task { vm.start() }
     .onDisappear { vm.stop() }
