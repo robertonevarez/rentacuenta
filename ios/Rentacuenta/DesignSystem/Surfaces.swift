@@ -150,6 +150,18 @@ extension CanvasSection where Footer == EmptyView {
   }
 }
 
+/// The break a section label makes, without the label: a clear row that keeps the divider under the
+/// row above it and draws none of its own. For a section of one row that names itself, after
+/// labeled ones (Cobros' "Historial"). Its height is the list's minimum row height, about a label
+/// row's.
+struct CanvasSectionBreak: View {
+  var body: some View {
+    Color.clear
+      .accessibilityHidden(true)
+      .canvasSectionEdge(top: Spacing.sectionLabelLead, bottom: Spacing.sectionLabelGap)
+  }
+}
+
 /// A first load that failed: the error and "Reintentar", which restarts the screen's subscriptions.
 /// Screens show it instead of `LoadingState` once an error arrives before their data, so a failed
 /// query never leaves them loading for good.

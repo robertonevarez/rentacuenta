@@ -195,6 +195,30 @@ describe("demo seed", () => {
     expect(new Set(charges.map((c) => c.numRef)).size).toBe(charges.length);
   });
 
+  test("Historial gives Carlos every month from the deposit through this one, in two years", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const token = await signIn(t, DEMO_LANDLORD.phone);
+    const history = await t.query(api.charges.historyForLandlord, { sessionToken: token });
+    const periods = history.months.map((m) => m.period);
+    expect(periods[0]).toBe("2026-11");
+    expect(periods[periods.length - 1]).toBe("2025-10");
+    expect(periods).toEqual([...periods].sort().reverse());
+    expect(history.years.map((y) => y.year)).toEqual(["2026", "2025"]);
+    const charges = await t.run((ctx) => ctx.db.query("charges").collect());
+    const ofYear = (year: string) => charges.filter((c) => c.period.startsWith(year) && c.period <= "2026-11");
+    for (const total of history.years) {
+      const year = ofYear(total.year);
+      expect(total.dueCentavos).toBe(year.reduce((sum, c) => sum + c.amountCentavos, 0));
+      expect(total.collectedCentavos).toBe(
+        year.filter((c) => c.status === "paid").reduce((sum, c) => sum + c.amountCentavos, 0),
+      );
+    }
+    expect((await t.query(api.charges.listForLandlord, { sessionToken: token })).hasHistory).toBe(true);
+    const october = await t.query(api.charges.listForLandlordMonth, { sessionToken: token, period: "2026-10" });
+    expect(october.rows).toHaveLength(history.months[1].chargeCount);
+  });
+
   test("Cobros shows this month's five rentals and Sofía's last month as overdue", async () => {
     const t = setup();
     await t.mutation(internal.demo.seed, { demoDate: D });

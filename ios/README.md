@@ -23,7 +23,7 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta \
 
 Building the UI test target also runs `scripts/check-design-tokens.sh`, so `xcodebuild test` fails on a design rule violation.
 
-The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease|tenant|both>` (`tenant`: Roberto pays María Fernández's rent; `both`: he also collects Ana's). The seeded user signs in with phone `5512345678` and SMS code `123456` (the fake backend, like the dev backend's static SMS mode, accepts `123456` for every phone).
+The UI tests launch the app with `-useFakeBackend -fakeSeed <empty|landlord|landlordWithLease|tenant|both|landlordHistory>` (`tenant`: Roberto pays María Fernández's rent; `both`: he also collects Ana's; `landlordHistory`: Ana's rental plus thirteen months of Historial across two years, with an ended rental). The seeded user signs in with phone `5512345678` and SMS code `123456` (the fake backend, like the dev backend's static SMS mode, accepts `123456` for every phone).
 
 ## Design system
 

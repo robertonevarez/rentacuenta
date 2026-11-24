@@ -45,6 +45,12 @@ struct InicioView: View {
         .navigationDestination(for: ChargeRoute.self) { route in
           ChargeDetailView(session: session, route: route)
         }
+        .navigationDestination(for: HistorialRoute.self) { _ in
+          HistorialView(session: session)
+        }
+        .navigationDestination(for: HistorialMonthRoute.self) { route in
+          HistorialMonthView(session: session, route: route)
+        }
         .sheet(item: $sheet) { sheet in
           switch sheet {
           case .clabe: AddClabeView(session: session, holderName: model.me?.user.name ?? "")
@@ -291,27 +297,17 @@ struct InicioView: View {
       } else {
         summary
       }
+      historialRow
     }
   }
 
+  /// Cobros is the current month's ledger (shared with a Historial month), plus what only the
+  /// current month has: earlier months' unpaid charges first in "Por cobrar" (in the ledger),
+  /// "Próximas" and the way into "Historial".
   private var summary: some View {
     Group {
-      CanvasSection(vm.pays ? "Cobros" : nil) {
-        CollectedSummary(
-          month: cobros.monthName, paidCentavos: cobros.paidCentavos, totalCentavos: cobros.totalCentavos,
-          segments: cobros.segments
-        )
-        .canvasBlock()
-      }
-      if !cobros.dueRows.isEmpty {
-        CanvasSection("Por cobrar") {
-          ForEach(cobros.dueRows) { row in chargeRow(row) }
-        }
-      }
-      if !cobros.paidRows.isEmpty {
-        CanvasSection("Pagado") {
-          ForEach(cobros.paidRows) { row in chargeRow(row) }
-        }
+      if let ledger = cobros.ledger {
+        MonthLedgerSections(ledger: ledger, label: vm.pays ? "Cobros" : nil)
       }
       if !cobros.upcomingLeases.isEmpty {
         CanvasSection("Próximas") {
@@ -329,18 +325,19 @@ struct InicioView: View {
     }
   }
 
-  private func chargeRow(_ row: ChargeRow) -> some View {
-    let detail = cobros.detail(for: row)
-    return NavigationLink(
-      value: ChargeRoute(chargeId: row.id, title: row.title, subtitle: "\(row.tenantName) · \(row.unitLabel)")
-    ) {
-      LedgerRow(
-        name: row.tenantName, detail: detail.text, amount: Money.short(centavos: row.amountCentavos),
-        isLate: detail.isLate, isPaid: row.status == .paid)
+  /// After the month's sections, once there is an earlier month to look back on; also when every
+  /// rental ended, since the history stays.
+  @ViewBuilder private var historialRow: some View {
+    if cobros.hasHistory {
+      Section {
+        CanvasSectionBreak()
+        NavigationLink(value: HistorialRoute()) {
+          Text("Historial")
+        }
+        .accessibilityIdentifier("cobros.history")
+        .canvasRows()
+      }
     }
-    .navigationLinkIndicatorVisibility(.hidden)
-    .accessibilityIdentifier("charge.row")
-    .canvasRows()
   }
 
   /// Pending invites to collect a tenant's rent; answering one creates the rental.

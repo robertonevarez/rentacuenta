@@ -321,25 +321,119 @@ public struct ChargesPage: Decodable, Sendable, Equatable {
   public let period: String
   public let rows: [ChargeRow]
   /// Unpaid charges from earlier months the tenant can still pay (active leases, or ended ones with
-  /// the charge due by the end date), earliest due date first.
+  /// the charge due by the end date), earliest due date first. Cobros only; a Historial month has none.
   public let overdue: [ChargeRow]
+  /// The landlord has a charge in a month before the current one, so Cobros offers "Historial".
+  public let hasHistory: Bool
 
-  public init(today: String, period: String, rows: [ChargeRow], overdue: [ChargeRow] = []) {
+  public init(today: String, period: String, rows: [ChargeRow], overdue: [ChargeRow] = [], hasHistory: Bool = false) {
     self.today = today
     self.period = period
     self.rows = rows
     self.overdue = overdue
+    self.hasHistory = hasHistory
   }
 
-  enum CodingKeys: String, CodingKey { case today, period, rows, overdue }
+  enum CodingKeys: String, CodingKey { case today, period, rows, overdue, hasHistory }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     today = try c.decode(String.self, forKey: .today)
     period = try c.decode(String.self, forKey: .period)
     rows = try c.decode([ChargeRow].self, forKey: .rows)
-    // Older backends don't send it.
+    // Older backends don't send them, and a Historial month never has overdue rows.
     overdue = try c.decodeIfPresent([ChargeRow].self, forKey: .overdue) ?? []
+    hasHistory = try c.decodeIfPresent(Bool.self, forKey: .hasHistory) ?? false
+  }
+}
+
+/// Historial (`charges:historyForLandlord`): the landlord's months with charges, newest first,
+/// through the current one, and the totals per year.
+public struct ChargeHistory: Decodable, Sendable, Equatable {
+  public let today: String
+  /// The current month, "2026-11".
+  public let period: String
+  public let months: [HistoryMonth]
+  public let years: [HistoryYear]
+
+  public init(today: String, period: String, months: [HistoryMonth], years: [HistoryYear]? = nil) {
+    self.today = today
+    self.period = period
+    self.months = months
+    self.years = years ?? HistoryYear.totals(of: months)
+  }
+}
+
+/// One month of Historial: what came in, what was due (rent and extras due that month) and how many
+/// charges are paid or late.
+public struct HistoryMonth: Decodable, Sendable, Equatable, Identifiable {
+  public let period: String
+  public let collectedCentavos: Int
+  public let dueCentavos: Int
+  public let chargeCount: Int
+  public let paidCount: Int
+  public let lateCount: Int
+  public var id: String { period }
+  public var year: String { String(period.prefix(4)) }
+
+  public init(
+    period: String, collectedCentavos: Int, dueCentavos: Int, chargeCount: Int, paidCount: Int, lateCount: Int
+  ) {
+    self.period = period
+    self.collectedCentavos = collectedCentavos
+    self.dueCentavos = dueCentavos
+    self.chargeCount = chargeCount
+    self.paidCount = paidCount
+    self.lateCount = lateCount
+  }
+
+  enum CodingKeys: String, CodingKey { case period, collectedCentavos, dueCentavos, chargeCount, paidCount, lateCount }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    period = try c.decode(String.self, forKey: .period)
+    collectedCentavos = try c.wireInt(.collectedCentavos)
+    dueCentavos = try c.wireInt(.dueCentavos)
+    chargeCount = try c.wireInt(.chargeCount)
+    paidCount = try c.wireInt(.paidCount)
+    lateCount = try c.wireInt(.lateCount)
+  }
+}
+
+/// A calendar year of Historial, "2026".
+public struct HistoryYear: Decodable, Sendable, Equatable {
+  public let year: String
+  public let collectedCentavos: Int
+  public let dueCentavos: Int
+
+  public init(year: String, collectedCentavos: Int, dueCentavos: Int) {
+    self.year = year
+    self.collectedCentavos = collectedCentavos
+    self.dueCentavos = dueCentavos
+  }
+
+  enum CodingKeys: String, CodingKey { case year, collectedCentavos, dueCentavos }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    year = try c.decode(String.self, forKey: .year)
+    collectedCentavos = try c.wireInt(.collectedCentavos)
+    dueCentavos = try c.wireInt(.dueCentavos)
+  }
+
+  /// The backend's `years`: one total per year of `months` (newest first), newest first.
+  public static func totals(of months: [HistoryMonth]) -> [HistoryYear] {
+    var years: [HistoryYear] = []
+    for month in months {
+      if let last = years.last, last.year == month.year {
+        years[years.count - 1] = HistoryYear(
+          year: last.year, collectedCentavos: last.collectedCentavos + month.collectedCentavos,
+          dueCentavos: last.dueCentavos + month.dueCentavos)
+      } else {
+        years.append(HistoryYear(year: month.year, collectedCentavos: month.collectedCentavos, dueCentavos: month.dueCentavos))
+      }
+    }
+    return years
   }
 }
 

@@ -96,6 +96,10 @@ flowchart TD
   Setup -- "first lease created" --> Ledger
   Ledger -- "newest CLABE failed" --> Alert["Error line + Agregar otra CLABE"]
   Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, haptic"]
+  Ledger -- "a charge in an earlier month" --> HistRow["Historial row after the month's sections"]
+  HistRow --> Historial["Historial: Cobrado en 2026, de $X; one row per month, newest first (year labels only across years)"]
+  Historial -- "a month" --> Month["Octubre 2026: cobrado de $X + bar, Sin pagar, Pagado"]
+  Month -- "a charge" --> ChargeDetail2["Charge detail"]
   TuRenta --> Status{"Earliest unpaid charge"}
   Status -- "before due" --> S1["Vence el 5 dic"]
   Status -- "due today" --> S2["Vence hoy"]
@@ -104,6 +108,8 @@ flowchart TD
   Status -- "none unpaid" --> S5["Pagada el 3 nov · la próxima vence el 5 dic"]
   Status -- "no charges yet" --> S6["Tu primer pago vence el 5 dic"]
 ```
+
+Historial (decided 2026-11-24): Cobros is the current month's ledger plus what only the current month has (earlier unpaid months first in "Por cobrar", "Próximas", "+"). Once the landlord has a charge in an earlier month, a "Historial" row follows the month's sections (also under "No tienes rentas activas"). Historial shows the current year's total ("Cobrado en 2026", the amount, "de $X"), then each month with charges through this one, newest first: "Octubre 2026" with what came in and "3 de 3 pagadas" or "2 de 3 pagadas · 1 atrasada" (the late color). With more than one year the months sit under "2026", "2025". A month opens the same ledger as Cobros for that month only: "cobrado de $X" with its bar, "Sin pagar" (or "Por cobrar" for the current month) and "Pagado"; each row opens the charge detail. Charges count in the month they were due, rent and extras, including ended rentals; rentals you pay never appear. Both screens update live.
 
 ## 4. Nueva renta
 

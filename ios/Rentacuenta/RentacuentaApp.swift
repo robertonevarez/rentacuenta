@@ -21,7 +21,7 @@ struct RentacuentaApp: App {
 
 enum AppEnvironment {
   /// `-useFakeBackend` (UI tests, demos without a network) swaps in the in-memory backend.
-  /// `-fakeSeed <empty|landlord|landlordWithLease|tenant|both>` picks its starting data.
+  /// `-fakeSeed <empty|landlord|landlordWithLease|tenant|both|landlordHistory>` picks its starting data.
   @MainActor
   static func makeModel() -> AppModel {
     let arguments = ProcessInfo.processInfo.arguments

@@ -71,27 +71,28 @@ public final class CobrosViewModel {
     return steps.first { !$0.done }
   }
 
+  /// The month on screen as a ledger (the total, "Por cobrar", "Pagado"), shared with a Historial
+  /// month; Cobros adds earlier months' unpaid charges, "Próximas" and the toolbar.
+  public var ledger: MonthLedger? { page.map { MonthLedger(page: $0) } }
+
   /// This month's charges; the summary and its bar count only these.
   public var rows: [ChargeRow] { page?.rows ?? [] }
 
   /// Unpaid charges from earlier months, earliest due date first.
-  public var overdueRows: [ChargeRow] {
-    (page?.overdue ?? []).filter { $0.status != .paid }.sorted { $0.dueDate < $1.dueDate }
-  }
-
-  private var currentDueRows: [ChargeRow] { rows.filter { $0.status != .paid } }
+  public var overdueRows: [ChargeRow] { ledger?.overdueRows ?? [] }
 
   /// "Por cobrar": earlier months' unpaid charges, then this month's, earliest due date first, so late
   /// ones lead.
-  public var dueRows: [ChargeRow] { overdueRows + currentDueRows }
+  public var dueRows: [ChargeRow] { ledger?.dueRows ?? [] }
 
   /// "Pagado": this month's paid charges, most recent payment first.
-  public var paidRows: [ChargeRow] {
-    rows.filter { $0.status == .paid }.sorted { ($0.paidDate ?? "", $0.dueDate) > ($1.paidDate ?? "", $1.dueDate) }
-  }
+  public var paidRows: [ChargeRow] { ledger?.paidRows ?? [] }
 
   /// One segment per charge for the progress bar, paid ones first so it fills from the leading edge.
-  public var segments: [Bool] { paidRows.map { _ in true } + currentDueRows.map { _ in false } }
+  public var segments: [Bool] { ledger?.segments ?? [] }
+
+  /// "Historial" shows under the month once there is a charge in an earlier month.
+  public var hasHistory: Bool { content == .list && page?.hasHistory == true }
 
   /// Active leases with no rent charge this month, for example ones that start next month. An extra
   /// due this month doesn't count: the rent is still to come.
@@ -106,10 +107,10 @@ public final class CobrosViewModel {
     content == .list && rows.isEmpty && overdueRows.isEmpty && upcomingLeases.isEmpty
   }
 
-  public var monthName: String { page.map { MXDate.monthName($0.period).capitalized(with: Money.locale) } ?? "" }
+  public var monthName: String { ledger?.monthName ?? "" }
 
-  public var totalCentavos: Int { rows.reduce(0) { $0 + $1.amountCentavos } }
-  public var paidCentavos: Int { paidRows.reduce(0) { $0 + $1.amountCentavos } }
+  public var totalCentavos: Int { ledger?.totalCentavos ?? 0 }
+  public var paidCentavos: Int { ledger?.paidCentavos ?? 0 }
 
   /// The account Cobros has to warn about, since rent can't reach it: the first one an active rental
   /// pays into that can't be used. Failed accounts no rental uses don't matter. Never during setup,
@@ -126,7 +127,7 @@ public final class CobrosViewModel {
     Self.detail(for: row, today: page?.today ?? MXDate.provisionalToday(), period: page?.period)
   }
 
-  public static func detail(for row: ChargeRow, today: String) -> RowDetail {
+  nonisolated public static func detail(for row: ChargeRow, today: String) -> RowDetail {
     detail(for: row, today: today, period: nil)
   }
 
@@ -134,7 +135,7 @@ public final class CobrosViewModel {
   /// unpaid month of a rental that ended says so instead of its due date: "Depto 3 · octubre · renta
   /// terminada" (the tenant can still pay it, and it is never marked late). An extra leads with its
   /// name: "Agua · Depto 3 · vence el 20 nov".
-  public static func detail(for row: ChargeRow, today: String, period: String?) -> RowDetail {
+  nonisolated public static func detail(for row: ChargeRow, today: String, period: String?) -> RowDetail {
     let unit = row.isExtra ? "\(row.title) · \(row.unitLabel)" : row.unitLabel
     let label = period.map { $0 == row.period ? unit : "\(unit) · \(MXDate.monthName(row.period))" } ?? unit
     if row.status == .paid {

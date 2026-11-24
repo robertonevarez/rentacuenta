@@ -14,6 +14,10 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     case tenant
     /// `landlordWithLease` plus the rent Roberto pays María.
     case both
+    /// `landlordWithLease` plus thirteen months of history for Historial: Luis's rental in Depto 5
+    /// (a deposit, a water bill, a month paid without CoDi, one paid late and last month unpaid) and
+    /// Sofía's Estudio 2, which ended half a year ago. It spans two calendar years.
+    case landlordHistory
   }
 
   public static let demoPhone = "5512345678"
@@ -367,30 +371,66 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     let today = today()
     return stream(token: token) { state, user in
       let period = period ?? MXDate.period(of: today)
-      func row(_ charge: Charge) -> ChargeRow? {
-        guard let lease = state.leases.first(where: { $0.id == charge.leaseId }) else { return nil }
-        let unit = state.units.first { $0.item.id == lease.unitId }?.item
-        let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
-        let status = Self.effectiveStatus(charge, today: today)
-        return ChargeRow(
-          id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
-          period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
-          paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-          latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended",
-          kind: charge.kind, label: charge.label)
-      }
       let mine = state.charges.filter { $0.landlordId == user.id }
-      let rows = mine.filter { $0.period == period }.compactMap(row)
-        .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
+      let rows = Self.monthRows(mine, period: period, in: state, today: today)
       // As the backend: every earlier unpaid month the tenant can still pay, ended rentals included.
       let overdue = mine.filter { charge in
         charge.period < period && charge.status != .paid
           && state.leases.first { $0.id == charge.leaseId }?.allowsPayment(of: charge) == true
       }
-        .compactMap(row)
+        .compactMap { Self.chargeRow($0, in: state, today: today) }
         .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
-      return ChargesPage(today: today, period: period, rows: rows, overdue: overdue)
+      let hasHistory = mine.contains { $0.period < MXDate.period(of: today) }
+      return ChargesPage(today: today, period: period, rows: rows, overdue: overdue, hasHistory: hasHistory)
     }
+  }
+
+  /// `charges.listForLandlordMonth`: the month's charges only, never Cobros' earlier unpaid months.
+  public func monthCharges(token: String, period: String) -> AsyncThrowingStream<ChargesPage, Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      guard period.count == 7, MXDate.monthTitle(period) != period else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      let mine = state.charges.filter { $0.landlordId == user.id }
+      return ChargesPage(today: today, period: period, rows: Self.monthRows(mine, period: period, in: state, today: today))
+    }
+  }
+
+  /// `charges.historyForLandlord`: each month with charges through the current one, newest first,
+  /// by the month the charge was due.
+  public func chargeHistory(token: String) -> AsyncThrowingStream<ChargeHistory, Error> {
+    let today = today()
+    return stream(token: token) { state, user in
+      let current = MXDate.period(of: today)
+      let mine = state.charges.filter { $0.landlordId == user.id && $0.period <= current }
+      let months = Dictionary(grouping: mine, by: \.period).map { period, charges in
+        let statuses = charges.map { Self.effectiveStatus($0, today: today) }
+        let paid = zip(charges, statuses).filter { $0.1 == .paid }.map(\.0)
+        return HistoryMonth(
+          period: period, collectedCentavos: paid.reduce(0) { $0 + $1.amountCentavos },
+          dueCentavos: charges.reduce(0) { $0 + $1.amountCentavos }, chargeCount: charges.count,
+          paidCount: paid.count, lateCount: statuses.filter { $0 == .late }.count)
+      }
+      .sorted { $0.period > $1.period }
+      return ChargeHistory(today: today, period: current, months: months)
+    }
+  }
+
+  private static func monthRows(_ charges: [Charge], period: String, in state: State, today: String) -> [ChargeRow] {
+    charges.filter { $0.period == period }.compactMap { chargeRow($0, in: state, today: today) }
+      .sorted { ($0.dueDate, $0.unitLabel) < ($1.dueDate, $1.unitLabel) }
+  }
+
+  private static func chargeRow(_ charge: Charge, in state: State, today: String) -> ChargeRow? {
+    guard let lease = state.leases.first(where: { $0.id == charge.leaseId }) else { return nil }
+    let unit = state.units.first { $0.item.id == lease.unitId }?.item
+    let tenant = state.tenants.first { $0.item.id == lease.tenantId }?.item
+    let status = effectiveStatus(charge, today: today)
+    return ChargeRow(
+      id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
+      period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
+      paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
+      latestAttempt: latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended",
+      kind: charge.kind, label: charge.label)
   }
 
   public func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error> {
@@ -1557,7 +1597,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     locked { state in
       let roberto = User(id: state.newId("users"), phone: Self.demoPhone, name: "Roberto Nevárez", seeded: true)
       state.users.append(roberto)
-      if seed == .landlordWithLease || seed == .both {
+      if seed == .landlordWithLease || seed == .both || seed == .landlordHistory {
         Self.seedRental(
           in: &state, landlord: roberto, accountAlias: "Cuenta de rentas", leaseId: "leases_seed", unitLabel: "Depto 3",
           address: "Av. Juárez 120", tenantName: "Ana López", tenantPhone: "5598765432", rentCentavos: 1_250_000,
@@ -1571,6 +1611,74 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           address: nil, tenantName: roberto.name, tenantPhone: roberto.phone, rentCentavos: 980_000,
           dueDay: min(dueDay + 3, 28), today: today)
       }
+      if seed == .landlordHistory { Self.seedHistory(in: &state, landlord: roberto, today: today) }
+    }
+  }
+
+  /// Historial's past for `landlordHistory`, on the CLABE `seedRental` made.
+  private static func seedHistory(in state: inout State, landlord: User, today: String) {
+    guard let accountId = state.accounts.first(where: { $0.landlordId == landlord.id })?.item.id else { return }
+    let period = MXDate.period(of: today)
+    func addRental(
+      leaseId: String, unitLabel: String, tenantName: String, tenantPhone: String, rentCentavos: Int, dueDay: Int,
+      monthsBack: ClosedRange<Int>, ended: Bool
+    ) {
+      let start = MXDate.addingMonths(-monthsBack.upperBound, to: period) + "-01"
+      let lastPeriod = MXDate.addingMonths(-monthsBack.lowerBound, to: period)
+      let endDate = ended ? MXDate.adding(days: -1, to: MXDate.addingMonths(1, to: lastPeriod) + "-01") : nil
+      let unit = UnitItem(
+        id: state.newId("units"), label: unitLabel, address: nil, activeLeaseId: ended ? nil : leaseId)
+      state.units.append((landlord.id, unit))
+      let tenant = TenantItem(
+        id: state.newId("tenants"), name: tenantName, phone: tenantPhone, hasAccount: false,
+        activeLeaseIds: ended ? [] : [leaseId])
+      state.tenants.append((landlord.id, tenant))
+      state.leases.append(
+        Lease(
+          id: leaseId, landlordId: landlord.id, unitId: unit.id, tenantId: tenant.id, bankAccountId: accountId,
+          rentCentavos: rentCentavos, dueDay: dueDay, startDate: start, endDate: endDate,
+          status: ended ? "ended" : "active"))
+    }
+    func addCharge(
+      leaseId: String, back: Int, dueDay: Int, amount: Int, paidAfter: Int?, via: String = "codi",
+      kind: ChargeKind = .rent, category: ExtraCategory? = nil, label: String? = nil
+    ) {
+      let past = MXDate.addingMonths(-back, to: period)
+      let due = MXDate.dueDate(period: past, dueDay: dueDay)
+      let paid = paidAfter.map { MXDate.adding(days: $0, to: due) }
+      state.charges.append(
+        Charge(
+          id: state.newId("charges"), leaseId: leaseId, landlordId: landlord.id, period: past, dueDate: due,
+          amountCentavos: amount, status: paid == nil ? .scheduled : .paid, paidDate: paid,
+          paidVia: paid == nil ? nil : via, kind: kind, category: category, label: label))
+    }
+
+    addRental(
+      leaseId: "leases_history", unitLabel: "Depto 5", tenantName: "Luis Ortega", tenantPhone: "5523456789",
+      rentCentavos: 980_000, dueDay: 10, monthsBack: 0...13, ended: false)
+    addCharge(
+      leaseId: "leases_history", back: 13, dueDay: 1, amount: 980_000, paidAfter: 0, kind: .extra,
+      category: .deposit, label: "Depósito")
+    for back in (0...13).reversed() {
+      let paidAfter: Int? =
+        switch back {
+        case 0, 1: nil
+        case 7: 6
+        default: 0
+        }
+      addCharge(
+        leaseId: "leases_history", back: back, dueDay: 10, amount: 980_000, paidAfter: paidAfter,
+        via: back == 4 ? "declared" : "codi")
+    }
+    addCharge(
+      leaseId: "leases_history", back: 2, dueDay: 20, amount: 42_000, paidAfter: 2, kind: .extra, category: .water,
+      label: "Agua")
+
+    addRental(
+      leaseId: "leases_ended", unitLabel: "Estudio 2", tenantName: "Sofía Reyes", tenantPhone: "5534567890",
+      rentCentavos: 650_000, dueDay: 1, monthsBack: 7...12, ended: true)
+    for back in (7...12).reversed() {
+      addCharge(leaseId: "leases_ended", back: back, dueDay: 1, amount: 650_000, paidAfter: 0)
     }
   }
 

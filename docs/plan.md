@@ -51,6 +51,8 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 
 **Otros cobros (2026-11-24): built, not yet on the dev deployment.** One-off charges (deposit, water, electricity, gas, maintenance or a named one) on the backend (`charges.createExtra`, `charges.deleteExtra`, the `kind`, `category` and `label` fields), iOS (rental detail "Otros cobros" and "Nuevo cobro", Cobros totals, "Eliminar cobro", the tenant's rows in Inicio and the rental detail, receipts) and the web tenant page. The schema change needs `npm run dev` once to reach `glorious-crab-447`. Not checked yet in the simulator, in a browser or on a phone.
 
+**Historial (2026-11-24): built, not yet on the dev deployment.** The landlord's month history from Cobros: `charges.historyForLandlord`, `charges.listForLandlordMonth` and `hasHistory` on `charges.listForLandlord` (no schema change; the functions need `npm run dev` once to reach `glorious-crab-447`), iOS (the "Historial" row, Historial and the month detail, which shares Cobros' ledger through `MonthLedger` and `MonthLedgerSections`) and the fake seed `landlordHistory`. Not checked yet in the simulator or on a phone.
+
 ### 3b. Xcode Cloud (once the app record exists, by Dec 4)
 - A `ci_scripts/ci_post_clone.sh` that installs XcodeGen and generates the project.
 - An Xcode Cloud workflow that builds `main` and delivers to TestFlight.

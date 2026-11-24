@@ -19,6 +19,12 @@ public protocol RentacuentaAPI: Sendable {
   func today(token: String) -> AsyncThrowingStream<String, Error>
 
   func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
+  /// Historial: the landlord's months with charges through the current one, newest first, and the
+  /// totals per year.
+  func chargeHistory(token: String) -> AsyncThrowingStream<ChargeHistory, Error>
+  /// Historial, one month: every charge due that month (rent and extras), without Cobros' earlier
+  /// unpaid months (`overdue` is empty).
+  func monthCharges(token: String, period: String) -> AsyncThrowingStream<ChargesPage, Error>
   /// The lease's last 12 rent charges, newest first, then its extras, newest first.
   func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error>
   func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error>
@@ -105,6 +111,8 @@ public enum ConvexFunction {
   public static let me = "auth:me"
   public static let today = "appState:today"
   public static let chargesForLandlord = "charges:listForLandlord"
+  public static let chargesForLandlordMonth = "charges:listForLandlordMonth"
+  public static let chargesHistoryForLandlord = "charges:historyForLandlord"
   public static let chargesForLease = "charges:listForLease"
   public static let chargesForTenant = "charges:listForTenant"
   public static let leasesList = "leases:list"
@@ -199,6 +207,15 @@ public struct ConvexAPI: RentacuentaAPI {
     var args: WireArgs = ["sessionToken": .string(token)]
     if let period { args["period"] = .string(period) }
     return transport.subscribe(ConvexFunction.chargesForLandlord, args: args)
+  }
+
+  public func chargeHistory(token: String) -> AsyncThrowingStream<ChargeHistory, Error> {
+    transport.subscribe(ConvexFunction.chargesHistoryForLandlord, args: ["sessionToken": .string(token)])
+  }
+
+  public func monthCharges(token: String, period: String) -> AsyncThrowingStream<ChargesPage, Error> {
+    transport.subscribe(
+      ConvexFunction.chargesForLandlordMonth, args: ["sessionToken": .string(token), "period": .string(period)])
   }
 
   public func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error> {

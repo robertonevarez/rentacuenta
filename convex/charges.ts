@@ -92,6 +92,7 @@ const byDueThenUnit = (a: Row, b: Row) =>
   a.dueDate.localeCompare(b.dueDate) || a.unitLabel.localeCompare(b.unitLabel, "es");
 
 const UNPAID_STATUSES = ["scheduled", "sent", "expired", "late"] as const;
+const PERIOD_PATTERN = /^\d{4}-\d{2}$/;
 
 /**
  * Landlord home ("Cobros"). `rows` is the shown month only (its totals are computed from them);
@@ -104,7 +105,7 @@ export const listForLandlord = query({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, args.sessionToken);
     const today = await storedToday(ctx);
-    const period = args.period && /^\d{4}-\d{2}$/.test(args.period) ? args.period : periodOf(today);
+    const period = args.period && PERIOD_PATTERN.test(args.period) ? args.period : periodOf(today);
     const charges = await ctx.db
       .query("charges")
       .withIndex("by_landlord_period", (q) => q.eq("landlordId", user._id).eq("period", period))
@@ -127,7 +128,95 @@ export const listForLandlord = query({
       .filter((r) => r.tenantCanPay)
       .map((r) => r.row);
     overdue.sort(byDueThenUnit);
-    return { today, period, rows, overdue };
+    // Historial's row on Cobros shows once there is a month before the current one to look back on.
+    const earliest = await ctx.db
+      .query("charges")
+      .withIndex("by_landlord_period", (q) => q.eq("landlordId", user._id).lt("period", periodOf(today)))
+      .first();
+    return { today, period, rows, overdue, hasHistory: earliest !== null };
+  },
+});
+
+
+/**
+ * Historial, one month: every charge (rent and extras) whose period is `period`, in the shape of the
+ * `listForLandlord` rows, earliest due first. Unlike Cobros it never adds earlier unpaid months, so
+ * the month's rows add up to its line in `historyForLandlord`. Charges of ended leases and of
+ * tenants that are gone are included; leases the landlord pays are not (they are on another
+ * landlord's row).
+ */
+export const listForLandlordMonth = query({
+  args: { sessionToken: v.string(), period: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.sessionToken);
+    if (!PERIOD_PATTERN.test(args.period)) throw appError("DATOS_INVALIDOS");
+    const today = await storedToday(ctx);
+    const charges = await ctx.db
+      .query("charges")
+      .withIndex("by_landlord_period", (q) => q.eq("landlordId", user._id).eq("period", args.period))
+      .collect();
+    const rows = (await Promise.all(charges.map((c) => projectRow(ctx, c)))).map((r) => r.row);
+    rows.sort(byDueThenUnit);
+    return { today, period: args.period, rows };
+  },
+});
+
+type MonthSummary = {
+  period: string;
+  collectedCentavos: number;
+  dueCentavos: number;
+  chargeCount: number;
+  paidCount: number;
+  lateCount: number;
+};
+
+/**
+ * Historial: what the landlord collected month by month, newest first, from the first charged month
+ * through the current one. A charge belongs to the month it was due (its period), as in Cobros, so
+ * each month matches what Cobros showed then. `collectedCentavos` counts charges paid with CoDi or
+ * marked paid without it; `dueCentavos` is every charge of the month, rent and extras. `years` has
+ * the same totals per calendar year, newest first. Months after the current one (an extra dated
+ * ahead) are left out until they come.
+ */
+export const historyForLandlord = query({
+  args: { sessionToken: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.sessionToken);
+    const today = await storedToday(ctx);
+    const period = periodOf(today);
+    const charges = await ctx.db
+      .query("charges")
+      .withIndex("by_landlord_period", (q) => q.eq("landlordId", user._id).lte("period", period))
+      .order("desc")
+      .collect();
+    const months: MonthSummary[] = [];
+    for (const charge of charges) {
+      let month = months[months.length - 1];
+      if (month?.period !== charge.period) {
+        month = { period: charge.period, collectedCentavos: 0, dueCentavos: 0, chargeCount: 0, paidCount: 0, lateCount: 0 };
+        months.push(month);
+      }
+      month.chargeCount += 1;
+      month.dueCentavos += charge.amountCentavos;
+      if (charge.status === "paid") {
+        month.paidCount += 1;
+        month.collectedCentavos += charge.amountCentavos;
+      } else if (charge.status === "late") {
+        month.lateCount += 1;
+      }
+    }
+    const years: { year: string; collectedCentavos: number; dueCentavos: number }[] = [];
+    for (const month of months) {
+      const year = month.period.slice(0, 4);
+      let total = years[years.length - 1];
+      if (total?.year !== year) {
+        total = { year, collectedCentavos: 0, dueCentavos: 0 };
+        years.push(total);
+      }
+      total.collectedCentavos += month.collectedCentavos;
+      total.dueCentavos += month.dueCentavos;
+    }
+    return { today, period, months, years };
   },
 });
 /**
