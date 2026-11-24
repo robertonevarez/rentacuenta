@@ -23,19 +23,21 @@ extension View {
     modifier(TextActionLabel())
   }
 
-  /// Allo Medium for a destructive text button (`role: .destructive`), which keeps the system red.
+  /// Allo Medium in the danger red for a destructive text button (`role: .destructive`), set as the
+  /// foreground for the same reason as `buttonFont()`.
   func destructiveButtonFont() -> some View {
-    font(Typography.button)
+    modifier(TextActionLabel(color: Palette.danger))
   }
 }
 
 private struct TextActionLabel: ViewModifier {
+  var color = Palette.action
   @Environment(\.isEnabled) private var isEnabled
 
   func body(content: Content) -> some View {
     content
       .font(Typography.button)
-      .foregroundStyle(Palette.action.opacity(isEnabled ? 1 : Palette.disabledOpacity))
+      .foregroundStyle(color.opacity(isEnabled ? 1 : Palette.disabledOpacity))
   }
 }
 
