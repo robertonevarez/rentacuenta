@@ -90,7 +90,7 @@ flowchart TD
   Has -- "nothing" --> Choices["¿Cobras o pagas una renta? (Cobro una renta / Pago una renta)"]
   Has -- "pays only" --> TuRenta["Tu renta card(s)"]
   Has -- "collects, no lease yet" --> Setup["Empieza a cobrar: Tu CLABE, Tu primera renta; button = next step"]
-  Has -- "collects with leases" --> Ledger["Cobros: total, Por cobrar, Pagado, Próximas; + toolbar"]
+  Has -- "collects with leases" --> Ledger["Cobros: total, Por cobrar, Pagado, Próximas"]
   Has -- "both" --> Both["Tu renta above Cobros"]
   Setup -- "CLABE in validation counts as done" --> Setup
   Setup -- "first lease created" --> Ledger
@@ -110,7 +110,7 @@ flowchart TD
   Status -- "no charges yet" --> S6["Tu primer pago vence el 5 dic"]
 ```
 
-Historial (decided 2026-11-24): Cobros is the current month's ledger plus what only the current month has (earlier unpaid months first in "Por cobrar", "Próximas", "+"). Once the landlord has a charge in an earlier month (also when every rental ended), Inicio opens with the text tabs "Este mes" and "Historial" (decided 2026-11-24, replacing the "Historial" row and its screen): "Este mes" is the home as before, with "Tu renta" first for someone who also pays, and the pinned button; "Historial" shows the history inline. Every launch opens on "Este mes". Historial shows the current year's total ("Cobrado en 2026", the amount, "de $X"), then each month with charges through this one, newest first: "Octubre 2026" with what came in and "3 de 3 pagadas" or "2 de 3 pagadas · 1 atrasada" (the late color). With more than one year the months sit under "2026", "2025". A month opens the same ledger as Cobros for that month only: "cobrado de $X" with its bar, "Sin pagar" (or "Por cobrar" for the current month) and "Pagado"; each row opens the charge detail. Charges count in the month they were due, rent and extras, including ended rentals; rentals you pay never appear. Both screens update live.
+Historial (decided 2026-11-24): Cobros is the current month's ledger plus what only the current month has (earlier unpaid months first in "Por cobrar", "Próximas"). Once the landlord has a charge in an earlier month (also when every rental ended), Inicio opens with the text tabs "Este mes" and "Historial" (decided 2026-11-24, replacing the "Historial" row and its screen): "Este mes" is the home as before, with "Tu renta" first for someone who also pays, and the pinned button; "Historial" shows the history inline. Every launch opens on "Este mes". Historial shows the current year's total ("Cobrado en 2026", the amount, "de $X"), then each month with charges through this one, newest first: "Octubre 2026" with what came in and "3 de 3 pagadas" or "2 de 3 pagadas · 1 atrasada" (the late color). With more than one year the months sit under "2026", "2025". A month opens the same ledger as Cobros for that month only: "cobrado de $X" with its bar, "Sin pagar" (or "Por cobrar" for the current month) and "Pagado"; each row opens the charge detail. Charges count in the month they were due, rent and extras, including ended rentals; rentals you pay never appear. Both screens update live.
 
 ## 4. Nueva renta
 

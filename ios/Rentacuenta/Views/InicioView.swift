@@ -46,15 +46,6 @@ struct InicioView: View {
       content
         .navigationTitle("Inicio")
         .canvasBackground()
-        .toolbar {
-          // While setting up, the steps on screen are the way to add things.
-          if vm.content == .home && vm.collects && cobros.content == .list {
-            ToolbarItem(placement: .topBarTrailing) {
-              Button { sheet = .rental } label: { Label("Nueva renta", image: IconName.plus.rawValue) }
-                .accessibilityIdentifier("toolbar.add")
-            }
-          }
-        }
         .navigationDestination(for: RentalRoute.self) { route in
           RentalDetailView(session: session, route: route)
         }
