@@ -8,7 +8,7 @@ protocol TextTab: Hashable {
 }
 
 /// Two or three words in `Typography.tab` (Allo) at the top of a long screen, the chosen one in ink
-/// with a soft marker stroke in `fill` behind the lower half of the word, the others in secondary
+/// with a soft blue marker stroke (`tabMarker`) behind the lower half of the word, the others in secondary
 /// ink. The marker slides to the word you tap. Place it as the first row of a canvas list
 /// (`canvasBlock()`), so it scrolls with the content under the large title.
 struct TextTabs<Tab: TextTab>: View {
@@ -44,7 +44,7 @@ struct TextTabs<Tab: TextTab>: View {
           .background(alignment: .bottom) {
             if isSelected {
               Capsule()
-                .fill(Palette.fill)
+                .fill(Palette.tabMarker)
                 .frame(height: Spacing.textTabMarkHeight)
                 .padding(.horizontal, -Spacing.textTabMarkBleed)
                 .matchedGeometryEffect(id: "marker", in: marker)
