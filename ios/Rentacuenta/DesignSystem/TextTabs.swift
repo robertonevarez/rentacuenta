@@ -7,15 +7,16 @@ protocol TextTab: Hashable {
   var key: String { get }
 }
 
-/// Two or three words in the `title` serif at the top of a long screen, the chosen one in ink and
-/// the others in secondary ink, with no box, pill or underline. Tapping a word switches what the list
-/// under it shows. Place it as the first row of a canvas list (`canvasBlock()`), so it scrolls with
-/// the content under the large title.
+/// Two or three words in `Typography.tab` (Allo) at the top of a long screen, the chosen one in ink
+/// with a soft marker stroke in `fill` behind the lower half of the word, the others in secondary
+/// ink. The marker slides to the word you tap. Place it as the first row of a canvas list
+/// (`canvasBlock()`), so it scrolls with the content under the large title.
 struct TextTabs<Tab: TextTab>: View {
   @Binding var selection: Tab
   let tabs: [Tab]
   let identifier: String
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Namespace private var marker
 
   var body: some View {
     // At the largest text sizes the words stack instead of shrinking past legibility.
@@ -25,7 +26,7 @@ struct TextTabs<Tab: TextTab>: View {
       VStack(alignment: .leading, spacing: 0) { words(lineLimit: nil) }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: selection)
+    .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: selection)
     .sensoryFeedback(.selection, trigger: selection)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isTabBar)
@@ -37,9 +38,19 @@ struct TextTabs<Tab: TextTab>: View {
       let isSelected = tab == selection
       Button { selection = tab } label: {
         Text(tab.title)
-          .serifFont(Typography.title)
+          .font(Typography.tab)
           .foregroundStyle(isSelected ? Palette.ink : Palette.inkSecondary)
           .lineLimit(lineLimit)
+          .background(alignment: .bottom) {
+            if isSelected {
+              Capsule()
+                .fill(Palette.fill)
+                .frame(height: Spacing.textTabMarkHeight)
+                .padding(.horizontal, -Spacing.textTabMarkBleed)
+                .matchedGeometryEffect(id: "marker", in: marker)
+                .accessibilityHidden(true)
+            }
+          }
           .frame(minHeight: Spacing.minTapTarget)
           .contentShape(Rectangle())
       }

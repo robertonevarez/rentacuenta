@@ -29,6 +29,9 @@ enum Typography {
   /// Allo medium, so no sans text is heavier than the Lora headings.
   static let headline = Font.custom(FontFamily.alloMedium, size: 17, relativeTo: .headline)
   static let body = Font.custom(FontFamily.alloRegular, size: 17, relativeTo: .body)
+  /// The words of `TextTabs`: Allo medium at the title size, the same weight chosen or not so the
+  /// words never shift when the selection moves.
+  static let tab = Font.custom(FontFamily.alloMedium, size: 22, relativeTo: .title2)
   static let subheadline = Font.custom(FontFamily.alloRegular, size: 15, relativeTo: .subheadline)
   static let footnote = Font.custom(FontFamily.alloRegular, size: 13, relativeTo: .footnote)
   static let eyebrow = Font.custom(FontFamily.alloMedium, size: 13, relativeTo: .footnote)

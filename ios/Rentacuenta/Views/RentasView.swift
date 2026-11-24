@@ -483,7 +483,7 @@ struct RentalDetailView: View {
       }
       if vm.shows(.extras, on: tab) { extrasSection }
       if vm.shows(.payments, on: tab) {
-        CanvasSection("Pagos") {
+        CanvasSection("Por mes") {
           ForEach(vm.payments) { charge in paymentRow(charge) }
         } footer: {
           if vm.isPaying, vm.payments.contains(where: RentalDetailViewModel.hasReceipt) {
