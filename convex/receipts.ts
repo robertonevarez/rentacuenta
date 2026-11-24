@@ -1,12 +1,14 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { requireUser } from "./lib/auth";
+import { receiptConceptFor } from "./lib/charges";
 import { appError } from "./lib/errors";
 import { assertCanSeeCharge, periodLabel } from "./lib/payments";
 
 /**
  * What the device needs to draw a PDF receipt for a paid charge, for its landlord or linked tenant.
- * No CLABE and no phones.
+ * `concept` is null for rent (the month says what it was for) and the extra's name otherwise
+ * ("Depósito en garantía", "Agua"). No CLABE and no phones.
  */
 export const get = query({
   args: { sessionToken: v.string(), chargeId: v.id("charges") },
@@ -28,6 +30,8 @@ export const get = query({
       landlordName: landlord?.name ?? "",
       tenantName: tenant?.name ?? "",
       unitLabel: unit?.label ?? "",
+      kind: charge.kind ?? ("rent" as const),
+      concept: receiptConceptFor(charge),
       period: charge.period,
       periodLabel: periodLabel(charge.period),
       amountCentavos: charge.amountCentavos,

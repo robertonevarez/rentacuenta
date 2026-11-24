@@ -102,6 +102,7 @@ struct InicioView: View {
       if !vm.pendingInvites.isEmpty { invitesSection }
       if !vm.pendingSentInvites.isEmpty { sentInvitesSection }
       if vm.pays { payingSection }
+      if !vm.dueExtras.isEmpty { extrasSection }
       if vm.collects {
         switch cobros.content {
         case .setup(let steps): setup(steps)
@@ -211,6 +212,30 @@ struct InicioView: View {
     }
   }
 
+  /// Unpaid extras of the rentals you pay (deposit, water...), each paid from its own row so the
+  /// pinned "Pagar" keeps meaning the rent.
+  private var extrasSection: some View {
+    CanvasSection("Otros cobros") {
+      ForEach(vm.dueExtras) { extra in
+        let status = vm.detail(for: extra)
+        Button {
+          payTarget = PaymentTarget(
+            charge: extra.charge, name: extra.rental.landlordName, phone: model.me?.user.phone ?? "",
+            unitLabel: extra.rental.unitLabel)
+        } label: {
+          LedgerRow(
+            name: extra.charge.title, detail: status.text, amount: Money.short(centavos: extra.charge.amountCentavos),
+            isLate: status.isLate, showsAvatar: false)
+        }
+        .accessibilityHint("Paga este cobro")
+        .accessibilityIdentifier("inicio.extra.due")
+        .canvasRows()
+      }
+    } footer: {
+      HelpText("Toca un cobro para pagarlo con CoDi.")
+    }
+  }
+
   /// Whether "Pagar" is the pinned primary; otherwise each unpaid rent keeps a secondary "Pagar"
   /// under its amount.
   private var pinsPay: Bool {
@@ -307,9 +332,7 @@ struct InicioView: View {
   private func chargeRow(_ row: ChargeRow) -> some View {
     let detail = cobros.detail(for: row)
     return NavigationLink(
-      value: ChargeRoute(
-        chargeId: row.id, title: MXDate.monthTitle(row.period).capitalized(with: Money.locale),
-        subtitle: "\(row.tenantName) · \(row.unitLabel)")
+      value: ChargeRoute(chargeId: row.id, title: row.title, subtitle: "\(row.tenantName) · \(row.unitLabel)")
     ) {
       LedgerRow(
         name: row.tenantName, detail: detail.text, amount: Money.short(centavos: row.amountCentavos),

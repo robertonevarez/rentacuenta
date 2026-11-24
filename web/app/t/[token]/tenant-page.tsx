@@ -38,6 +38,8 @@ export function TenantPageClient({
   const [dismissed, setDismissed] = useState<Id<"payment_attempts"> | null>(null);
   const [sending, setSending] = useState<PayKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The extra the tenant chose to pay from "Otros cobros"; null is the month of rent.
+  const [selectedId, setSelectedId] = useState<Id<"charges"> | null>(null);
   const now = useNow();
   // Requests this page left open when switching ways, so switching back resumes them: the backend
   // allows one open request of each kind, and a second push would be refused while one is pending.
@@ -45,7 +47,9 @@ export function TenantPageClient({
 
   // Follow a request that is already open (sent earlier from this page, the app or the landlord),
   // so reopening the page resumes the QR or the countdown.
-  const latest = page.status === "ok" ? page.currentCharge?.latestAttempt : null;
+  const selectedExtra = page.status === "ok" && selectedId ? page.extras.find((e) => e._id === selectedId) : undefined;
+  const target = page.status === "ok" ? (selectedExtra ?? page.currentCharge) : null;
+  const latest = target?.latestAttempt;
   const openLatest =
     latest && (latest.status === "created" || latest.status === "pending") && latest._id !== dismissed ? latest._id : null;
   if (!attemptId && !sending && openLatest) setAttemptId(openLatest);
@@ -55,7 +59,7 @@ export function TenantPageClient({
   if (page.status !== "ok") return <TenantUnavailable />;
 
   async function pay(kind: PayKind) {
-    const charge = page.status === "ok" ? page.currentCharge : null;
+    const charge = target;
     if (!charge || sending) return;
     const previous = attemptId;
     if (attempt && attempt._id === previous && attempt.status === "pending" && attempt.chargeStatus !== "paid") {
@@ -95,6 +99,15 @@ export function TenantPageClient({
     setError(null);
   }
 
+  function select(id: Id<"charges"> | null) {
+    if (sending) return;
+    // Open requests belong to the charge they were made for; the next charge starts fresh.
+    openByKind.current = {};
+    setAttemptId(null);
+    setError(null);
+    setSelectedId(id);
+  }
+
   return (
     <TenantView
       page={page}
@@ -103,6 +116,8 @@ export function TenantPageClient({
       error={error}
       now={now}
       today={today}
+      selectedId={selectedId}
+      onSelect={select}
       onPay={pay}
       onDismiss={dismiss}
     />

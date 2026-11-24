@@ -24,6 +24,15 @@ export const chargeStatus = v.union(
   v.literal("late"),
   v.literal("expired"),
 );
+/** "Otros cobros": what a one-off charge is for. Its label is stored too ("Agua", or the "Otro" text). */
+export const extraCategory = v.union(
+  v.literal("deposit"),
+  v.literal("maintenance"),
+  v.literal("water"),
+  v.literal("electricity"),
+  v.literal("gas"),
+  v.literal("other"),
+);
 export const attemptStatus = v.union(
   v.literal("created"),
   v.literal("pending"),
@@ -148,6 +157,10 @@ export default defineSchema({
     leaseId: v.id("leases"),
     landlordId: v.id("users"),
     tenantId: v.id("tenants"),
+    /** Missing on monthly rent; "extra" for a one-off charge, which never counts toward the score. */
+    kind: v.optional(v.union(v.literal("rent"), v.literal("extra"))),
+    category: v.optional(extraCategory),
+    label: v.optional(v.string()),
     period: v.string(),
     dueDate: v.string(),
     graceEndDate: v.string(),

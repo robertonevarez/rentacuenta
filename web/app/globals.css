@@ -1059,6 +1059,10 @@ button.button {
   margin-top: var(--stack-regular);
 }
 
+.row-action {
+  margin-top: var(--stack-regular);
+}
+
 /* On a phone the push is the way to pay; on a wide screen the QR is, to scan with the phone. */
 @media (max-width: 719.98px) {
   .pay-wide {

@@ -1,13 +1,13 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { dueDateInLease } from "./charges";
+import { dueDateInLease, isRent } from "./charges";
 import { leaseAllowsPayment } from "./leases";
 import { computeScore, scoreHistory, scoreOutlook, type ScoreCharge, type ScoreOutlook } from "./score";
 import { GRACE_DAYS, addDays, addMonths, dueDateFor, periodOf } from "./time";
 
 /**
  * Score inputs of one tenant user: every tenant row linked to the user, across landlords, with their
- * leases (active and ended) and every charge of those rows.
+ * leases (active and ended) and every rent charge of those rows. "Otros cobros" extras never count.
  */
 async function tenantRentals(ctx: QueryCtx, userId: Id<"users">) {
   const tenantRows = await ctx.db
@@ -24,10 +24,12 @@ async function tenantRentals(ctx: QueryCtx, userId: Id<"users">) {
         .collect()),
     );
     charges.push(
-      ...(await ctx.db
-        .query("charges")
-        .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
-        .collect()),
+      ...(
+        await ctx.db
+          .query("charges")
+          .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
+          .collect()
+      ).filter(isRent),
     );
   }
   return { hasRentals: tenantRows.length > 0, leases, charges };

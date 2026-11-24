@@ -31,6 +31,9 @@ export const get = query({
       paidAt: attempt.paidAt ?? charge.paidAt,
       tenantName: tenant?.name ?? "",
       unitLabel: unit?.label ?? "",
+      chargeKind: charge.kind ?? ("rent" as const),
+      chargeLabel: charge.label,
+      chargePeriod: charge.period,
     };
   },
 });

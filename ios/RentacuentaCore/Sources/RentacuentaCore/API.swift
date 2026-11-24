@@ -19,7 +19,7 @@ public protocol RentacuentaAPI: Sendable {
   func today(token: String) -> AsyncThrowingStream<String, Error>
 
   func charges(token: String, period: String?) -> AsyncThrowingStream<ChargesPage, Error>
-  /// The lease's last 12 charges, newest first.
+  /// The lease's last 12 rent charges, newest first, then its extras, newest first.
   func leaseCharges(token: String, leaseId: String) -> AsyncThrowingStream<[LeaseCharge], Error>
   func leases(token: String) -> AsyncThrowingStream<[LeaseItem], Error>
   /// Rentals the signed-in person pays.
@@ -87,6 +87,11 @@ public protocol RentacuentaAPI: Sendable {
   func updateLease(token: String, leaseId: String, changes: LeaseChanges) async throws
   /// "Terminar renta": a date today or earlier ends the lease now; a later one keeps it running until then.
   func endLease(token: String, leaseId: String, endDate: String) async throws
+
+  /// "Nuevo cobro": a one-off charge on an active lease. Returns the charge id.
+  func createExtraCharge(token: String, charge: NewExtraCharge) async throws -> String
+  /// "Eliminar cobro": only an unpaid extra with no CoDi request in flight.
+  func deleteExtraCharge(token: String, chargeId: String) async throws
 }
 
 /// Convex function names, from docs/architecture.md section 8.
@@ -135,6 +140,8 @@ public enum ConvexFunction {
   public static let tenantsUpdate = "tenants:update"
   public static let leasesUpdate = "leases:update"
   public static let leasesEnd = "leases:end"
+  public static let chargesCreateExtra = "charges:createExtra"
+  public static let chargesDeleteExtra = "charges:deleteExtra"
 }
 
 public struct ConvexAPI: RentacuentaAPI {
@@ -403,5 +410,22 @@ public struct ConvexAPI: RentacuentaAPI {
     let _: WireNull? = try await transport.mutation(
       ConvexFunction.leasesEnd,
       args: ["sessionToken": .string(token), "leaseId": .string(leaseId), "endDate": .string(endDate)])
+  }
+
+  public func createExtraCharge(token: String, charge: NewExtraCharge) async throws -> String {
+    var args: WireArgs = [
+      "sessionToken": .string(token),
+      "leaseId": .string(charge.leaseId),
+      "category": .string(charge.category.rawValue),
+      "amountCentavos": .number(Double(charge.amountCentavos)),
+      "dueDate": .string(charge.dueDate),
+    ]
+    if let label = charge.label { args["label"] = .string(label) }
+    return try await transport.mutation(ConvexFunction.chargesCreateExtra, args: args)
+  }
+
+  public func deleteExtraCharge(token: String, chargeId: String) async throws {
+    let _: WireNull? = try await transport.mutation(
+      ConvexFunction.chargesDeleteExtra, args: ["sessionToken": .string(token), "chargeId": .string(chargeId)])
   }
 }

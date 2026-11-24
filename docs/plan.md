@@ -49,6 +49,8 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 - The rent score, declared payments, "Generar nuevo enlace", and the tenant-invites-landlord flow (`/i/[token]`).
 - **Live payment #2.**
 
+**Otros cobros (2026-11-24): built, not yet on the dev deployment.** One-off charges (deposit, water, electricity, gas, maintenance or a named one) on the backend (`charges.createExtra`, `charges.deleteExtra`, the `kind`, `category` and `label` fields), iOS (rental detail "Otros cobros" and "Nuevo cobro", Cobros totals, "Eliminar cobro", the tenant's rows in Inicio and the rental detail, receipts) and the web tenant page. The schema change needs `npm run dev` once to reach `glorious-crab-447`. Not checked yet in the simulator, in a browser or on a phone.
+
 ### 3b. Xcode Cloud (once the app record exists, by Dec 4)
 - A `ci_scripts/ci_post_clone.sh` that installs XcodeGen and generates the project.
 - An Xcode Cloud workflow that builds `main` and delivers to TestFlight.

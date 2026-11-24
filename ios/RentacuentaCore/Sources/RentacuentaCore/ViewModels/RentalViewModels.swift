@@ -136,8 +136,34 @@ public final class RentalDetailViewModel {
   /// A load that failed before the rental arrived; the screen offers "Reintentar" instead of loading for good.
   public var loadFailedMessage: String? { lease == nil && paidRental == nil && !isGone ? errorMessage : nil }
 
+  /// The rent months in "Pagos", newest first. Extras have their own section and never reach the
+  /// strip, the summary or the pinned button.
+  public var payments: [LeaseCharge] { (charges ?? []).filter { !$0.isExtra } }
+
+  /// "Otros cobros", newest due first.
+  public var extras: [LeaseCharge] { (charges ?? []).filter(\.isExtra) }
+
+  /// "Otros cobros" shows for the landlord while the rental runs (to add one) or once it has any; for
+  /// the tenant only when there is one.
+  public var showsExtras: Bool {
+    guard charges != nil else { return false }
+    return !extras.isEmpty || canAddExtra
+  }
+
+  /// "Nuevo cobro": only the landlord, only while the rental runs.
+  public var canAddExtra: Bool { canEditLease }
+
+  /// The line under an extra: "Pagado el 5 nov", "Pendiente · vence el 20 nov" or "Atrasado · venció
+  /// el 2 nov".
+  public static func extraDetail(for charge: LeaseCharge, today: String) -> String {
+    guard charge.status != .paid else { return paymentDetail(for: charge) }
+    let days = MXDate.days(from: charge.dueDate, to: today)
+    let due = days == 0 ? "vence hoy" : "\(days > 0 ? "venció" : "vence") el \(MXDate.short(charge.dueDate))"
+    return "\(charge.badge.label) · \(due)"
+  }
+
   private var chargesByPeriod: [String: LeaseCharge] {
-    Dictionary((charges ?? []).map { ($0.period, $0) }, uniquingKeysWith: { first, _ in first })
+    Dictionary(payments.map { ($0.period, $0) }, uniquingKeysWith: { first, _ in first })
   }
 
   private var periods: [String] {
@@ -173,12 +199,12 @@ public final class RentalDetailViewModel {
   /// collected (the rental runs) or paid (the backend says it is payable, even after the rental ended).
   public var dueCharge: LeaseCharge? {
     if isPaying { return paidRental?.dueCharge }
-    return isActive ? charges?.firstUnpaid : nil
+    return isActive ? payments.firstUnpaid : nil
   }
 
   public var dueStatus: RentStatus? { dueCharge.map { RentStatus(due: $0, today: today) } }
 
-  /// Whether an unpaid month in "Pagos" opens the "Cobrar ahora" or "Pagar" sheet.
+  /// Whether an unpaid month in "Pagos" (or an extra) opens the "Cobrar ahora" or "Pagar" sheet.
   public func canRequest(_ charge: LeaseCharge) -> Bool {
     guard charge.status != .paid else { return false }
     return isPaying ? paidRental != nil && charge.payable : isActive
@@ -198,7 +224,7 @@ public final class RentalDetailViewModel {
     return nil
   }
 
-  /// A month paid with CoDi has a receipt; one the landlord marked paid without CoDi has none.
+  /// A charge paid with CoDi has a receipt; one the landlord marked paid without CoDi has none.
   public static func hasReceipt(_ charge: LeaseCharge) -> Bool { charge.status == .paid && charge.badge == .paid }
 
   /// The line under a month in "Pagos": "Pagado el 5 nov", "Pagado el 5 nov · sin CoDi", "Pendiente"

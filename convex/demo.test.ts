@@ -34,11 +34,11 @@ async function leaseOf(t: TestConvex, key: DemoTenantKey) {
       .query("leases")
       .withIndex("by_tenant", (q) => q.eq("tenantId", tenant._id))
       .unique())!;
-    const charges = await ctx.db
+    const all = await ctx.db
       .query("charges")
       .withIndex("by_lease_period", (q) => q.eq("leaseId", lease._id))
       .collect();
-    return { tenant, lease, charges };
+    return { tenant, lease, charges: all.filter((c) => c.kind !== "extra"), extras: all.filter((c) => c.kind === "extra") };
   });
 }
 
@@ -127,6 +127,35 @@ describe("demo seed", () => {
       seeded: true,
     });
     expect(charges.slice(0, 12).every((c) => !c.demoLive)).toBe(true);
+  });
+
+  test("Ana's deposit: one paid Depósito extra in the lease's first month, outside this month's Cobros", async () => {
+    const t = setup();
+    await t.mutation(internal.demo.seed, { demoDate: D });
+    const { lease, extras } = await leaseOf(t, "ana");
+    expect(lease.startDate).toBe("2025-10-01");
+    expect(extras).toHaveLength(1);
+    expect(extras[0]).toMatchObject({
+      kind: "extra",
+      category: "deposit",
+      label: "Depósito",
+      period: "2025-10",
+      dueDate: "2025-10-01",
+      paidDate: "2025-10-01",
+      status: "paid",
+      paidVia: "codi",
+      daysLate: 0,
+      amountCentavos: 1_250_000,
+      seeded: true,
+    });
+    for (const key of ["luis", "maria", "jorge", "sofia"] as const) {
+      expect((await leaseOf(t, key)).extras).toHaveLength(0);
+    }
+    const carlos = await signIn(t, DEMO_LANDLORD.phone);
+    const cobros = await t.query(api.charges.listForLandlord, { sessionToken: carlos });
+    expect(cobros.rows.every((r) => r.kind === "rent")).toBe(true);
+    const receipt = await t.query(api.receipts.get, { sessionToken: carlos, chargeId: extras[0]._id });
+    expect(receipt).toMatchObject({ kind: "extra", concept: "Depósito en garantía", paidVia: "codi" });
   });
 
   test("in live mode the demo charge is one centavo and the history keeps the full rent", async () => {

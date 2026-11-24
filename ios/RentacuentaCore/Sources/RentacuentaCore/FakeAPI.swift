@@ -61,6 +61,9 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     var paidVia: String? = nil
     var trackingKey: String? = nil
     var codiFolio: String? = nil
+    var kind: ChargeKind = .rent
+    var category: ExtraCategory? = nil
+    var label: String? = nil
   }
 
   struct Attempt {
@@ -373,7 +376,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
           id: charge.id, leaseId: lease.id, unitLabel: unit?.label ?? "", tenantName: tenant?.name ?? "",
           period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
           paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-          latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended")
+          latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended",
+          kind: charge.kind, label: charge.label)
       }
       let mine = state.charges.filter { $0.landlordId == user.id }
       let rows = mine.filter { $0.period == period }.compactMap(row)
@@ -419,22 +423,24 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
-  /// A lease's last 12 charges, newest first. With `payableUnder`, each says whether its tenant may pay it.
+  /// A lease's last 12 rent charges, newest first, then its extras, newest due first. With
+  /// `payableUnder`, each says whether its tenant may pay it.
   private static func history(
     of leaseId: String, in state: State, today: String, payableUnder lease: Lease? = nil
   ) -> [LeaseCharge] {
-    state.charges
-      .filter { $0.leaseId == leaseId }
-      .sorted { $0.period > $1.period }
-      .prefix(12)
-      .map { charge in
-        LeaseCharge(
-          id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
-          status: effectiveStatus(charge, today: today),
-          paidVia: charge.status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-          latestAttempt: latestAttempt(of: charge.id, in: state),
-          payable: lease.map { charge.status != .paid && $0.allowsPayment(of: charge) })
-      }
+    let all = state.charges.filter { $0.leaseId == leaseId }
+    let rent = all.filter { $0.kind == .rent }.sorted { $0.period > $1.period }.prefix(12)
+    // A stable sort keeps the newest created first among extras due the same day.
+    let extras = all.filter { $0.kind == .extra }.reversed().sorted { $0.dueDate > $1.dueDate }
+    return (Array(rent) + extras).map { charge in
+      LeaseCharge(
+        id: charge.id, period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos,
+        status: effectiveStatus(charge, today: today),
+        paidVia: charge.status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
+        latestAttempt: latestAttempt(of: charge.id, in: state),
+        payable: lease.map { charge.status != .paid && $0.allowsPayment(of: charge) }, kind: charge.kind,
+        label: charge.label)
+    }
   }
 
   private static func latestAttempt(of chargeId: String, in state: State) -> AttemptSummary? {
@@ -710,7 +716,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         unitLabel: state.units.first { $0.item.id == lease?.unitId }?.item.label ?? "",
         period: charge.period, amountCentavos: charge.amountCentavos, paidDate: paidDate,
         paidVia: charge.paidVia ?? "codi", dueDate: charge.dueDate, daysLate: late > 0 ? late : nil,
-        trackingKey: charge.trackingKey, codiFolio: charge.codiFolio)
+        trackingKey: charge.trackingKey, codiFolio: charge.codiFolio, kind: charge.kind,
+        concept: charge.kind == .extra ? (charge.category == .deposit ? "Depósito en garantía" : charge.label) : nil)
     }
   }
 
@@ -838,7 +845,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private static func paidCharges(of user: User, in state: State) -> (hasRentals: Bool, charges: [Charge]) {
     let tenantIds = Set(state.tenants.filter { $0.item.phone == user.phone }.map(\.item.id))
     let leaseIds = Set(state.leases.filter { tenantIds.contains($0.tenantId) }.map(\.id))
-    return (!tenantIds.isEmpty, state.charges.filter { leaseIds.contains($0.leaseId) })
+    return (!tenantIds.isEmpty, state.charges.filter { leaseIds.contains($0.leaseId) && $0.kind == .rent })
   }
 
   /// `computeScore` from convex/lib/score.ts.
@@ -899,11 +906,11 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       streakMonths: s, totalDaysLate: l, components: components, months: months)
   }
 
-  /// The rentals the user pays (every lease of a tenant row with their celular) with their charges.
+  /// The rentals the user pays (every lease of a tenant row with their celular) with their rent charges.
   private static func rentals(of user: User, in state: State) -> [(lease: Lease, charges: [Charge])] {
     let tenantIds = Set(state.tenants.filter { $0.item.phone == user.phone }.map(\.item.id))
     return state.leases.filter { tenantIds.contains($0.tenantId) }.map { lease in
-      (lease, state.charges.filter { $0.leaseId == lease.id })
+      (lease, state.charges.filter { $0.leaseId == lease.id && $0.kind == .rent })
     }
   }
 
@@ -1229,7 +1236,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
         tenantName: state.tenants.first { $0.item.id == lease.tenantId }?.item.name ?? "", period: charge.period,
         dueDate: charge.dueDate, amountCentavos: charge.amountCentavos, status: status,
         paidVia: status == .paid ? (charge.paidVia ?? "codi") : nil, paidDate: charge.paidDate,
-        latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended")
+        latestAttempt: Self.latestAttempt(of: charge.id, in: state), leaseEnded: lease.status == "ended",
+        kind: charge.kind, label: charge.label)
       let late = MXDate.days(from: charge.dueDate, to: charge.paidDate ?? today)
       return ChargeDetail(
         row: row, leaseActive: lease.status == "active", graceEndDate: MXDate.adding(days: 3, to: charge.dueDate),
@@ -1391,6 +1399,45 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
+  public func createExtraCharge(token: String, charge input: NewExtraCharge) async throws -> String {
+    let today = today()
+    return try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let lease = state.leases.first(where: { $0.id == input.leaseId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      guard lease.status == "active" else { throw APIError.app(code: "RENTA_TERMINADA") }
+      guard let label = NewExtraChargeViewModel.name(category: input.category, label: input.label),
+        input.amountCentavos > 0, input.amountCentavos <= NewExtraChargeViewModel.maxAmountCentavos,
+        MXDate.date(from: input.dueDate) != nil,
+        input.dueDate >= MXDate.adding(days: -366, to: today), input.dueDate <= MXDate.adding(days: 366, to: today),
+        lease.endDate.map({ input.dueDate <= $0 }) ?? true
+      else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      let charge = Charge(
+        id: state.newId("charges"), leaseId: lease.id, landlordId: user.id, period: MXDate.period(of: input.dueDate),
+        dueDate: input.dueDate, amountCentavos: input.amountCentavos, status: .scheduled, kind: .extra,
+        category: input.category, label: label)
+      state.charges.append(charge)
+      return charge.id
+    }
+  }
+
+  public func deleteExtraCharge(token: String, chargeId: String) async throws {
+    try await mutate { state in
+      let user = try Self.requireUser(token, state)
+      guard let charge = state.charges.first(where: { $0.id == chargeId && $0.landlordId == user.id }) else {
+        throw APIError.app(code: "NO_ENCONTRADO")
+      }
+      guard charge.kind == .extra else { throw APIError.app(code: "DATOS_INVALIDOS") }
+      guard charge.status != .paid else { throw APIError.app(code: "YA_PAGADO") }
+      guard !state.attempts.contains(where: { $0.chargeId == chargeId && isOpen($0) }) else {
+        throw APIError.app(code: "SOLICITUD_PENDIENTE")
+      }
+      Self.removeCharge(chargeId, in: &state)
+      state.declarations.removeValue(forKey: chargeId)
+    }
+  }
+
   /// `isChargeEditable`: unpaid, not late, and no request created or pending.
   private static func isEditable(_ charge: Charge, in state: State, today: String) -> Bool {
     let status = effectiveStatus(charge, today: today)
@@ -1414,7 +1461,8 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     let period = MXDate.period(of: today)
     let due = MXDate.dueDate(period: period, dueDay: lease.dueDay)
     let covers = lease.status == "active" && due >= lease.startDate && (lease.endDate.map { due <= $0 } ?? true)
-    guard let c = state.charges.firstIndex(where: { $0.leaseId == lease.id && $0.period == period }) else {
+    guard let c = state.charges.firstIndex(where: { $0.leaseId == lease.id && $0.period == period && $0.kind == .rent })
+    else {
       if covers {
         state.charges.append(
           Charge(

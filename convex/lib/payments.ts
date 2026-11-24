@@ -25,11 +25,19 @@ const MONTHS = [
 ];
 const MAX_CONCEPT_LENGTH = 40;
 
-/** CoDi concept shown in the payer's bank app, e.g. "Renta nov 2026 Depto 3". */
-export function conceptFor(period: string, unitLabel: string): string {
+/**
+ * CoDi concept shown in the payer's bank app, e.g. "Renta nov 2026 Depto 3", or for an extra its
+ * label instead of "Renta" ("Agua nov 2026 Depto 3").
+ */
+export function conceptFor(period: string, unitLabel: string, label = "Renta"): string {
   const month = SHORT_MONTHS[Number(period.slice(5, 7)) - 1] ?? "";
-  const concept = `Renta ${month} ${period.slice(0, 4)} ${unitLabel.trim()}`.replace(/\s+/g, " ").trim();
+  const concept = `${label} ${month} ${period.slice(0, 4)} ${unitLabel.trim()}`.replace(/\s+/g, " ").trim();
   return concept.slice(0, MAX_CONCEPT_LENGTH).trim();
+}
+
+/** `conceptFor` of a stored charge, rent or extra. */
+export function conceptForCharge(charge: Pick<Doc<"charges">, "period" | "kind" | "label">, unitLabel: string): string {
+  return conceptFor(charge.period, unitLabel, charge.kind === "extra" ? (charge.label ?? "Cobro") : "Renta");
 }
 
 /** "2026-11" -> "noviembre 2026". */

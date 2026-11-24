@@ -192,6 +192,45 @@ async function insertCharges(
   }
 }
 
+/**
+ * Ana's deposit: an "Otros cobros" extra of one month's rent, due and paid through CoDi on the
+ * lease's first day, a month before her first rent. Never in the current month, so Cobros' numbers
+ * stay the same.
+ */
+async function insertDeposit(ctx: MutationCtx, lease: Doc<"leases">, bankAccountPeyId: string) {
+  const dueDate = lease.startDate;
+  const paidAt = instantOn(dueDate, 3);
+  const chargeId = await ctx.db.insert("charges", {
+    leaseId: lease._id,
+    landlordId: lease.landlordId,
+    tenantId: lease.tenantId,
+    kind: "extra",
+    category: "deposit",
+    label: "Depósito",
+    period: periodOf(dueDate),
+    dueDate,
+    graceEndDate: addDays(dueDate, GRACE_DAYS),
+    amountCentavos: lease.rentCentavos,
+    numRef: await nextNumRef(ctx),
+    status: "paid",
+    seeded: true,
+  });
+  const paymentId = await ctx.db.insert("payments", {
+    peyTransactionId: `seed_${ulidLike(paidAt)}`,
+    chargeId,
+    type: "seed",
+    amountCentavos: lease.rentCentavos,
+    datePaid: paidAt,
+    matchedBy: "none",
+    isDuplicate: false,
+    amountMismatch: false,
+    trackingKey: trackingKeyFor(dueDate),
+    bankAccountPeyId,
+    seeded: true,
+  });
+  await ctx.db.patch(chargeId, { paidVia: "codi", paidAt, paidDate: dueDate, daysLate: 0, paidPaymentId: paymentId });
+}
+
 /** True when the demo is already seeded; throws when a non-demo account holds a demo phone. */
 async function demoExists(ctx: MutationCtx, anaPhone: string = DEMO_TENANTS.ana.phone): Promise<boolean> {
   const existing = [];
@@ -283,7 +322,9 @@ async function seedDemo(ctx: MutationCtx, demoDate: string, anaPhone: string) {
       createdAt: now,
       seeded: true,
     });
-    await insertCharges(ctx, (await ctx.db.get(leaseId))!, plan, demoDate, peyBankAccountId);
+    const lease = (await ctx.db.get(leaseId))!;
+    await insertCharges(ctx, lease, plan, demoDate, peyBankAccountId);
+    if (plan.key === "ana") await insertDeposit(ctx, lease, peyBankAccountId);
   }
   // Ana's lender link, so /r/<token> has real data on dev (see `links` below).
   await ctx.db.insert("share_links", {

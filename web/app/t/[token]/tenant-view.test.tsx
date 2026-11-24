@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import type { TenantAttempt, TenantCharge, TenantPage } from "@/lib/types";
-import { TenantUnavailable, TenantView, chargeLine, dueLine, nextDueDate, paymentPhase } from "./tenant-view";
+import type { TenantAttempt, TenantCharge, TenantExtra, TenantPage } from "@/lib/types";
+import { TenantUnavailable, TenantView, chargeLine, dueLine, nextDueDate, paymentPhase, shownCharge } from "./tenant-view";
 
 const chargeId = "c_nov" as Id<"charges">;
 const attemptId = "a1" as Id<"payment_attempts">;
@@ -32,9 +32,12 @@ function pageWith(overrides: Partial<TenantPage> = {}): TenantPage {
     dueDay: 5,
     currentCharge: payable,
     unpaidCount: 1,
+    extras: [],
     history: [
       {
         _id: chargeId,
+        kind: "rent",
+        label: undefined,
         period: "2026-11",
         periodLabel: "noviembre 2026",
         dueDate: "2026-11-05",
@@ -46,6 +49,8 @@ function pageWith(overrides: Partial<TenantPage> = {}): TenantPage {
       },
       {
         _id: "c_oct" as Id<"charges">,
+        kind: "rent",
+        label: undefined,
         period: "2026-10",
         periodLabel: "octubre 2026",
         dueDate: "2026-10-05",
@@ -64,7 +69,13 @@ const noop = () => {};
 
 const TODAY = "2026-11-03";
 
-function render(page: TenantPage, attempt: TenantAttempt | null = null, now: number | null = null, today = TODAY) {
+function render(
+  page: TenantPage,
+  attempt: TenantAttempt | null = null,
+  now: number | null = null,
+  today = TODAY,
+  selectedId: string | null = null,
+) {
   return renderToStaticMarkup(
     <TenantView
       page={page}
@@ -73,11 +84,23 @@ function render(page: TenantPage, attempt: TenantAttempt | null = null, now: num
       error={null}
       now={now}
       today={today}
+      selectedId={selectedId}
       onPay={noop}
       onDismiss={noop}
     />,
   );
 }
+
+const water: TenantExtra = {
+  _id: "c_agua" as Id<"charges">,
+  label: "Agua",
+  period: "2026-11",
+  amountCentavos: 35_000,
+  dueDate: "2026-11-20",
+  status: "scheduled",
+  badge: "Pendiente",
+  latestAttempt: null,
+};
 
 function historyOf(count: number): TenantPage["history"] {
   return Array.from({ length: count }, (_, i) => {
@@ -85,6 +108,8 @@ function historyOf(count: number): TenantPage["history"] {
     const period = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
     return {
       _id: `c_${period}` as Id<"charges">,
+      kind: "rent" as const,
+      label: undefined,
       period,
       periodLabel: period,
       dueDate: `${period}-05`,
@@ -243,6 +268,75 @@ describe("tenant page", () => {
 
   it("has a clear unavailable state", () => {
     expect(renderToStaticMarkup(<TenantUnavailable />)).toContain("Este enlace ya no está disponible");
+  });
+});
+
+describe("otros cobros", () => {
+  it("lists each unpaid extra under the rent with its own Pagar, the rent staying on the card", () => {
+    const html = render(pageWith({ extras: [water] }));
+    expect(html).toContain("Renta de noviembre 2026");
+    expect(html).toContain('<h2 id="otros-cobros">Otros cobros</h2>');
+    expect(html).toContain(
+      '<div class="ledger-head"><strong>Agua</strong><span class="amount">$350</span></div>' +
+        '<p class="ledger-detail"><span class="status-text pending">Pendiente</span> · <span>Vence el 20 nov</span></p>' +
+        '<button type="button" class="button secondary row-action">Pagar</button>',
+    );
+    expect(html.indexOf("Renta de noviembre 2026")).toBeLessThan(html.indexOf("Otros cobros"));
+    expect(render(pageWith())).not.toContain("Otros cobros");
+  });
+
+  it("puts a chosen extra on the card with both ways to pay, and the rent under it", () => {
+    const html = render(pageWith({ extras: [water] }), null, null, TODAY, water._id);
+    const card = html.slice(html.indexOf("pay-charge"), html.indexOf("</section>"));
+    expect(card).toContain('<p class="pay-period">Agua</p>');
+    expect(card).toContain("$350");
+    expect(card).toContain("Pagar con CoDi en mi celular");
+    expect(html).toContain('aria-label="Cobro por pagar"');
+    expect(html).toContain('<h2 id="otros-cobros">También por pagar</h2>');
+    expect(html).toContain("<strong>Renta de noviembre 2026</strong>");
+  });
+
+  it("keeps a just-paid extra on the card without the next rent date, then lists it in Otros pagos by name", () => {
+    const paidWater = {
+      _id: water._id,
+      kind: "extra" as const,
+      label: "Agua",
+      period: "2026-11",
+      periodLabel: "noviembre 2026",
+      dueDate: "2026-11-20",
+      amountCentavos: 35_000,
+      status: "paid" as const,
+      paidVia: "codi" as const,
+      paidDate: "2026-11-03",
+      badge: "Pagado" as const,
+    };
+    const page = pageWith({ history: [paidWater, ...pageWith().history] });
+    const paidAttempt = attempt({ chargeId: water._id, status: "paid", chargeStatus: "paid", amountCentavos: 35_000 });
+    expect(shownCharge(page, paidAttempt, water._id)).toMatchObject({ kind: "extra", title: "Agua" });
+    const html = render(page, paidAttempt, null, TODAY, water._id);
+    expect(html).toContain('<p class="pay-period">Agua</p>');
+    expect(html).not.toContain("La próxima vence");
+
+    const later = render(page);
+    const otros = later.slice(later.indexOf('<h2 id="otros-pagos">Otros pagos</h2>'));
+    expect(otros).toContain('<div class="ledger-head"><strong>Agua</strong><span class="amount">$350</span></div>');
+    expect(otros).toContain("Pagada el 3 nov");
+  });
+
+  it("lists paid extras after the months and their 12-month note, never among the months", () => {
+    const twelve = historyOf(12);
+    const deposit = { ...twelve[0], _id: "c_dep" as Id<"charges">, kind: "extra" as const, label: "Depósito" };
+    const html = render(pageWith({ history: [...twelve, deposit] }));
+    const months = html.slice(html.indexOf('<h2 id="historial">'), html.indexOf("Mostrando los últimos 12 meses"));
+    expect(months).not.toContain("Depósito");
+    expect(html.indexOf("Mostrando los últimos 12 meses")).toBeLessThan(html.indexOf('<h2 id="otros-pagos">Otros pagos</h2>'));
+    expect(html.indexOf('<h2 id="otros-pagos">Otros pagos</h2>')).toBeLessThan(html.indexOf("<strong>Depósito</strong>"));
+  });
+
+  it("counts only months of rent toward the 12-month note", () => {
+    const eleven = historyOf(11);
+    const extraPaid = { ...eleven[0], _id: "c_dep" as Id<"charges">, kind: "extra" as const, label: "Depósito" };
+    expect(render(pageWith({ history: [...eleven, extraPaid] }))).not.toContain("Mostrando los últimos 12 meses");
   });
 });
 

@@ -99,7 +99,10 @@ public final class PaymentSheetViewModel {
   // MARK: Header (the same in every phase)
 
   /// The inline navigation title.
-  public var title: String { role == .collect ? "Cobrar ahora" : "Pagar renta" }
+  public var title: String {
+    if role == .collect { return "Cobrar ahora" }
+    return target.isExtra ? "Pagar cobro" : "Pagar renta"
+  }
 
   public var amountText: String { Money.format(centavos: amountCentavos) }
 
@@ -109,10 +112,12 @@ public final class PaymentSheetViewModel {
     target.unitLabel.isEmpty ? attempt?.unitLabel ?? "" : target.unitLabel
   }
 
-  /// "Renta de noviembre · Depto 3"
+  /// What is being paid: "Renta de noviembre", or the extra's name ("Agua").
+  private var concept: String { target.extraLabel ?? "Renta de \(MXDate.monthName(target.period))" }
+
+  /// "Renta de noviembre · Depto 3" or "Agua · Depto 3"
   public var contextLine: String {
-    let month = "Renta de \(MXDate.monthName(target.period))"
-    return unitLabel.isEmpty ? month : "\(month) · \(unitLabel)"
+    unitLabel.isEmpty ? concept : "\(concept) · \(unitLabel)"
   }
 
   /// The other person: "De Ana López" (who pays the landlord) or "Para Carlos Ramírez" (who receives it).
@@ -123,7 +128,7 @@ public final class PaymentSheetViewModel {
 
   /// The header read as one sentence: "Renta de noviembre, Depto 3, 12,500 pesos, de Ana López".
   public var headerAccessibilityLabel: String {
-    var parts = ["Renta de \(MXDate.monthName(target.period))"]
+    var parts = [concept]
     if !unitLabel.isEmpty { parts.append(unitLabel) }
     parts.append(Money.spoken(centavos: amountCentavos))
     if !counterpartName.isEmpty { parts.append((role == .collect ? "de " : "para ") + counterpartName) }
@@ -195,7 +200,8 @@ public final class PaymentSheetViewModel {
 
   /// The reassurance under a pending request.
   public var waitingNote: String {
-    role == .collect ? "Puedes cerrar. La renta se marca pagada sola." : "Puedes cerrar. Se marca pagada sola."
+    guard role == .collect else { return target.isExtra ? "Puedes cerrar. Se marca pagado solo." : "Puedes cerrar. Se marca pagada sola." }
+    return target.isExtra ? "Puedes cerrar. El cobro se marca pagado solo." : "Puedes cerrar. La renta se marca pagada sola."
   }
 
   /// What VoiceOver announces when the sheet reaches a phase; nil for the ones the person started.

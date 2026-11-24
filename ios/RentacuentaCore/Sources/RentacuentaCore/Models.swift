@@ -176,6 +176,35 @@ public enum ChargeStatus: String, Decodable, Sendable {
   case scheduled, sent, paid, late, expired
 }
 
+/// A month of rent, or a one-off "otro cobro" (deposit, water bill...). Extras never count toward
+/// the score, the twelve-month strip or the automatic reminders.
+public enum ChargeKind: String, Decodable, Sendable {
+  case rent, extra
+
+  /// Older backends don't send a kind; everything they list is rent.
+  static func decode<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) throws -> ChargeKind {
+    try c.decodeIfPresent(String.self, forKey: key).flatMap(ChargeKind.init) ?? .rent
+  }
+}
+
+/// What an extra charge is for, as `charges.createExtra` takes it. `other` carries its own label.
+public enum ExtraCategory: String, Decodable, Sendable, CaseIterable, Identifiable {
+  case deposit, maintenance, water, electricity, gas, other
+
+  public var id: String { rawValue }
+
+  public var label: String {
+    switch self {
+    case .deposit: return "Depósito"
+    case .maintenance: return "Mantenimiento"
+    case .water: return "Agua"
+    case .electricity: return "Luz"
+    case .gas: return "Gas"
+    case .other: return "Otro"
+    }
+  }
+}
+
 /// The newest CoDi request of a charge, as the charge lists carry it.
 public struct AttemptSummary: Decodable, Sendable, Equatable {
   public let id: String
@@ -222,11 +251,15 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
   public let latestAttempt: AttemptSummary?
   /// The rental ended; Cobros still lists its unpaid months due by the end date, which the tenant can pay.
   public let leaseEnded: Bool
+  public let kind: ChargeKind
+  /// An extra's name ("Agua", "Depósito", "Pintura"); nil for rent.
+  public let label: String?
 
   public init(
     id: String, leaseId: String, unitLabel: String, tenantName: String, period: String, dueDate: String,
     amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil, paidDate: String? = nil,
-    badge: String? = nil, latestAttempt: AttemptSummary? = nil, leaseEnded: Bool = false
+    badge: String? = nil, latestAttempt: AttemptSummary? = nil, leaseEnded: Bool = false, kind: ChargeKind = .rent,
+    label: String? = nil
   ) {
     self.id = id
     self.leaseId = leaseId
@@ -241,11 +274,13 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
     self.badge = badge ?? Badge(status: status, paidVia: paidVia).label
     self.latestAttempt = latestAttempt
     self.leaseEnded = leaseEnded
+    self.kind = kind
+    self.label = label
   }
 
   enum CodingKeys: String, CodingKey {
     case id = "_id", leaseId, unitLabel, tenantName, period, dueDate, amountCentavos, status, paidVia, paidDate,
-      badge, latestAttempt, leaseEnded
+      badge, latestAttempt, leaseEnded, kind, label
   }
 
   public init(from decoder: Decoder) throws {
@@ -263,9 +298,22 @@ public struct ChargeRow: Decodable, Sendable, Equatable, Identifiable {
     badge = try c.decodeIfPresent(String.self, forKey: .badge) ?? Badge(status: status, paidVia: paidVia).label
     latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
     leaseEnded = try c.decodeIfPresent(Bool.self, forKey: .leaseEnded) ?? false
+    kind = try ChargeKind.decode(c, .kind)
+    label = try c.decodeIfPresent(String.self, forKey: .label)
   }
 
   public var badgeKind: Badge { Badge(status: status, paidVia: paidVia) }
+  public var isExtra: Bool { kind == .extra }
+  /// "Noviembre 2026" for rent, the extra's name otherwise.
+  public var title: String { ChargeTitle.of(kind: kind, label: label, period: period) }
+}
+
+/// How a charge is named on screen: its month for rent, its label for an extra.
+enum ChargeTitle {
+  static func of(kind: ChargeKind, label: String?, period: String) -> String {
+    if kind == .extra { return label ?? "Otro cobro" }
+    return MXDate.monthTitle(period).capitalized(with: Money.locale)
+  }
 }
 
 public struct ChargesPage: Decodable, Sendable, Equatable {
@@ -539,10 +587,14 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
   /// From `charges.listForTenant`: the tenant may pay it now. Lists without it (the landlord's, older
   /// backends) count every unpaid charge.
   public let payable: Bool
+  public let kind: ChargeKind
+  /// An extra's name; nil for rent.
+  public let label: String?
 
   public init(
     id: String, period: String, dueDate: String, amountCentavos: Int, status: ChargeStatus, paidVia: String? = nil,
-    paidDate: String? = nil, latestAttempt: AttemptSummary? = nil, payable: Bool? = nil
+    paidDate: String? = nil, latestAttempt: AttemptSummary? = nil, payable: Bool? = nil, kind: ChargeKind = .rent,
+    label: String? = nil
   ) {
     self.id = id
     self.period = period
@@ -553,10 +605,12 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     self.paidDate = paidDate
     self.latestAttempt = latestAttempt
     self.payable = payable ?? (status != .paid)
+    self.kind = kind
+    self.label = label
   }
 
   enum CodingKeys: String, CodingKey {
-    case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate, latestAttempt, payable
+    case id = "_id", period, dueDate, amountCentavos, status, paidVia, paidDate, latestAttempt, payable, kind, label
   }
 
   public init(from decoder: Decoder) throws {
@@ -570,13 +624,18 @@ public struct LeaseCharge: Decodable, Sendable, Equatable, Identifiable {
     paidDate = try c.decodeIfPresent(String.self, forKey: .paidDate)
     latestAttempt = try c.decodeIfPresent(AttemptSummary.self, forKey: .latestAttempt)
     payable = try c.decodeIfPresent(Bool.self, forKey: .payable) ?? (status != .paid)
+    kind = try ChargeKind.decode(c, .kind)
+    label = try c.decodeIfPresent(String.self, forKey: .label)
   }
 
   public var badge: Badge { Badge(status: status, paidVia: paidVia) }
+  public var isExtra: Bool { kind == .extra }
+  /// "Noviembre 2026" for rent, the extra's name otherwise.
+  public var title: String { ChargeTitle.of(kind: kind, label: label, period: period) }
 }
 
 /// A rental the signed-in person pays or paid, from `charges.listForTenant` (active ones first), with
-/// its last 12 charges newest first. It never carries the landlord's phone or CLABE.
+/// its last 12 rent charges newest first, then its extras newest first. It never carries the landlord's phone or CLABE.
 public struct TenantRental: Decodable, Sendable, Equatable, Identifiable {
   public let leaseId: String
   public let unitLabel: String
@@ -676,6 +735,23 @@ public struct LeaseChanges: Sendable, Equatable {
   }
 
   public var isEmpty: Bool { rentCentavos == nil && dueDay == nil && bankAccountId == nil }
+}
+
+/// What "Nuevo cobro" sends (`charges.createExtra`); `label` only for `.other`.
+public struct NewExtraCharge: Sendable, Equatable {
+  public var leaseId: String
+  public var category: ExtraCategory
+  public var label: String?
+  public var amountCentavos: Int
+  public var dueDate: String
+
+  public init(leaseId: String, category: ExtraCategory, label: String? = nil, amountCentavos: Int, dueDate: String) {
+    self.leaseId = leaseId
+    self.category = category
+    self.label = label
+    self.amountCentavos = amountCentavos
+    self.dueDate = dueDate
+  }
 }
 
 public struct NewBankAccount: Sendable, Equatable {

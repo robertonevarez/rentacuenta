@@ -93,9 +93,10 @@ public final class CobrosViewModel {
   /// One segment per charge for the progress bar, paid ones first so it fills from the leading edge.
   public var segments: [Bool] { paidRows.map { _ in true } + currentDueRows.map { _ in false } }
 
-  /// Active leases with no charge this month, for example ones that start next month.
+  /// Active leases with no rent charge this month, for example ones that start next month. An extra
+  /// due this month doesn't count: the rent is still to come.
   public var upcomingLeases: [LeaseItem] {
-    let charged = Set(rows.map(\.leaseId))
+    let charged = Set(rows.filter { !$0.isExtra }.map(\.leaseId))
     return (leases ?? []).filter { $0.status == "active" && !charged.contains($0.id) }
   }
 
@@ -131,10 +132,11 @@ public final class CobrosViewModel {
 
   /// A row from a month other than `period` names its month: "Depto 3 · octubre · 4 días tarde". An
   /// unpaid month of a rental that ended says so instead of its due date: "Depto 3 · octubre · renta
-  /// terminada" (the tenant can still pay it, and it is never marked late).
+  /// terminada" (the tenant can still pay it, and it is never marked late). An extra leads with its
+  /// name: "Agua · Depto 3 · vence el 20 nov".
   public static func detail(for row: ChargeRow, today: String, period: String?) -> RowDetail {
-    let label = period.map { $0 == row.period ? row.unitLabel : "\(row.unitLabel) · \(MXDate.monthName(row.period))" }
-      ?? row.unitLabel
+    let unit = row.isExtra ? "\(row.title) · \(row.unitLabel)" : row.unitLabel
+    let label = period.map { $0 == row.period ? unit : "\(unit) · \(MXDate.monthName(row.period))" } ?? unit
     if row.status == .paid {
       let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
       // Same wording as the badge, "Pagado · sin CoDi".

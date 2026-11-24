@@ -12,6 +12,7 @@ export type TenantPageResult = FunctionReturnType<typeof api.tenantPage.get>;
 export type TenantPage = Extract<TenantPageResult, { status: "ok" }>;
 export type TenantCharge = NonNullable<TenantPage["currentCharge"]>;
 export type TenantHistoryItem = TenantPage["history"][number];
+export type TenantExtra = TenantPage["extras"][number];
 export type TenantAttempt = NonNullable<FunctionReturnType<typeof api.tenantPage.attempt>>;
 export type Badge = TenantCharge["badge"];
 

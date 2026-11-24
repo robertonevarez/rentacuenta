@@ -14,6 +14,7 @@
 - One simulator and one build at a time (8 GB RAM). Shut the simulator down when done.
 - Simulator automation with AXe; the fake backend is enabled with `-useFakeBackend -fakeSeed empty|landlord|landlordWithLease|tenant|both`.
 - Real phone: `ios/scripts/install-device.sh` (Debug, dev backend).
+- Otros cobros: no fake seed has an extra. To see one, open the rental in `landlordWithLease` and use "Nuevo cobro"; for the tenant side use `both` and create the extra as María (5587654321), or use the dev backend after `demo.reset`, where Ana's lease has a paid Depósito in its first month.
 
 ## Ports
 - Web dev server: 3100. Chrome CDP: 9333. Never use 5000, 7000 or 5432.

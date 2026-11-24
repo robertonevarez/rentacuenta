@@ -121,8 +121,8 @@ public final class ReceivedInviteViewModel {
   }
 }
 
-/// One charge for its landlord: status, CoDi request, the "Pagado sin CoDi" declaration and the
-/// form that makes one.
+/// One charge for its landlord, a month of rent or an extra: status, CoDi request, the "Pagado sin
+/// CoDi" declaration and the form that makes one, and "Eliminar cobro" for an unpaid extra.
 @MainActor
 @Observable
 public final class ChargeDetailViewModel {
@@ -149,6 +149,9 @@ public final class ChargeDetailViewModel {
   public private(set) var declareErrorStep: DeclareStep?
 
   public private(set) var isUndoing = false
+  public private(set) var isDeleting = false
+  /// Set once "Eliminar cobro" worked; the screen closes.
+  public private(set) var didDelete = false
   public private(set) var receiptLoading = false
   @ObservationIgnored private var allLeases: [LeaseItem] = []
   /// Bumped when the open CoDi request reaches its expiry, so `hasOpenRequest` is read again and
@@ -170,6 +173,20 @@ public final class ChargeDetailViewModel {
   }
 
   public var row: ChargeRow? { detail?.row }
+
+  public var isExtra: Bool { row?.isExtra ?? false }
+
+  /// "Noviembre 2026" for rent, "Agua" for an extra.
+  public var title: String? { row?.title }
+
+  /// What the screen calls this charge in its sentences: "este mes" or "este cobro".
+  private var noun: String { isExtra ? "este cobro" : "este mes" }
+
+  /// "Eliminar cobro": an unpaid extra with no CoDi request in flight (the backend refuses the rest).
+  public var canDelete: Bool {
+    guard let detail, detail.row.isExtra else { return false }
+    return !detail.isPaid && !hasOpenRequest
+  }
 
   /// A push or QR still open: declaring would fail with `SOLICITUD_PENDIENTE`.
   public var hasOpenRequest: Bool {
@@ -206,14 +223,15 @@ public final class ChargeDetailViewModel {
     guard canCollect, let row, let lease else { return nil }
     return PaymentTarget(
       chargeId: row.id, amountCentavos: row.amountCentavos, period: row.period, name: row.tenantName,
-      phone: lease.tenantPhone, unitLabel: row.unitLabel, latestAttempt: row.latestAttempt)
+      phone: lease.tenantPhone, unitLabel: row.unitLabel, latestAttempt: row.latestAttempt,
+      extraLabel: row.isExtra ? row.title : nil)
   }
 
   /// Why "Cobrar ahora" is missing on an unpaid month of a rental that ended.
   public var leaseEndedNote: String? {
     guard let detail, !detail.isPaid, !detail.leaseActive else { return nil }
-    if let end = lease?.endDate, detail.row.dueDate > end { return "La renta terminó antes de que venciera este mes." }
-    return "La renta terminó. Tu inquilino todavía puede pagar este mes con CoDi."
+    if let end = lease?.endDate, detail.row.dueDate > end { return "La renta terminó antes de que venciera \(noun)." }
+    return "La renta terminó. Tu inquilino todavía puede pagar \(noun) con CoDi."
   }
 
   public var isPaidWithCoDi: Bool { (detail?.isPaid ?? false) && !(detail?.isDeclared ?? false) }
@@ -320,6 +338,25 @@ public final class ChargeDetailViewModel {
       _ = try await session.api.undoDeclaredPayment(token: session.token, chargeId: chargeId)
       return true
     } catch {
+      errorMessage = session.onError(error)
+      return false
+    }
+  }
+
+  /// Deletes an unpaid extra. The live charge goes away with it, so the subscriptions stop first and
+  /// only come back when the delete fails. Returns whether it worked.
+  public func delete() async -> Bool {
+    guard canDelete, !isDeleting else { return false }
+    isDeleting = true
+    errorMessage = nil
+    defer { isDeleting = false }
+    queries.cancel()
+    do {
+      try await session.api.deleteExtraCharge(token: session.token, chargeId: chargeId)
+      didDelete = true
+      return true
+    } catch {
+      start()
       errorMessage = session.onError(error)
       return false
     }

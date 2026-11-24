@@ -90,12 +90,15 @@ public struct PaymentTarget: Sendable, Equatable, Identifiable {
   /// The rented property ("Depto 3").
   public let unitLabel: String
   public let latestAttempt: AttemptSummary?
+  /// An extra's name ("Agua"); nil for rent.
+  public let extraLabel: String?
 
   public var id: String { chargeId }
+  public var isExtra: Bool { extraLabel != nil }
 
   public init(
     chargeId: String, amountCentavos: Int, period: String, name: String, phone: String = "", unitLabel: String = "",
-    latestAttempt: AttemptSummary? = nil
+    latestAttempt: AttemptSummary? = nil, extraLabel: String? = nil
   ) {
     self.chargeId = chargeId
     self.amountCentavos = amountCentavos
@@ -104,12 +107,13 @@ public struct PaymentTarget: Sendable, Equatable, Identifiable {
     self.phone = phone
     self.unitLabel = unitLabel
     self.latestAttempt = latestAttempt
+    self.extraLabel = extraLabel
   }
 
   public init(charge: LeaseCharge, name: String, phone: String = "", unitLabel: String = "") {
     self.init(
       chargeId: charge.id, amountCentavos: charge.amountCentavos, period: charge.period, name: name, phone: phone,
-      unitLabel: unitLabel, latestAttempt: charge.latestAttempt)
+      unitLabel: unitLabel, latestAttempt: charge.latestAttempt, extraLabel: charge.isExtra ? charge.title : nil)
   }
 }
 
@@ -130,11 +134,15 @@ public struct Receipt: Decodable, Sendable, Equatable {
   public let daysLate: Int?
   public let trackingKey: String?
   public let codiFolio: String?
+  public let kind: ChargeKind
+  /// What an extra was for ("Depósito en garantía", "Agua"); nil for rent, where the month says it.
+  public let concept: String?
 
   public init(
     folio: String, landlordName: String, tenantName: String, unitLabel: String, period: String,
     periodLabel: String? = nil, amountCentavos: Int, paidAt: Date? = nil, paidDate: String, paidVia: String = "codi",
-    dueDate: String, daysLate: Int? = nil, trackingKey: String? = nil, codiFolio: String? = nil
+    dueDate: String, daysLate: Int? = nil, trackingKey: String? = nil, codiFolio: String? = nil,
+    kind: ChargeKind = .rent, concept: String? = nil
   ) {
     self.folio = folio
     self.landlordName = landlordName
@@ -150,11 +158,13 @@ public struct Receipt: Decodable, Sendable, Equatable {
     self.daysLate = daysLate
     self.trackingKey = trackingKey
     self.codiFolio = codiFolio
+    self.kind = kind
+    self.concept = concept
   }
 
   enum CodingKeys: String, CodingKey {
     case folio, landlordName, tenantName, unitLabel, period, periodLabel, amountCentavos, paidAt, paidDate, paidVia,
-      dueDate, daysLate, trackingKey, codiFolio
+      dueDate, daysLate, trackingKey, codiFolio, kind, concept
   }
 
   public init(from decoder: Decoder) throws {
@@ -173,10 +183,21 @@ public struct Receipt: Decodable, Sendable, Equatable {
     daysLate = try c.wireIntIfPresent(.daysLate)
     trackingKey = try c.decodeIfPresent(String.self, forKey: .trackingKey)
     codiFolio = try c.decodeIfPresent(String.self, forKey: .codiFolio)
+    kind = try ChargeKind.decode(c, .kind)
+    concept = try c.decodeIfPresent(String.self, forKey: .concept)
   }
 
   /// "Noviembre 2026"
   public var monthText: String { periodLabel.prefix(1).uppercased(with: Money.locale) + periodLabel.dropFirst() }
+
+  /// An extra's receipt names what it was for instead of a month.
+  private var extraConcept: String? { kind == .extra ? concept ?? "Otro cobro" : nil }
+
+  /// "Recibo de renta", or "Recibo de pago" for an extra.
+  public var title: String { extraConcept == nil ? "Recibo de renta" : "Recibo de pago" }
+
+  /// The line under the title: "Depto 3 · Noviembre 2026" or "Depto 3 · Depósito en garantía".
+  public var subtitle: String { "\(unitLabel) · \(extraConcept ?? monthText)" }
 
   /// "Pagado con CoDi" or "Pagado sin CoDi".
   public var methodText: String { paidVia == "declared" ? "Pagado sin CoDi" : "Pagado con CoDi" }
@@ -188,7 +209,7 @@ public struct Receipt: Decodable, Sendable, Equatable {
       ReceiptLine("Pagó", tenantName),
       ReceiptLine("Recibió", landlordName),
       ReceiptLine("Propiedad", unitLabel),
-      ReceiptLine("Mes", monthText),
+      extraConcept.map { ReceiptLine("Concepto", $0) } ?? ReceiptLine("Mes", monthText),
       ReceiptLine("Monto", Money.format(centavos: amountCentavos)),
       ReceiptLine("Fecha de pago", MXDate.long(paidDate)),
       ReceiptLine("Forma de pago", methodText),

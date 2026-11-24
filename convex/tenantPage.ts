@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { isRent } from "./lib/charges";
 import { appError } from "./lib/errors";
 import { leaseAllowsPayment } from "./lib/leases";
 import { firstName } from "./lib/names";
@@ -48,7 +49,8 @@ async function latestAttemptView(ctx: QueryCtx, chargeId: Id<"charges">, now: nu
 /**
  * Tenant first name, unit, landlord first name, the charge to pay now and the last 12 months, or
  * `{ status: "unavailable" }` for an unknown or revoked token. The current charge is the oldest
- * unpaid one the tenant can still pay; when everything is paid, the newest charge.
+ * unpaid rent the tenant can still pay; when every month is paid, the newest one. `extras` are the
+ * unpaid "Otros cobros" the tenant can pay, oldest due first; paid extras join the history.
  */
 export const get = query({
   args: { token: v.string() },
@@ -65,8 +67,16 @@ export const get = query({
         .order("desc")
         .collect(),
     ]);
-    const unpaid = charges.filter((c) => c.status !== "paid" && leaseAllowsPayment(lease, c));
-    const current = unpaid.at(-1) ?? charges[0] ?? null;
+    const rent = charges.filter(isRent);
+    const extras = charges.filter((c) => !isRent(c));
+    const unpaid = rent.filter((c) => c.status !== "paid" && leaseAllowsPayment(lease, c));
+    const current = unpaid.at(-1) ?? rent[0] ?? null;
+    const unpaidExtras = extras
+      .filter((c) => c.status !== "paid" && leaseAllowsPayment(lease, c))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a._creationTime - b._creationTime);
+    const history = [...rent.slice(0, HISTORY_LENGTH), ...extras.filter((c) => c.status === "paid")].sort(
+      (a, b) => b.dueDate.localeCompare(a.dueDate) || b._creationTime - a._creationTime,
+    );
     const now = Date.now();
     return {
       status: "ok" as const,
@@ -92,8 +102,22 @@ export const get = query({
           }
         : null,
       unpaidCount: unpaid.length,
-      history: charges.slice(0, HISTORY_LENGTH).map((c) => ({
+      extras: await Promise.all(
+        unpaidExtras.map(async (c) => ({
+          _id: c._id,
+          label: c.label ?? "",
+          period: c.period,
+          amountCentavos: c.amountCentavos,
+          dueDate: c.dueDate,
+          status: c.status,
+          badge: badgeFor(c),
+          latestAttempt: await latestAttemptView(ctx, c._id, now),
+        })),
+      ),
+      history: history.map((c) => ({
         _id: c._id,
+        kind: c.kind ?? ("rent" as const),
+        label: c.label,
         period: c.period,
         periodLabel: periodLabel(c.period),
         dueDate: c.dueDate,

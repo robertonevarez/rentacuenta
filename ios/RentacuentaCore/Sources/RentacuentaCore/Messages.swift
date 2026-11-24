@@ -60,6 +60,14 @@ public enum Messages {
     if centavos > max { return "La renta puede ser de hasta \(Money.short(centavos: max))." }
     return nil
   }
+  /// Under the amount of "Nuevo cobro": why it can't be used; nil when it is fine or empty.
+  public static func amountHint(_ text: String, max: Int) -> String? {
+    guard !text.isEmpty else { return nil }
+    guard let centavos = Money.parsePesos(text) else { return "Escribe el monto en pesos, por ejemplo 1500." }
+    if centavos == 0 { return "El monto tiene que ser mayor a $0." }
+    if centavos > max { return "El monto puede ser de hasta \(Money.short(centavos: max))." }
+    return nil
+  }
   public static let ownPhone = "Ese es tu celular. Escribe el de tu inquilino."
   public static let ownPhoneLandlord = "Ese es tu celular. Escribe el de tu arrendador."
   public static let noHistory =

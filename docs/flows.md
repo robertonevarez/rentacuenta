@@ -184,7 +184,14 @@ flowchart TD
   Payer -- "lease ended or removed" --> Gone
   Landlord -. "milestone 2" .-> Cobrar["Cobrar ahora"]
   Payer -. "milestone 2" .-> Pagar["Pagar"]
+  Landlord --> Otros["Otros cobros under the strip: extras newest first, Nuevo cobro (active rental)"]
+  Otros -- "Nuevo cobro" --> NewExtra[["¿Qué vas a cobrar? (Depósito, Mantenimiento, Agua, Luz, Gas, Otro) → ¿Cómo se llama el cobro? (Otro only) → ¿Cuánto es? → ¿Para cuándo? (today) → Crear cobro"]]
+  NewExtra -- "created" --> Otros
+  Otros -- "an extra" --> ChargeDetail["Charge detail: Cobrar ahora, Marcar como pagado sin CoDi, Deshacer, Recibo, Eliminar cobro (unpaid, no open request, confirm)"]
+  Payer --> OtrosPay["Otros cobros: an unpaid one opens Pagar cobro, a paid one its receipt"]
 ```
+
+"Otros cobros" (decided 2026-11-24) are one-off charges next to the rent: the deposit, a water or electricity bill, or anything the landlord names (up to 24 characters). They read Pendiente, Atrasado or Pagado like rent and are paid with CoDi the same way, but never count toward the score, the lender report or the twelve-month strip, and never get the 08:07 pushes. After "Crear cobro" the sheet just closes: the new extra appears under "Otros cobros", one tap from "Cobrar ahora". In Cobros an extra due this month counts in the totals and the bar and reads "Agua · Depto 3 · vence el 20 nov" under the tenant's name. A tenant sees unpaid extras in Inicio under "Otros cobros" (below "Tu renta") and in the rental detail, and pays each from its row; the pinned "Pagar" stays the earliest unpaid rent. On `/t/<token>` unpaid extras sit under the rent, each with its own "Pagar", and paid ones get their own "Otros pagos" list after the months of rent.
 
 ## 9. Charges and payments (backend)
 
@@ -198,6 +205,7 @@ flowchart TD
   Expired -- "M2: Cobrar ahora / Pagar" --> Push
   Webhook(["Pey webhook, verified"]) --> Paid["paid (codi), any prior state"]
   Declared(["Landlord declares (M2 UI)"]) --> PaidD["paid (declared): Pagado · sin CoDi"]
+  Extra(["Landlord: Nuevo cobro"]) --> ExtraCharge["extra charge (scheduled, or late when back-dated past grace); late after grace like rent, no 08:07 pushes"]
   Poll(["Every 3 h"]) --> Accounts["Pending CLABEs: Activa or No válida"]
 ```
 

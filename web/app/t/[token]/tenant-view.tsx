@@ -6,7 +6,7 @@ import { StatusText, type StatusTone } from "../../_components/status-text";
 import { UnavailableState } from "../../_components/unavailable";
 import { dueDateFor, formatCountdown, formatDateTime, formatMoney, formatShortDate, nextPeriod } from "@/lib/format";
 import { attemptFailureMessage } from "@/lib/messages";
-import type { Badge, TenantAttempt, TenantCharge, TenantHistoryItem, TenantPage } from "@/lib/types";
+import type { Badge, TenantAttempt, TenantCharge, TenantExtra, TenantHistoryItem, TenantPage } from "@/lib/types";
 
 export type PayKind = "push" | "qr";
 
@@ -18,8 +18,45 @@ export type PaymentPhase =
   | { name: "expired"; kind: PayKind }
   | { name: "failed"; kind: PayKind; message: string };
 
-/** `tenantPage.get` returns at most this many months of history. */
+/** `tenantPage.get` returns at most this many months of rent history. */
 const HISTORY_LIMIT = 12;
+
+/** What the charge card and the "Otros cobros" rows need, for a month of rent or an extra. */
+export type CardCharge = {
+  _id: TenantCharge["_id"];
+  kind: "rent" | "extra";
+  title: string;
+  period: string;
+  amountCentavos: number;
+  dueDate: string;
+  status: TenantCharge["status"];
+  paidVia?: TenantCharge["paidVia"];
+  paidDate?: string;
+  badge: Badge;
+  payable: boolean;
+};
+
+export function rentCard(charge: TenantCharge): CardCharge {
+  return { ...charge, kind: "rent", title: `Renta de ${charge.periodLabel}` };
+}
+
+export function extraCard(extra: TenantExtra): CardCharge {
+  return { ...extra, kind: "extra", title: extra.label, payable: true };
+}
+
+/** "Renta de noviembre 2026" for a month, the extra's own name ("Agua", "Depósito") otherwise. */
+export function historyTitle(item: TenantHistoryItem): string {
+  return item.kind === "extra" ? (item.label ?? "Otro cobro") : item.periodLabel;
+}
+
+function historyCard(item: TenantHistoryItem): CardCharge {
+  return {
+    ...item,
+    kind: item.kind,
+    title: item.kind === "extra" ? historyTitle(item) : `Renta de ${item.periodLabel}`,
+    payable: false,
+  };
+}
 
 /**
  * Where the payment stands. `now` is null until the page has mounted, so the server render and
@@ -63,7 +100,7 @@ export function dueLine(dueDate: string, today: string): string {
 
 /** One line about a charge's state: "Vence el 5 dic", "Vence hoy", "Venció el 5 dic", "Pagada el 3 nov", "Pagada sin CoDi". */
 export function chargeLine(
-  charge: Pick<TenantHistoryItem, "status" | "paidVia" | "paidDate" | "dueDate">,
+  charge: Pick<TenantHistoryItem, "status" | "dueDate"> & Partial<Pick<TenantHistoryItem, "paidVia" | "paidDate">>,
   today: string,
 ): string {
   if (charge.status === "paid") {
@@ -250,14 +287,14 @@ function ChargeCard({
   onPay,
   onDismiss,
 }: {
-  charge: TenantCharge | TenantHistoryItem;
+  charge: CardCharge;
   phase: PaymentPhase;
   error: string | null;
   now: number | null;
   today: string;
   nextDue: string | null;
 } & Actions) {
-  const canPay = "payable" in charge && charge.payable;
+  const canPay = charge.payable;
   const messageRef = useRef<HTMLParagraphElement | null>(null);
   const key = phaseKey(phase);
   const lastKey = useRef(key);
@@ -284,8 +321,8 @@ function ChargeCard({
 
   const paidNow = phase.name === "paid";
   return (
-    <section className="pay-charge centered" aria-label="Renta por pagar">
-      <p className="pay-period">Renta de {charge.periodLabel}</p>
+    <section className="pay-charge centered" aria-label={charge.kind === "rent" ? "Renta por pagar" : "Cobro por pagar"}>
+      <p className="pay-period">{charge.title}</p>
       <p className="pay-amount">{formatMoney(charge.amountCentavos)}</p>
       {paidNow ? null : (
         <p className="pay-status" ref={phase.name === "idle" ? messageRef : undefined} tabIndex={-1}>
@@ -312,26 +349,86 @@ function ChargeCard({
   );
 }
 
-function History({ items, truncated, today }: { items: TenantHistoryItem[]; truncated: boolean; today: string }) {
+/**
+ * What else can be paid now, under the card: the unpaid "Otros cobros" (and the month of rent when
+ * an extra is on the card), each with its own "Pagar".
+ */
+function OtherCharges({
+  items,
+  title,
+  today,
+  onSelect,
+}: {
+  items: CardCharge[];
+  title: string;
+  today: string;
+  onSelect: (id: CardCharge["_id"]) => void;
+}) {
   if (items.length === 0) return null;
   return (
-    <section className="tenant-section" aria-labelledby="historial">
-      <h2 id="historial">Tus pagos</h2>
+    <section className="tenant-section" aria-labelledby="otros-cobros">
+      <h2 id="otros-cobros">{title}</h2>
       <ul className="ledger-rows history">
         {items.map((item) => (
           <li key={item._id}>
             <div className="ledger-head">
-              <strong>{item.periodLabel}</strong>
+              <strong>{item.title}</strong>
               <span className="amount">{formatMoney(item.amountCentavos)}</span>
             </div>
             <p className="ledger-detail">
               <ChargeStatus badge={item.badge} /> · <span>{chargeLine(item, today)}</span>
             </p>
+            <button type="button" className="button secondary row-action" onClick={() => onSelect(item._id)}>
+              Pagar
+            </button>
           </li>
         ))}
       </ul>
-      {truncated ? <p className="pay-help history-note">Mostrando los últimos 12 meses</p> : null}
     </section>
+  );
+}
+
+function HistoryRows({ items, today }: { items: TenantHistoryItem[]; today: string }) {
+  return (
+    <ul className="ledger-rows history">
+      {items.map((item) => (
+        <li key={item._id}>
+          <div className="ledger-head">
+            <strong>{historyTitle(item)}</strong>
+            <span className="amount">{formatMoney(item.amountCentavos)}</span>
+          </div>
+          <p className="ledger-detail">
+            <ChargeStatus badge={item.badge} /> · <span>{chargeLine(item, today)}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The months of rent, then the paid extras in their own list: mixed in, an extra paid long ago sat
+ * under the oldest month and above "Mostrando los últimos 12 meses", which counts months only.
+ */
+function History({ items, truncated, today }: { items: TenantHistoryItem[]; truncated: boolean; today: string }) {
+  const months = items.filter((item) => item.kind === "rent");
+  const extras = items.filter((item) => item.kind === "extra");
+  return (
+    <>
+      {months.length > 0 ? (
+        <section className="tenant-section" aria-labelledby="historial">
+          <h2 id="historial">Tus pagos</h2>
+          <HistoryRows items={months} today={today} />
+          {truncated ? <p className="pay-help history-note">Mostrando los últimos 12 meses</p> : null}
+        </section>
+      ) : null}
+      {extras.length > 0 ? (
+        <section className="tenant-section" aria-labelledby="otros-pagos">
+          <h2 id="otros-pagos">Otros pagos</h2>
+          <HistoryRows items={extras} today={today} />
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -345,9 +442,26 @@ export function TenantUnavailable() {
 }
 
 /**
+ * The charge on the card: one that just got paid (it has moved to the history), else the extra the
+ * tenant chose to pay, else the month of rent to pay now.
+ */
+export function shownCharge(
+  page: TenantPage,
+  attempt: TenantAttempt | null | undefined,
+  selectedId: string | null,
+): CardCharge | null {
+  const current = page.currentCharge;
+  const justPaid = attempt && page.history.find((h) => h._id === attempt.chargeId && h._id !== current?._id);
+  if (justPaid) return historyCard(justPaid);
+  const selected = selectedId ? page.extras.find((e) => e._id === selectedId) : undefined;
+  if (selected) return extraCard(selected);
+  return current ? rentCard(current) : null;
+}
+
+/**
  * The tenant page ("tú"). The landlord holds this link too, so it shows only what
  * `tenantPage.get` returns: never the score, phones or the CLABE. `today` is Mexico City's date
- * from the server render.
+ * from the server render. `selectedId` is the extra the tenant chose to pay; null is the rent.
  */
 export function TenantView({
   page,
@@ -356,6 +470,8 @@ export function TenantView({
   error,
   now,
   today,
+  selectedId = null,
+  onSelect = () => {},
   onPay,
   onDismiss,
 }: {
@@ -365,15 +481,19 @@ export function TenantView({
   error: string | null;
   now: number | null;
   today: string;
+  selectedId?: string | null;
+  onSelect?: (id: CardCharge["_id"] | null) => void;
 } & Actions) {
   const current = page.currentCharge;
   const phase = paymentPhase(attempt, sending, now);
-  // A request that just got paid keeps its own month on the card even after the current charge moves on.
-  const shown = (attempt && page.history.find((h) => h._id === attempt.chargeId && h._id !== current?._id)) || current;
+  const shown = shownCharge(page, attempt, selectedId);
   const ended = page.leaseStatus === "ended";
   const extraUnpaid = page.unpaidCount - (current?.payable ? 1 : 0);
-  const nextDue = shown ? nextDueDate(page, shown, today) : null;
+  const nextDue = shown?.kind === "rent" ? nextDueDate(page, shown, today) : null;
   const history = page.history.filter((h) => h._id !== shown?._id);
+  const rentAside = current?.payable && shown && shown._id !== current._id ? [rentCard(current)] : [];
+  const others = [...rentAside, ...page.extras.filter((e) => e._id !== shown?._id).map(extraCard)];
+  const rentMonths = page.history.filter((h) => h.kind === "rent").length;
 
   return (
     <div className="column tenant">
@@ -408,6 +528,13 @@ export function TenantView({
         <p className="callout">Todavía no hay cobros. El primero vence el día {page.dueDay}.</p>
       )}
 
+      <OtherCharges
+        items={others}
+        title={rentAside.length > 0 ? "También por pagar" : "Otros cobros"}
+        today={today}
+        onSelect={(id) => onSelect(id === current?._id ? null : id)}
+      />
+
       {extraUnpaid > 0 ? (
         <p className="pay-help">
           {extraUnpaid === 1
@@ -416,7 +543,7 @@ export function TenantView({
         </p>
       ) : null}
 
-      <History items={history} truncated={page.history.length >= HISTORY_LIMIT} today={today} />
+      <History items={history} truncated={rentMonths >= HISTORY_LIMIT} today={today} />
 
       <p className="callout">
         <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita el pago directo en la cuenta de tu arrendador.

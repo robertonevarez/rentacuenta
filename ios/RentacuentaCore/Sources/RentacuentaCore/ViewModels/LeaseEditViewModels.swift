@@ -16,7 +16,7 @@ public final class EditRentalViewModel {
   public var bankAccountId: String { didSet { if bankAccountId != oldValue { answerChanged() } } }
 
   public internal(set) var accounts: [BankAccount]?
-  /// The rental's charges, for what happens to this month's.
+  /// The rental's charges, for what happens to this month's rent.
   public internal(set) var charges: [LeaseCharge]?
   /// The backend's date, or the phone's (or the one passed to init) until it arrives.
   public internal(set) var today: String { didSet { todayLoaded = true } }
@@ -128,7 +128,7 @@ public final class EditRentalViewModel {
   // MARK: This month's charge
 
   private var period: String { MXDate.period(of: today) }
-  private var currentCharge: LeaseCharge? { charges?.first { $0.period == period } }
+  private var currentCharge: LeaseCharge? { charges?.first { $0.period == period && !$0.isExtra } }
 
   /// What saving does to this month's charge, by the backend's rule (`syncCurrentCharge`): it follows
   /// the new rent and pay day only while it is unpaid, not late and has no CoDi request in progress.

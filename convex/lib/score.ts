@@ -10,7 +10,8 @@ import { addDays, daysBetween } from "./time";
 export type ScoreCharge = Pick<
   Doc<"charges">,
   "period" | "dueDate" | "graceEndDate" | "amountCentavos" | "status" | "paidVia" | "paidDate"
->;
+> &
+  Partial<Pick<Doc<"charges">, "kind">>;
 
 export type Tier = "Excelente" | "Bueno" | "En construcción";
 
@@ -48,10 +49,11 @@ const HISTORY_CAP = 24;
 const STREAK_CAP = 12;
 
 /**
- * The month as the score sees it, or null when it does not count: declared payments, months still
- * inside grace and anything not paid through CoDi are left out.
+ * The month as the score sees it, or null when it does not count: "Otros cobros" extras, declared
+ * payments, months still inside grace and anything not paid through CoDi are left out.
  */
 function countedMonth(charge: ScoreCharge, today: string): ScoreMonth | null {
+  if (charge.kind === "extra") return null;
   const base = { period: charge.period, dueDate: charge.dueDate, amountCentavos: charge.amountCentavos };
   if (charge.status === "paid") {
     if (charge.paidVia !== "codi" || !charge.paidDate) return null;

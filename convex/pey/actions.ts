@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalAction, type ActionCtx } from "../_generated/server";
 import { fakeAutopaySeconds } from "../lib/env";
-import { conceptFor, guardInputFor } from "../lib/payments";
+import { conceptForCharge, guardInputFor } from "../lib/payments";
 import { guardedCreatePush, guardedCreateQr, peyClientFor } from "./client";
 import { FAKE_ACTIVATION_DELAY_MS, bankAccountActivatedPayload } from "./fake";
 import type { PeyClient, PeyError } from "./types";
@@ -113,7 +113,7 @@ async function send(ctx: ActionCtx, attemptId: Id<"payment_attempts">, kind: "pu
     allowList: data.allowList,
   });
   const request = {
-    concept: conceptFor(charge.period, data.unitLabel),
+    concept: conceptForCharge(charge, data.unitLabel),
     expiration: attempt.expirationSeconds,
     numRef: attempt.numRef,
     bankAccountId: account.peyBankAccountId ?? "",

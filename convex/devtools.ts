@@ -5,7 +5,7 @@ import { internalMutation, mutation, type MutationCtx } from "./_generated/serve
 import { requireUserForWrite } from "./lib/auth";
 import { appEnv, peyMode } from "./lib/env";
 import { appError } from "./lib/errors";
-import { conceptFor } from "./lib/payments";
+import { conceptForCharge } from "./lib/payments";
 import { paymentPayload } from "./pey/fake";
 
 /** Schedules the signed webhook Pey would send when the payer approves the attempt. */
@@ -19,7 +19,7 @@ async function schedulePaymentWebhook(ctx: MutationCtx, attempt: Doc<"payment_at
       kind: attempt.kind,
       amountCentavos: attempt.amountCentavos,
       numRef: attempt.numRef,
-      concept: conceptFor(charge.period, unit?.label ?? ""),
+      concept: conceptForCharge(charge, unit?.label ?? ""),
       peyTransactionId: attempt.peyTransactionId,
       peyQrId: attempt.peyQrId,
       bankAccountId: account?.peyBankAccountId,

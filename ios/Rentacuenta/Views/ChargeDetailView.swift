@@ -10,13 +10,16 @@ struct ChargeRoute: Hashable {
   var subtitle = ""
 }
 
-/// One month of rent, for its landlord: amount and status, the CoDi request or receipt, and the
-/// "Pagado sin CoDi" declaration (make it, see it, undo it).
+/// One month of rent or one extra, for its landlord: amount and status, the CoDi request or receipt,
+/// the "Pagado sin CoDi" declaration (make it, see it, undo it) and, for an unpaid extra, "Eliminar
+/// cobro".
 struct ChargeDetailView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.dismiss) private var dismiss
   @State private var vm: ChargeDetailViewModel
   @State private var declares = false
   @State private var confirmUndo = false
+  @State private var confirmDelete = false
   @State private var paymentTarget: PaymentTarget?
   @State private var receiptURL: URL?
   private let session: SessionContext
@@ -30,7 +33,7 @@ struct ChargeDetailView: View {
 
   private var titles: (title: String, subtitle: String) {
     if let row = vm.row {
-      return (MXDate.monthTitle(row.period).capitalized(with: Money.locale), "\(row.tenantName) · \(row.unitLabel)")
+      return (row.title, "\(row.tenantName) · \(row.unitLabel)")
     }
     return (route.title, route.subtitle)
   }
@@ -66,7 +69,7 @@ struct ChargeDetailView: View {
     List {
       Section {
         RentDueSummary(
-          title: "Renta",
+          title: vm.isExtra ? (vm.title ?? "") : "Renta",
           amountCentavos: vm.row?.amountCentavos ?? 0,
           status: vm.statusText,
           detail: vm.dueLine,
@@ -125,7 +128,10 @@ struct ChargeDetailView: View {
         .accessibilityIdentifier("charge.undo")
         .canvasRows()
     } footer: {
-      HelpText("Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.")
+      HelpText(
+        vm.isExtra
+          ? "Si fue un error, deshazlo."
+          : "Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.")
     }
     .confirmationDialog("¿Deshacer el pago sin CoDi?", isPresented: $confirmUndo, titleVisibility: .visible) {
       Button("Deshacer", role: .destructive) {
@@ -134,12 +140,12 @@ struct ChargeDetailView: View {
       .accessibilityIdentifier("charge.undo.confirm")
       Button("Cancelar", role: .cancel) {}
     } message: {
-      Text("El mes vuelve a estar pendiente de pago.")
+      Text(vm.isExtra ? "El cobro vuelve a estar pendiente de pago." : "El mes vuelve a estar pendiente de pago.")
     }
   }
 
   @ViewBuilder private var actionSection: some View {
-    if vm.canDeclare || vm.hasOpenRequest {
+    if vm.canDeclare || vm.hasOpenRequest || vm.canDelete {
       CanvasSection {
         if vm.canDeclare {
           Button {
@@ -153,14 +159,34 @@ struct ChargeDetailView: View {
           .canvasRows()
         }
         if vm.hasOpenRequest, !vm.detail!.isPaid {
-          HelpText("Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza.")
-            .accessibilityIdentifier("charge.openRequest")
-            .canvasBlock()
+          HelpText(
+            vm.isExtra
+              ? "Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi o eliminar el cobro cuando venza."
+              : "Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza."
+          )
+          .accessibilityIdentifier("charge.openRequest")
+          .canvasBlock()
+        }
+        if vm.canDelete {
+          Button("Eliminar cobro", role: .destructive) { confirmDelete = true }
+            .buttonFont()
+            .disabled(vm.isDeleting)
+            .accessibilityIdentifier("charge.delete")
+            .canvasRows()
         }
       } footer: {
         if vm.canDeclare {
           HelpText("Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi.")
         }
+      }
+      .confirmationDialog("¿Eliminar este cobro?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        Button("Eliminar cobro", role: .destructive) {
+          Task { if await vm.delete() { dismiss() } }
+        }
+        .accessibilityIdentifier("charge.delete.confirm")
+        Button("Cancelar", role: .cancel) {}
+      } message: {
+        Text("Tu inquilino ya no lo verá ni podrá pagarlo.")
       }
     }
   }

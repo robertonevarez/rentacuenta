@@ -5,6 +5,52 @@ import { GRACE_DAYS, addDays, dueDateFor, nextPeriod, periodOf } from "./time";
 
 const MAX_NUM_REF = 9_999_999;
 
+/** Monthly rent, as opposed to an "Otros cobros" extra. Charges stored before extras have no kind. */
+export function isRent(charge: Pick<Doc<"charges">, "kind">): boolean {
+  return charge.kind !== "extra";
+}
+
+export type ExtraCategory = NonNullable<Doc<"charges">["category"]>;
+
+const CATEGORY_LABELS: Record<Exclude<ExtraCategory, "other">, string> = {
+  deposit: "Depósito",
+  maintenance: "Mantenimiento",
+  water: "Agua",
+  electricity: "Luz",
+  gas: "Gas",
+};
+
+/** Keeps "Agua nov 2026 Depto 3"-style CoDi concepts within 40 characters for most unit labels. */
+export const MAX_EXTRA_LABEL_LENGTH = 24;
+
+/** The stored label of an extra: the category's name, or the trimmed "Otro" text. Null when invalid. */
+export function extraLabelFor(category: ExtraCategory, label: string | undefined): string | null {
+  if (category !== "other") return CATEGORY_LABELS[category];
+  const trimmed = (label ?? "").replace(/\s+/g, " ").trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_EXTRA_LABEL_LENGTH) return null;
+  return trimmed;
+}
+
+/** What a receipt says the money was for: null for rent (the month says it), else the extra's name. */
+export function receiptConceptFor(charge: Pick<Doc<"charges">, "kind" | "category" | "label">): string | null {
+  if (isRent(charge)) return null;
+  if (charge.category === "deposit") return "Depósito en garantía";
+  return charge.label ?? "Otro cobro";
+}
+
+/** The lease's monthly rent charge for `period`, ignoring extras due that month. */
+export async function rentChargeFor(
+  ctx: MutationCtx,
+  leaseId: Id<"leases">,
+  period: string,
+): Promise<Doc<"charges"> | null> {
+  const charges = await ctx.db
+    .query("charges")
+    .withIndex("by_lease_period", (q) => q.eq("leaseId", leaseId).eq("period", period))
+    .collect();
+  return charges.find(isRent) ?? null;
+}
+
 export async function nextNumRef(ctx: MutationCtx): Promise<string> {
   let seq = Number((await getState(ctx, "numRefSeq")) ?? "0");
   for (let i = 0; i < 1000; i++) {
@@ -50,18 +96,14 @@ function chargeTerms(lease: Doc<"leases">, period: string) {
   return { dueDate, graceEndDate: addDays(dueDate, GRACE_DAYS), amountCentavos: lease.rentCentavos };
 }
 
-/** Inserts the lease's charge for `period` unless it already exists. Returns the new id or null. */
+/** Inserts the lease's rent charge for `period` unless it already exists. Returns the new id or null. */
 export async function ensureCharge(
   ctx: MutationCtx,
   lease: Doc<"leases">,
   period: string,
 ): Promise<Id<"charges"> | null> {
   if (!dueDateInLease(lease, dueDateFor(period, lease.dueDay))) return null;
-  const existing = await ctx.db
-    .query("charges")
-    .withIndex("by_lease_period", (q) => q.eq("leaseId", lease._id).eq("period", period))
-    .first();
-  if (existing) return null;
+  if (await rentChargeFor(ctx, lease._id, period)) return null;
   return await ctx.db.insert("charges", {
     leaseId: lease._id,
     landlordId: lease.landlordId,
@@ -74,7 +116,7 @@ export async function ensureCharge(
 }
 
 /** Unpaid, never requested or with every request over: safe to re-derive. */
-async function isChargeEditable(ctx: MutationCtx, charge: Doc<"charges">): Promise<boolean> {
+export async function isChargeEditable(ctx: MutationCtx, charge: Doc<"charges">): Promise<boolean> {
   if (charge.status !== "scheduled" && charge.status !== "expired") return false;
   const attempts = await ctx.db
     .query("payment_attempts")
@@ -128,10 +170,7 @@ export async function removeChargesAfterEnd(ctx: MutationCtx, lease: Doc<"leases
  */
 export async function syncCurrentCharge(ctx: MutationCtx, lease: Doc<"leases">, today: string): Promise<void> {
   const period = periodOf(today);
-  const charge = await ctx.db
-    .query("charges")
-    .withIndex("by_lease_period", (q) => q.eq("leaseId", lease._id).eq("period", period))
-    .first();
+  const charge = await rentChargeFor(ctx, lease._id, period);
   if (!charge) {
     if (leaseCoversPeriod(lease, period)) await ensureCharge(ctx, lease, period);
     return;

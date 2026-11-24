@@ -56,9 +56,11 @@ describe("tenantPage.get", () => {
         latestAttempt: null,
       },
       unpaidCount: 1,
+      extras: [],
       history: [
         {
           _id: a.charge._id,
+          kind: "rent",
           period: "2026-11",
           periodLabel: "noviembre 2026",
           dueDate: "2026-11-15",

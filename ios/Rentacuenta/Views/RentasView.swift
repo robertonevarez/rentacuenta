@@ -194,6 +194,7 @@ struct RentalDetailView: View {
   @State private var editTenant: LeaseItem?
   @State private var editRental: LeaseItem?
   @State private var endRental: LeaseItem?
+  @State private var newExtra: LeaseItem?
   @State private var confirmNewLink = false
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
@@ -294,6 +295,9 @@ struct RentalDetailView: View {
     .sheet(item: $endRental) { lease in
       EndRentalView(session: session, lease: lease)
     }
+    .sheet(item: $newExtra) { lease in
+      NewExtraChargeView(session: session, lease: lease, today: vm.today)
+    }
     .quickLookPreview($receiptURL)
     .task { vm.start() }
     .onDisappear { vm.stop() }
@@ -360,6 +364,65 @@ struct RentalDetailView: View {
     }
   }
 
+  /// "Otros cobros": one-off charges such as the deposit or a water bill, newest first. The landlord
+  /// opens each one's detail and adds new ones; the tenant pays an unpaid one or opens a paid one's
+  /// receipt from its row.
+  @ViewBuilder private var extrasSection: some View {
+    if vm.showsExtras {
+      CanvasSection("Otros cobros") {
+        ForEach(vm.extras) { charge in extraRow(charge) }
+        if vm.canAddExtra, let lease = vm.lease {
+          Button("Nuevo cobro") { newExtra = lease }
+            .buttonFont()
+            .accessibilityIdentifier("rental.extra.new")
+            .canvasRows()
+        }
+      } footer: {
+        if vm.isPaying {
+          if vm.extras.contains(where: { $0.status != .paid && vm.canRequest($0) }) {
+            HelpText("Toca un cobro para pagarlo con CoDi.")
+          }
+        } else {
+          HelpText("Depósito, agua, luz u otro pago aparte de la renta. No cuenta para el puntaje de tu inquilino.")
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private func extraRow(_ charge: LeaseCharge) -> some View {
+    let isPaid = charge.status == .paid
+    let row = LedgerRow(
+      name: charge.title,
+      detail: vm.receiptLoadingId == charge.id
+        ? "Preparando recibo…" : RentalDetailViewModel.extraDetail(for: charge, today: vm.today),
+      amount: Money.short(centavos: charge.amountCentavos), isLate: charge.badge == .late,
+      isPaid: isPaid, showsAvatar: false
+    )
+    if !vm.isPaying {
+      NavigationLink(
+        value: ChargeRoute(
+          chargeId: charge.id, title: charge.title,
+          subtitle: "\(vm.lease?.tenantName ?? "") · \(vm.lease?.unitLabel ?? "")")
+      ) { row }
+      .navigationLinkIndicatorVisibility(.hidden)
+      .accessibilityHint("Abre el detalle del cobro")
+      .accessibilityIdentifier("rental.extra.detail")
+      .canvasRows()
+    } else if RentalDetailViewModel.hasReceipt(charge) {
+      Button { showReceipt(charge) } label: { row }
+        .accessibilityHint("Abre el recibo")
+        .accessibilityIdentifier("rental.extra.paid")
+        .canvasRows()
+    } else if !isPaid, vm.canRequest(charge) {
+      Button { request(charge) } label: { row }
+        .accessibilityHint("Paga este cobro")
+        .accessibilityIdentifier("rental.extra.due")
+        .canvasRows()
+    } else {
+      row.canvasRows()
+    }
+  }
+
   /// The tenant page link: the tenant sees their rent and pays with CoDi without the app.
   @ViewBuilder private var tenantLinkSection: some View {
     if !vm.isPaying, vm.tenantLinkLoaded {
@@ -396,15 +459,16 @@ struct RentalDetailView: View {
       CanvasSection("Últimos 12 meses") {
         MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
       }
+      extrasSection
       CanvasSection("Detalles") {
         terms()
       }
       tenantLinkSection
-      if let charges = vm.charges, !charges.isEmpty {
+      if !vm.payments.isEmpty {
         CanvasSection("Pagos") {
-          ForEach(charges) { charge in paymentRow(charge) }
+          ForEach(vm.payments) { charge in paymentRow(charge) }
         } footer: {
-          if vm.isPaying, charges.contains(where: RentalDetailViewModel.hasReceipt) {
+          if vm.isPaying, vm.payments.contains(where: RentalDetailViewModel.hasReceipt) {
             HelpText("Toca un mes pagado con CoDi para ver su recibo.")
           }
         }

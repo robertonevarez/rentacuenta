@@ -32,8 +32,26 @@ public final class InicioViewModel {
   public var collects: Bool { me?.isLandlord == true }
   /// "Tu renta" shows rentals still running, and ended ones while a month is still payable; the rest
   /// are history in Rentas.
-  public var payingRentals: [TenantRental] { (paying ?? []).filter { $0.isActive || $0.dueCharge != nil } }
+  public var payingRentals: [TenantRental] {
+    (paying ?? []).filter { $0.isActive || $0.dueCharge != nil || !$0.dueExtras.isEmpty }
+  }
   public var pays: Bool { !payingRentals.isEmpty }
+
+  /// "Otros cobros" under "Tu renta": every unpaid extra the tenant can pay, earliest due first. Each
+  /// is paid from its own row; the pinned "Pagar" stays the rent's.
+  public var dueExtras: [DueExtra] {
+    payingRentals.flatMap { rental in rental.dueExtras.map { DueExtra(rental: rental, charge: $0) } }
+      .sorted { ($0.charge.dueDate, $0.rental.unitLabel) < ($1.charge.dueDate, $1.rental.unitLabel) }
+  }
+
+  /// The line under an extra in "Tu renta": "Depto 3 · vence el 20 nov" or "Depto 3 · 2 días tarde".
+  public func detail(for extra: DueExtra) -> RentStatus {
+    let status = RentStatus(due: extra.charge, today: today)
+    let text = status.text.prefix(1).lowercased() + status.text.dropFirst()
+    return RentStatus(
+      amountCentavos: status.amountCentavos, text: "\(extra.rental.unitLabel) · \(text)", isLate: status.isLate,
+      isPaid: false)
+  }
 
   /// Invites to collect a tenant's rent, waiting for an answer; their count is the Inicio badge.
   public var pendingInvites: [PendingInvite] { me?.pendingInvites ?? [] }
@@ -70,6 +88,13 @@ public final class InicioViewModel {
   }
 }
 
+/// An unpaid extra in "Tu renta", with the rental it belongs to.
+public struct DueExtra: Equatable, Sendable, Identifiable {
+  public let rental: TenantRental
+  public let charge: LeaseCharge
+  public var id: String { charge.id }
+}
+
 /// What "Tu renta" says about a rental you pay: the amount, one line, and whether it is late
 /// (the one place with color) or already paid.
 public struct RentStatus: Equatable, Sendable {
@@ -102,8 +127,19 @@ extension Array where Element == LeaseCharge {
 }
 
 extension TenantRental {
-  /// The charge "Pagar" pays: the earliest unpaid one the backend still lets the tenant pay.
-  public var dueCharge: LeaseCharge? { charges.filter(\.payable).firstUnpaid }
+  /// The rent months, newest first; extras never count toward the status, the strip or the score.
+  public var rentCharges: [LeaseCharge] { charges.filter { !$0.isExtra } }
+
+  /// The rental's extras, newest due first.
+  public var extras: [LeaseCharge] { charges.filter(\.isExtra) }
+
+  /// Unpaid extras the backend still lets the tenant pay, earliest due first.
+  public var dueExtras: [LeaseCharge] {
+    extras.filter { $0.status != .paid && $0.payable }.sorted { $0.dueDate < $1.dueDate }
+  }
+
+  /// The rent "Pagar" pays: the earliest unpaid month the backend still lets the tenant pay.
+  public var dueCharge: LeaseCharge? { rentCharges.filter(\.payable).firstUnpaid }
 
   /// "Terminó el 30 nov" for an ended rental; nil while it runs.
   public var endedText: String? {
@@ -115,6 +151,7 @@ extension TenantRental {
   /// line counts the months. With none, the last payment and the next due date, or the end of the
   /// rental when no payment is left.
   public func status(today: String) -> RentStatus {
+    let charges = rentCharges
     let unpaid = charges.filter { $0.status != .paid }
     if !isActive, dueCharge != nil {
       // An ended rental is never late; it stays in "Tu renta" only for what can still be paid.
@@ -148,7 +185,7 @@ extension TenantRental {
 
   /// The month after the newest charge; before any charge, the first due date on or after the start.
   public func nextDueDate(today: String) -> String {
-    if let latest = charges.first {
+    if let latest = rentCharges.first {
       return MXDate.dueDate(period: MXDate.addingMonths(1, to: latest.period), dueDay: dueDay)
     }
     let from = max(startDate, today)

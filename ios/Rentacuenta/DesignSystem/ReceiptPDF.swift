@@ -1,14 +1,15 @@
 import RentacuentaCore
 import UIKit
 
-/// The one-page receipt of a paid month, drawn on the device as a Letter-size PDF in the app's calm
-/// monochrome: wordmark, "Recibo de renta", the amount, then one labeled line per detail.
+/// The one-page receipt of a paid month or extra, drawn on the device as a Letter-size PDF in the
+/// app's calm monochrome: wordmark, "Recibo de renta" (or "Recibo de pago"), the amount, then one
+/// labeled line per detail.
 enum ReceiptPDF {
   static func data(for receipt: Receipt, generatedOn today: String = MXDate.string(from: Date())) -> Data {
     let page = CGRect(x: 0, y: 0, width: Spacing.receiptPageWidth, height: Spacing.receiptPageHeight)
     let format = UIGraphicsPDFRendererFormat()
     format.documentInfo = [
-      kCGPDFContextTitle as String: "Recibo de renta \(receipt.folio)",
+      kCGPDFContextTitle as String: "\(receipt.title) \(receipt.folio)",
       kCGPDFContextCreator as String: "rentacuenta",
     ]
     return UIGraphicsPDFRenderer(bounds: page, format: format).pdfData { context in
@@ -31,11 +32,10 @@ enum ReceiptPDF {
 
     y += text("rentacuenta", PrintTypography.wordmark, PrintPalette.primary, at: CGPoint(x: margin, y: y), width: width)
     y += Spacing.receiptBlockGap
-    y += text("Recibo de renta", PrintTypography.title, PrintPalette.ink, at: CGPoint(x: margin, y: y), width: width)
+    y += text(receipt.title, PrintTypography.title, PrintPalette.ink, at: CGPoint(x: margin, y: y), width: width)
     y += Spacing.space2
     y += text(
-      "\(receipt.unitLabel) · \(receipt.monthText)", PrintTypography.body, PrintPalette.inkSecondary,
-      at: CGPoint(x: margin, y: y), width: width)
+      receipt.subtitle, PrintTypography.body, PrintPalette.inkSecondary, at: CGPoint(x: margin, y: y), width: width)
     y += Spacing.receiptBlockGap
     y += text(
       Money.format(centavos: receipt.amountCentavos), PrintTypography.amount, PrintPalette.ink,

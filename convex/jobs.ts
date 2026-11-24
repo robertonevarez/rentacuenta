@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { canReceivePayments } from "./lib/accounts";
 import { setState } from "./lib/appState";
-import { ensureCharge, leaseCoversPeriod } from "./lib/charges";
+import { ensureCharge, isRent, leaseCoversPeriod } from "./lib/charges";
 import { revokeLeaseLinks } from "./lib/links";
 import { openAttempt, requestPayment } from "./lib/payments";
 import { GRACE_DAYS, addDays, mexicoDate, periodOf } from "./lib/time";
@@ -57,6 +57,7 @@ export const midnight = internalMutation({
       }
     }
 
+    // Extras are marked late too, by the same rule, so they read "Atrasado" like rent; nothing is sent.
     let markedLate = 0;
     const lastDueStillInGrace = addDays(today, -GRACE_DAYS);
     const canPay = new Map<Id<"leases">, Doc<"leases"> | null>();
@@ -107,7 +108,8 @@ export const midnight = internalMutation({
 });
 
 /**
- * 08:07: the due-day push and the end-of-grace reminder, each at most once per charge. The claim
+ * 08:07: the due-day push and the end-of-grace reminder, each at most once per rent charge ("Otros
+ * cobros" extras are only ever requested by a person). The claim
  * marker is written in the same transaction that inserts the attempt and schedules the send, so a
  * re-run or an overlapping run cannot send twice. A guard refusal is stored as a failed attempt.
  */
@@ -122,14 +124,15 @@ export const morningPushes = internalMutation({
         .withIndex("by_due", (q) => q.eq("dueDate", today))
         .collect()
     ).filter(
-      (c) => !c.demoLive && (c.status === "scheduled" || c.status === "expired") && c.autoDuePushAt === undefined,
+      (c) =>
+        isRent(c) && !c.demoLive && (c.status === "scheduled" || c.status === "expired") && c.autoDuePushAt === undefined,
     );
     const reminders = (
       await ctx.db
         .query("charges")
         .withIndex("by_due", (q) => q.eq("dueDate", addDays(today, -GRACE_DAYS)))
         .collect()
-    ).filter((c) => !c.demoLive && c.status !== "paid" && c.autoReminderPushAt === undefined);
+    ).filter((c) => isRent(c) && !c.demoLive && c.status !== "paid" && c.autoReminderPushAt === undefined);
 
     let sent = 0;
     let refused = 0;
