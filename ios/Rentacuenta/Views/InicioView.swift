@@ -1,8 +1,13 @@
 import RentacuentaCore
 import SwiftUI
 
+extension InicioTab: TextTab {
+  var key: String { rawValue }
+}
+
 /// The one home. "Tu renta" (rents you pay) sits above "Cobros" (rents you collect), each only when
-/// it applies; someone with neither picks "Cobro una renta" or "Pago una renta".
+/// it applies; someone with neither picks "Cobro una renta" or "Pago una renta". Once the landlord has
+/// an earlier month, "Este mes" and "Historial" text tabs lead the list.
 struct InicioView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -13,6 +18,9 @@ struct InicioView: View {
   /// Pushed routes, so accepting an invite can open the new rental.
   @State private var path = NavigationPath()
   @State private var avisos: AvisosPromptModel
+  /// Not persisted: every launch opens on "Este mes"; kept while moving in and out of pushed screens.
+  @State private var tab: InicioTab = .month
+  @State private var historial: HistorialViewModel
 
   enum Sheet: String, Identifiable {
     case clabe, rental, paying
@@ -22,6 +30,7 @@ struct InicioView: View {
   init(session: SessionContext) {
     self.session = session
     _vm = State(initialValue: InicioViewModel(session: session))
+    _historial = State(initialValue: HistorialViewModel(session: session))
     _avisos = State(
       initialValue: AvisosPromptModel(flag: AvisosPromptFlag(), suppressed: false) {
         await PushCenter.shared.authorizationStatus()
@@ -50,9 +59,6 @@ struct InicioView: View {
         .navigationDestination(for: ChargeRoute.self) { route in
           ChargeDetailView(session: session, route: route)
         }
-        .navigationDestination(for: HistorialRoute.self) { _ in
-          HistorialView(session: session)
-        }
         .navigationDestination(for: HistorialMonthRoute.self) { route in
           HistorialMonthView(session: session, route: route)
         }
@@ -68,11 +74,16 @@ struct InicioView: View {
       AvisosSheet(message: Avisos.message(isLandlord: model.me?.isLandlord ?? false, isTenant: model.me?.isTenant ?? false))
     }
     .task { vm.start() }
+    // Historial starts once its tab shows, before it is chosen, so switching never waits on a load.
+    .task(id: vm.tabs.isEmpty) { if !vm.tabs.isEmpty { historial.start() } }
     .task { await promptForAvisos() }
     .onChange(of: model.pendingPushRoute, initial: true) { _, route in
       if let route { open(route) }
     }
-    .onDisappear { vm.stop() }
+    .onDisappear {
+      vm.stop()
+      historial.stop()
+    }
   }
 
   /// "Activa los avisos", a moment after Inicio settles, unless something else is already open.
@@ -134,19 +145,27 @@ struct InicioView: View {
 
   private var home: some View {
     List {
-      if vm.collects, let problem = cobros.accountProblemMessage { accountAlert(problem) }
-      if !vm.pendingInvites.isEmpty { invitesSection }
-      if !vm.pendingSentInvites.isEmpty { sentInvitesSection }
-      if vm.pays { payingSection }
-      if !vm.dueExtras.isEmpty { extrasSection }
-      if vm.collects {
+      if !vm.tabs.isEmpty {
+        Section {
+          TextTabs(selection: $tab, tabs: vm.tabs, identifier: "inicio.tabs").canvasBlock()
+        }
+      }
+      if vm.shows(.accountAlert, on: tab), let problem = cobros.accountProblemMessage { accountAlert(problem) }
+      if vm.shows(.invites, on: tab) { invitesSection }
+      if vm.shows(.sentInvites, on: tab) { sentInvitesSection }
+      if vm.shows(.paying, on: tab) { payingSection }
+      if vm.shows(.extras, on: tab) { extrasSection }
+      if vm.shows(.cobros, on: tab) {
         switch cobros.content {
         case .setup(let steps): setup(steps)
         case .list: ledger
         case .loading: EmptyView()
         }
       }
-      errorSection
+      if vm.shows(.history, on: tab) {
+        HistorialSections(vm: historial) { restartHistorial() }
+      }
+      if vm.shows(.error, on: tab) { errorSection }
     }
     .canvasList()
     .sheet(item: $payTarget) { target in
@@ -163,7 +182,7 @@ struct InicioView: View {
       .tint(Palette.ink)
     }
     .tabBottomAction {
-      switch primary {
+      switch vm.showsPrimary(on: tab) ? primary : nil {
       case .setup(let next):
         Button { sheet = sheetFor(next.kind) } label: {
           Text(next.actionTitle).foregroundStyle(Palette.onPrimary)
@@ -192,7 +211,7 @@ struct InicioView: View {
     .refreshable { restartSubscriptions() }
   }
 
-  /// The home's one primary button, pinned above the tab bar.
+  /// The home's one primary button, pinned above the tab bar on "Este mes".
   private enum Primary {
     case setup(CobrosViewModel.SetupStep)
     case newRental
@@ -327,13 +346,12 @@ struct InicioView: View {
       } else {
         summary
       }
-      historialRow
     }
   }
 
   /// Cobros is the current month's ledger (shared with a Historial month), plus what only the
-  /// current month has: earlier months' unpaid charges first in "Por cobrar" (in the ledger),
-  /// "Próximas" and the way into "Historial".
+  /// current month has: earlier months' unpaid charges first in "Por cobrar" (in the ledger) and
+  /// "Próximas". Earlier months live in the "Historial" tab.
   private var summary: some View {
     Group {
       if let ledger = cobros.ledger {
@@ -351,21 +369,6 @@ struct InicioView: View {
             .canvasRows()
           }
         }
-      }
-    }
-  }
-
-  /// After the month's sections, once there is an earlier month to look back on; also when every
-  /// rental ended, since the history stays.
-  @ViewBuilder private var historialRow: some View {
-    if cobros.hasHistory {
-      Section {
-        CanvasSectionBreak()
-        NavigationLink(value: HistorialRoute()) {
-          Text("Historial")
-        }
-        .accessibilityIdentifier("cobros.history")
-        .canvasRows()
       }
     }
   }
@@ -429,6 +432,12 @@ struct InicioView: View {
   private func restartSubscriptions() {
     vm.stop()
     vm.start()
+    if !vm.tabs.isEmpty { restartHistorial() }
+  }
+
+  private func restartHistorial() {
+    historial.stop()
+    historial.start()
   }
 
   private func sheetFor(_ kind: CobrosViewModel.SetupStep.Kind) -> Sheet {

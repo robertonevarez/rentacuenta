@@ -1,41 +1,20 @@
 import RentacuentaCore
 import SwiftUI
 
-/// Cobros' "Historial" row leads here.
-struct HistorialRoute: Hashable {}
-
 /// A month in Historial, "2026-10".
 struct HistorialMonthRoute: Hashable {
   let period: String
 }
 
-/// "Historial": the year's total, then one row per month with charges, newest first, grouped by
-/// year only when the history spans more than one. Each month opens its ledger.
-struct HistorialView: View {
-  @State private var vm: HistorialViewModel
-
-  init(session: SessionContext) {
-    _vm = State(initialValue: HistorialViewModel(session: session))
-  }
+/// Historial inside a canvas list (Inicio's "Historial" tab): the year's total, then one row per
+/// month with charges, newest first, grouped by year only when the history spans more than one.
+/// Each month opens its ledger (`HistorialMonthRoute`). The owner starts and stops `vm`.
+struct HistorialSections: View {
+  let vm: HistorialViewModel
+  let retry: () -> Void
 
   var body: some View {
-    Group {
-      if vm.history != nil {
-        list
-      } else if let message = vm.loadFailedMessage {
-        LoadFailedState(message: message, identifier: "historial.retry") { restart() }
-      } else {
-        LoadingState()
-      }
-    }
-    .navigationTitle("Historial")
-    .canvasBackground()
-    .task { vm.start() }
-    .onDisappear { vm.stop() }
-  }
-
-  private var list: some View {
-    List {
+    if vm.history != nil {
       Section {
         CollectedSummary(
           month: vm.yearTitle, paidCentavos: vm.yearTotal.collectedCentavos, totalCentavos: vm.yearTotal.dueCentavos,
@@ -51,9 +30,24 @@ struct HistorialView: View {
       if let message = vm.errorMessage {
         Section { ErrorText(message: message).canvasBlock() }
       }
+    } else if let message = vm.loadFailedMessage {
+      Section {
+        VStack(alignment: .leading, spacing: Spacing.stackRegular) {
+          ErrorText(message: message)
+          Button("Reintentar", action: retry)
+            .buttonFont()
+            .accessibilityIdentifier("historial.retry")
+        }
+        .canvasBlock()
+      }
+    } else {
+      Section {
+        Text("Cargando…")
+          .foregroundStyle(Palette.inkSecondary)
+          .accessibilityIdentifier("historial.loading")
+          .canvasBlock()
+      }
     }
-    .canvasList()
-    .refreshable { restart() }
   }
 
   private func monthRow(_ month: HistoryMonth) -> some View {
@@ -68,14 +62,7 @@ struct HistorialView: View {
     .accessibilityIdentifier("historial.month")
     .canvasRows()
   }
-
-  /// The data is live; pulling to refresh reopens the subscription in case it went stale.
-  private func restart() {
-    vm.stop()
-    vm.start()
-  }
 }
-
 /// One month of Historial, titled "Octubre 2026": Cobros' ledger for that month's charges. Each row
 /// opens the charge's detail.
 struct HistorialMonthView: View {

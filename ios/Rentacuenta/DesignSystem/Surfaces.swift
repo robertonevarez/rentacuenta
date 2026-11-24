@@ -152,7 +152,7 @@ extension CanvasSection where Footer == EmptyView {
 
 /// The break a section label makes, without the label: a clear row that keeps the divider under the
 /// row above it and draws none of its own. For a section of one row that names itself, after
-/// labeled ones (Cobros' "Historial"). Its height is the list's minimum row height, about a label
+/// labeled ones (the rental detail's "Terminar renta"). Its height is the list's minimum row height, about a label
 /// row's.
 struct CanvasSectionBreak: View {
   var body: some View {

@@ -3,8 +3,8 @@ import SwiftUI
 
 /// One month of charges as Cobros lays it out, inside a canvas list: the collected total with its
 /// bar, the unpaid charges ("Por cobrar", or "Sin pagar" once the month is over) and "Pagado". Cobros
-/// shows the current month with it (and adds "Próximas", "Historial" and the toolbar); a Historial
-/// month shows its own.
+/// shows the current month with it (and adds "Próximas" and the toolbar); a Historial month shows
+/// its own.
 struct MonthLedgerSections: View {
   let ledger: MonthLedger
   /// The total's section label: "Cobros" on Inicio when "Tu renta" is above it.

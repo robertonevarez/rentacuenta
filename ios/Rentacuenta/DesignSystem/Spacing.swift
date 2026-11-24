@@ -29,6 +29,10 @@ enum Spacing {
   static let bevelWidth: CGFloat = 1
   /// Between the blocks of a custom screen layout (the welcome hero).
   static let sectionGap = space6
+  /// Between the words of `TextTabs` ("Este mes   Historial").
+  static let textTabGap = space6
+  /// The smallest height of something tappable we draw ourselves (a `TextTabs` word); Apple's minimum.
+  static let minTapTarget: CGFloat = 44
 
   // The Puntaje rhythm: 4–8 inside a group, 32 between sections, the same after every block.
   /// From a screen header to the score hero under it (the explainer's sample).

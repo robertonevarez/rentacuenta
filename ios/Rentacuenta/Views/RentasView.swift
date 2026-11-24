@@ -2,6 +2,10 @@ import QuickLook
 import RentacuentaCore
 import SwiftUI
 
+extension RentalTab: TextTab {
+  var key: String { rawValue }
+}
+
 struct RentasView: View {
   @Environment(AppModel.self) private var model
   let session: SessionContext
@@ -196,6 +200,7 @@ struct RentalDetailView: View {
   @State private var endRental: LeaseItem?
   @State private var newExtra: LeaseItem?
   @State private var confirmNewLink = false
+  @State private var tab: RentalTab = .payments
   @Environment(\.dismiss) private var dismiss
   private let session: SessionContext
   private let route: RentalRoute
@@ -243,12 +248,6 @@ struct RentalDetailView: View {
             .buttonFont()
             .accessibilityIdentifier("rental.editTenant")
             .canvasRows()
-          if vm.canEditLease {
-            Button("Terminar renta", role: .destructive) { endRental = lease }
-              .destructiveButtonFont()
-              .accessibilityIdentifier("rental.end")
-              .canvasRows()
-          }
         }
       } else if let rental = vm.paidRental {
         detail {
@@ -314,8 +313,8 @@ struct RentalDetailView: View {
     }
   }
 
-  /// The earliest unpaid month's amount and status; its "Cobrar ahora" or "Pagar" is pinned at the
-  /// bottom (`detail`).
+  /// The earliest unpaid month's amount and status, leading "Pagos"; its "Cobrar ahora" or "Pagar" is
+  /// pinned at the bottom of that tab (`detail`).
   @ViewBuilder private var dueSection: some View {
     if let charge = vm.dueCharge, let status = vm.dueStatus {
       Section {
@@ -453,18 +452,37 @@ struct RentalDetailView: View {
     }
   }
 
+  /// "Terminar renta", last on "Renta" and set apart from the edit buttons, since it can't be undone.
+  @ViewBuilder private var endSection: some View {
+    if let lease = vm.lease {
+      Section {
+        CanvasSectionBreak()
+        Button("Terminar renta", role: .destructive) { endRental = lease }
+          .destructiveButtonFont()
+          .accessibilityIdentifier("rental.end")
+          .canvasRows()
+      }
+    }
+  }
+
+  /// "Pagos" (what is due, the strip, "Otros cobros" and the months) and "Renta" (the terms, the
+  /// tenant link and "Terminar renta") under text tabs; which part goes where is
+  /// `RentalDetailViewModel.sections(on:)`.
   private func detail(@ViewBuilder terms: () -> some View) -> some View {
     List {
-      dueSection
-      CanvasSection("Últimos 12 meses") {
-        MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
+      if !vm.tabs.isEmpty {
+        Section {
+          TextTabs(selection: $tab, tabs: vm.tabs, identifier: "rental.tabs").canvasBlock()
+        }
       }
-      extrasSection
-      CanvasSection("Detalles") {
-        terms()
+      if vm.shows(.due, on: tab) { dueSection }
+      if vm.shows(.months, on: tab) {
+        CanvasSection("Últimos 12 meses") {
+          MonthStrip(months: vm.months, summary: vm.summary).canvasBlock()
+        }
       }
-      tenantLinkSection
-      if !vm.payments.isEmpty {
+      if vm.shows(.extras, on: tab) { extrasSection }
+      if vm.shows(.payments, on: tab) {
         CanvasSection("Pagos") {
           ForEach(vm.payments) { charge in paymentRow(charge) }
         } footer: {
@@ -473,14 +491,18 @@ struct RentalDetailView: View {
           }
         }
       }
-      if let message = vm.errorMessage {
+      // No "Detalles" label: the "Renta" tab above already names these rows.
+      if vm.shows(.terms, on: tab) { Section { terms() } }
+      if vm.shows(.tenantLink, on: tab) { tenantLinkSection }
+      if vm.shows(.end, on: tab) { endSection }
+      if vm.shows(.error, on: tab), let message = vm.errorMessage {
         Section { ErrorText(message: message).canvasBlock() }
       }
     }
     .canvasList()
     // Pushed inside a tab, so the tab bar stays under the button.
     .tabBottomAction {
-      if let charge = vm.dueCharge, vm.dueStatus != nil {
+      if vm.showsPrimary(on: tab), let charge = vm.dueCharge {
         Button { request(charge) } label: {
           Text(vm.isPaying ? "Pagar" : "Cobrar ahora").foregroundStyle(Palette.onPrimary)
         }

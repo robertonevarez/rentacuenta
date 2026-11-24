@@ -96,8 +96,9 @@ flowchart TD
   Setup -- "first lease created" --> Ledger
   Ledger -- "newest CLABE failed" --> Alert["Error line + Agregar otra CLABE"]
   Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, haptic"]
-  Ledger -- "a charge in an earlier month" --> HistRow["Historial row after the month's sections"]
-  HistRow --> Historial["Historial: Cobrado en 2026, de $X; one row per month, newest first (year labels only across years)"]
+  Ledger -- "a charge in an earlier month" --> Tabs["Text tabs Este mes | Historial at the top (Este mes on launch)"]
+  Tabs -- "Este mes" --> Ledger
+  Tabs -- "Historial" --> Historial["Historial inline: Cobrado en 2026, de $X; one row per month, newest first (year labels only across years); no pinned button"]
   Historial -- "a month" --> Month["Octubre 2026: cobrado de $X + bar, Sin pagar, Pagado"]
   Month -- "a charge" --> ChargeDetail2["Charge detail"]
   TuRenta --> Status{"Earliest unpaid charge"}
@@ -109,7 +110,7 @@ flowchart TD
   Status -- "no charges yet" --> S6["Tu primer pago vence el 5 dic"]
 ```
 
-Historial (decided 2026-11-24): Cobros is the current month's ledger plus what only the current month has (earlier unpaid months first in "Por cobrar", "Próximas", "+"). Once the landlord has a charge in an earlier month, a "Historial" row follows the month's sections (also under "No tienes rentas activas"). Historial shows the current year's total ("Cobrado en 2026", the amount, "de $X"), then each month with charges through this one, newest first: "Octubre 2026" with what came in and "3 de 3 pagadas" or "2 de 3 pagadas · 1 atrasada" (the late color). With more than one year the months sit under "2026", "2025". A month opens the same ledger as Cobros for that month only: "cobrado de $X" with its bar, "Sin pagar" (or "Por cobrar" for the current month) and "Pagado"; each row opens the charge detail. Charges count in the month they were due, rent and extras, including ended rentals; rentals you pay never appear. Both screens update live.
+Historial (decided 2026-11-24): Cobros is the current month's ledger plus what only the current month has (earlier unpaid months first in "Por cobrar", "Próximas", "+"). Once the landlord has a charge in an earlier month (also when every rental ended), Inicio opens with the text tabs "Este mes" and "Historial" (decided 2026-11-24, replacing the "Historial" row and its screen): "Este mes" is the home as before, with "Tu renta" first for someone who also pays, and the pinned button; "Historial" shows the history inline. Every launch opens on "Este mes". Historial shows the current year's total ("Cobrado en 2026", the amount, "de $X"), then each month with charges through this one, newest first: "Octubre 2026" with what came in and "3 de 3 pagadas" or "2 de 3 pagadas · 1 atrasada" (the late color). With more than one year the months sit under "2026", "2025". A month opens the same ledger as Cobros for that month only: "cobrado de $X" with its bar, "Sin pagar" (or "Por cobrar" for the current month) and "Pagado"; each row opens the charge detail. Charges count in the month they were due, rent and extras, including ended rentals; rentals you pay never appear. Both screens update live.
 
 ## 4. Nueva renta
 
@@ -186,7 +187,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  D([Open from a row: title and subtitle shown at once]) --> Kind{Collect or pay?}
+  D([Open from a row: title and subtitle shown at once]) --> Tabs["Text tabs Pagos | Renta, Pagos first"]
+  Tabs -- "Pagos" --> PagosTab["Por cobrar / Por pagar, Últimos 12 meses, Otros cobros, Pagos; Cobrar ahora / Pagar pinned"]
+  Tabs -- "Renta" --> RentaTab["Terms, Editar renta, Editar inquilino, Enlace para tu inquilino, Terminar renta (collected, active)"]
+  D --> Kind{Collect or pay?}
   Kind -- collect --> Landlord["Tenant name / property; months strip; Contrato: renta, día, celular, llega a, desde; Pagos"]
   Kind -- pay --> Payer["Property / arrendador; months strip; Contrato: renta, día, arrendador, desde; Pagos"]
   Landlord -- "lease ended or removed" --> Gone["Esta renta ya no está activa (Ver mis rentas)"]
