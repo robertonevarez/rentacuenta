@@ -799,8 +799,8 @@ b {
 
 .sketch-icon {
   display: block;
-  width: var(--icon-size-lg);
-  height: var(--icon-size-lg);
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
   color: var(--ink);
 }
 

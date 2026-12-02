@@ -89,7 +89,7 @@ export default function Home() {
             <div className="blocks">
               <article className="block">
                 <div className="block-head">
-                  <SketchIcon name="smartphone" />
+                  <SketchIcon name="house" />
                   <h3>Si eres inquilino</h3>
                 </div>
                 <ol className="steps">
@@ -102,7 +102,7 @@ export default function Home() {
 
               <article className="block">
                 <div className="block-head">
-                  <SketchIcon name="landmark" />
+                  <SketchIcon name="building-2" />
                   <h3>Si eres arrendador</h3>
                 </div>
                 <ol className="steps">
