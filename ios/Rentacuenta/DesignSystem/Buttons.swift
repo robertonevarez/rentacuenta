@@ -16,6 +16,12 @@ extension View {
     buttonStyle(BeveledGlassButtonStyle(prominent: false))
   }
 
+  /// A filled alternative that doesn't compete with the primary: glass tinted ink (near black, near
+  /// white in dark mode), for a second path such as the welcome screen's demo.
+  func inkActionStyle() -> some View {
+    buttonStyle(BeveledGlassButtonStyle(prominent: false, inked: true))
+  }
+
   /// Allo Medium in the action blue for text buttons that keep their system style in lists, so they
   /// never read as plain text. Sets the foreground rather than the tint: a plain list draws button
   /// labels in the label color and ignores the tint.
@@ -46,14 +52,16 @@ private struct TextActionLabel: ViewModifier {
 /// own shape, and a bevel laid over them would stay still while the glass flexes.
 struct BeveledGlassButtonStyle: ButtonStyle {
   let prominent: Bool
+  var inked = false
 
   func makeBody(configuration: Configuration) -> some View {
-    BeveledGlassButton(prominent: prominent, label: configuration.label)
+    BeveledGlassButton(prominent: prominent, inked: inked, label: configuration.label)
   }
 }
 
 private struct BeveledGlassButton<Label: View>: View {
   let prominent: Bool
+  let inked: Bool
   let label: Label
 
   @Environment(\.isEnabled) private var isEnabled
@@ -62,14 +70,18 @@ private struct BeveledGlassButton<Label: View>: View {
   var body: some View {
     label
       .font(Typography.button)
-      .foregroundStyle(prominent ? Palette.onPrimary : Palette.ink)
+      .foregroundStyle(prominent ? Palette.onPrimary : inked ? Palette.onInk : Palette.ink)
       .multilineTextAlignment(.center)
       .padding(.horizontal, Spacing.buttonPadding)
       .padding(.vertical, Spacing.stackRegular)
       .frame(maxWidth: .infinity, minHeight: height)
       .overlay { Bevel(shape: Capsule()) }
       .contentShape(Capsule())
-      .glassEffect(prominent ? .regular.tint(Palette.primary).interactive() : .regular.interactive(), in: .capsule)
+      .glassEffect(
+        prominent
+          ? .regular.tint(Palette.primary).interactive()
+          : inked ? .regular.tint(Palette.ink).interactive() : .regular.interactive(),
+        in: .capsule)
       .opacity(isEnabled ? 1 : Palette.disabledOpacity)
   }
 }
