@@ -98,9 +98,9 @@ struct WelcomeView: View {
             Button {
               switcher.enterDemo()
             } label: {
-              Text("Explorar la demo").foregroundStyle(Palette.ink)
+              Text("Explorar como demo").foregroundStyle(Palette.onPrimary)
             }
-            .secondaryActionStyle()
+            .primaryActionStyle()
             .accessibilityIdentifier("welcome.demo")
           }
         }
