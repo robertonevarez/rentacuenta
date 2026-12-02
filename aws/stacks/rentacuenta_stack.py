@@ -197,6 +197,8 @@ class RentaCuentaStack(Stack):
             self,
             "Api",
             rest_api_name=f"rentacuenta-{app_env}",
+            # The CloudWatch role is one setting per account and region; dev owns it, prod must not replace it.
+            cloud_watch_role=not is_prod,
             description=f"RentaCuenta {app_env} API",
             deploy_options=apigw.StageOptions(
                 stage_name=app_env,
