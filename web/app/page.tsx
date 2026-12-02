@@ -4,6 +4,7 @@ import { PITCH } from "@/lib/site";
 import { HeroBackdrop } from "./_components/hero-backdrop";
 import { ReportPreview } from "./_components/report";
 import { SampleCobros } from "./_components/sample-cobros";
+import { SketchIcon } from "./_components/sketch-icon";
 import { StatusText } from "./_components/status-text";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
@@ -87,7 +88,10 @@ export default function Home() {
 
             <div className="blocks">
               <article className="block">
-                <h3>Si eres inquilino</h3>
+                <div className="block-head">
+                  <SketchIcon name="smartphone" />
+                  <h3>Si eres inquilino</h3>
+                </div>
                 <ol className="steps">
                   <li>Pagas con CoDi desde la app de tu banco: una solicitud a tu celular o un código QR.</li>
                   <li>El banco confirma el pago y queda en tu historial.</li>
@@ -97,7 +101,10 @@ export default function Home() {
               </article>
 
               <article className="block">
-                <h3>Si eres arrendador</h3>
+                <div className="block-head">
+                  <SketchIcon name="landmark" />
+                  <h3>Si eres arrendador</h3>
+                </div>
                 <ol className="steps">
                   <li>Agregas tu CLABE una vez.</li>
                   <li>
