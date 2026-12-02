@@ -102,12 +102,11 @@ served on its CloudFront URL while rentacuenta.com stays on dev.
 ```bash
 npx aws-cdk diff RentaCuenta-prod -c env=prod -c peyMode=live
 npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live
-# second pass: tenant/report/invite links need the prod URL (the WebSiteUrl output). Left empty,
+# tenant/report/invite links use prod:publicWebUrl from cdk.json (the WebSiteUrl output). Without it
 # they fall back to https://rentacuenta.com, which is the dev stack.
-npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live -c prod:publicWebUrl=https://<id>.cloudfront.net
 ```
 
-Keep passing `prod:publicWebUrl` on every later prod deploy (or add it to `cdk.json`). Add
+Always pass `-c env=prod -c peyMode=live`: without it prod redeploys with fake Pey. Add
 `-c apnsKeyId=XXXX -c apnsTeamId=YYYY` for pushes. Nobody can sign in to prod until an SMS provider
 or another sign-in method exists (`SMS_NO_DISPONIBLE`). Table and secret are retained when the stack
 is deleted.
