@@ -1,38 +1,43 @@
 import RentacuentaCore
 import SwiftUI
 
-/// The demo before signing in: the account picker, with a way back to the real app.
+/// The demo before signing in: the account picker. It is pushed onto an empty root so the way back to
+/// the real app is the system back button (and swipe); reaching that root leaves the demo.
 struct DemoEntryView: View {
   @Environment(BackendSwitcher.self) private var switcher
   @State private var demo: DemoSignInViewModel
+  @State private var path = NavigationPath([Step.accounts])
+
+  private enum Step: Hashable { case accounts }
 
   init(api: any RentacuentaAPI) {
     _demo = State(initialValue: DemoSignInViewModel(api: api))
   }
 
   var body: some View {
-    NavigationStack {
-      Group {
-        if let accounts = demo.accounts {
-          if accounts.isEmpty {
-            EmptyState(title: "La demo no está disponible", message: "Revisa tu conexión e inténtalo más tarde.",
-              identifier: "demo.unavailable") {}
-          } else {
-            DemoAccountsView(demo: demo, accounts: accounts)
-          }
-        } else {
-          LoadingState()
-        }
-      }
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button("Regresar") { switcher.leaveDemo() }
-            .buttonFont()
-            .accessibilityIdentifier("demo.leave")
-        }
-      }
+    NavigationStack(path: $path) {
+      Color.clear
+        .canvasBackground()
+        .navigationDestination(for: Step.self) { _ in accountsScreen }
+    }
+    .onChange(of: path.isEmpty) { _, isEmpty in
+      if isEmpty { switcher.leaveDemo() }
     }
     .task { await demo.watch() }
+  }
+
+  @ViewBuilder private var accountsScreen: some View {
+    if let accounts = demo.accounts {
+      if accounts.isEmpty {
+        EmptyState(
+          title: "La demo no está disponible", message: "Revisa tu conexión e inténtalo más tarde.",
+          identifier: "demo.unavailable") {}
+      } else {
+        DemoAccountsView(demo: demo, accounts: accounts)
+      }
+    } else {
+      LoadingState()
+    }
   }
 }
 
