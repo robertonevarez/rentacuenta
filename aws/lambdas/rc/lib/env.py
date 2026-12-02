@@ -20,8 +20,11 @@ def one_centavo_only() -> bool:
 
 
 def sms_mode() -> str:
-    """"static" (the default) sends no SMS and accepts one fixed code, for the demo. Prod is always
-    "live", whatever SMS_MODE says, so a missing or stray setting can't open every account."""
+    """"static" (the default) sends no SMS and accepts one fixed code, for the demo. "invite" sends no
+    SMS either: each invited phone has its own code (functions/loginCodes.py). Prod is never "static":
+    anything but "invite" means "live", so a missing or stray setting can't open every account."""
+    if _core.get("SMS_MODE") == "invite":
+        return "invite"
     if app_env() == "prod":
         return "live"
     return "live" if _core.get("SMS_MODE") == "live" else "static"

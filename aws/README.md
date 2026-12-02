@@ -107,9 +107,22 @@ npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live
 ```
 
 Always pass `-c env=prod -c peyMode=live`: without it prod redeploys with fake Pey. Add
-`-c apnsKeyId=XXXX -c apnsTeamId=YYYY` for pushes. Nobody can sign in to prod until an SMS provider
-or another sign-in method exists (`SMS_NO_DISPONIBLE`). Table and secret are retained when the stack
+`-c apnsKeyId=XXXX -c apnsTeamId=YYYY` for pushes. Sign-in is invite-only (below). Table and secret are retained when the stack
 is deleted.
+
+### Prod sign-in: invite-only codes
+
+No SMS is sent (`SMS_MODE=invite`). Each invited phone has its own 6-digit code, stored only as a
+peppered hash; hand it to the person yourself. After 20 wrong guesses in total the code stops working
+until you set it again. Setting or removing a code signs that phone out. The payment allow-list
+(who may receive real Pey requests) is separate.
+
+```bash
+./scripts/admin.py add 5512345678 "Ana"      # asks for the code, hidden
+./scripts/admin.py remove 5512345678
+./scripts/admin.py list
+./scripts/admin.py allow 5512345678 "Ana"    # also: disallow, allowed
+```
 
 ## Tests and synth (no AWS credentials needed)
 

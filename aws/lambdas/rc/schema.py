@@ -11,6 +11,7 @@ not enforced at the storage layer; ported functions validate their own args like
 TABLES: dict[str, dict[str, list[str]]] = {
     "users": {"by_phone": ["phone"], "by_seeded": ["seeded"]},
     "sms_codes": {"by_phone": ["phone", "createdAt"], "by_signup_token": ["signupTokenHash"]},
+    "login_codes": {"by_phone": ["phone"]},
     "sessions": {"by_token_hash": ["tokenHash"], "by_user": ["userId"]},
     "bank_accounts": {
         "by_landlord": ["landlordId"],

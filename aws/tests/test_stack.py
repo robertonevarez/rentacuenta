@@ -100,7 +100,7 @@ def test_lambdas(dev):
 def test_prod_env(prod):
     _, fn = fn_by_handler(prod, "rc.handlers.rpc.handler")
     env = fn["Properties"]["Environment"]["Variables"]
-    assert env["PEY_MODE"] == "live" and env["APP_ENV"] == "prod" and "SMS_MODE" not in env
+    assert env["PEY_MODE"] == "live" and env["APP_ENV"] == "prod" and env["SMS_MODE"] == "invite"
     assert env["APNS_KEY_ID"] == "KEY1" and env["PUBLIC_WEB_URL"] == "https://rentacuenta.com"
 
 

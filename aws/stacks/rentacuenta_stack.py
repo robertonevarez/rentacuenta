@@ -151,7 +151,9 @@ class RentaCuentaStack(Stack):
             "APNS_TEAM_ID": apns_team_id,
             "API_BASE_URL": "",
         }
-        if not is_prod:
+        if is_prod:
+            common_env["SMS_MODE"] = "invite"
+        else:
             common_env["SMS_MODE"] = "static"
             common_env["FAKE_PEY_AUTOPAY_SECONDS"] = "15"
 

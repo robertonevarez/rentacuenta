@@ -9,6 +9,7 @@ from rc.lib.crypto import constant_time_equal, new_session_token, sha256_hex
 from rc.lib.demo_cast import demo_role_title
 from rc.lib.env import pey_mode, sms_mode, sms_static_code
 from rc.lib.errors import app_error
+from rc.lib.login_codes import check_login_code
 from rc.lib.sms_code import (
     CODE_TTL_MS,
     MAX_CODE_ATTEMPTS,
@@ -109,7 +110,10 @@ def verify_code(ctx, args):
     if not row or not is_open(row, now):
         return {"ok": False, "reason": "CODIGO_VENCIDO"}
 
-    matches = is_code_shaped(args["code"]) and constant_time_equal(hash_code(phone, args["code"]), row["codeHash"])
+    if sms_mode() == "invite":
+        matches = check_login_code(ctx, phone, args["code"])
+    else:
+        matches = is_code_shaped(args["code"]) and constant_time_equal(hash_code(phone, args["code"]), row["codeHash"])
     if not matches:
         attempts = row["attempts"] + 1
         ctx.db.patch(row["_id"], {"attempts": attempts})
@@ -138,6 +142,9 @@ def complete_sign_up(ctx, args):
     if args["signupToken"]:
         row = ctx.db.query("sms_codes").with_index("by_signup_token", sha256_hex(args["signupToken"])).unique()
     if not row or row.get("usedAt") is not None or row.get("verifiedAt") is None or row["verifiedAt"] + SIGNUP_TTL_MS <= now:
+        raise app_error("CODIGO_VENCIDO")
+    # An invitation removed between the code step and the name step must not create the account.
+    if sms_mode() == "invite" and not ctx.db.query("login_codes").with_index("by_phone", row["phone"]).first():
         raise app_error("CODIGO_VENCIDO")
     if user_by_phone(ctx, row["phone"]):
         raise app_error("TELEFONO_REGISTRADO")
