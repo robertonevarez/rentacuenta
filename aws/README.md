@@ -96,13 +96,21 @@ aws lambda invoke --function-name rentacuenta-dev-worker --payload '{"cron":"dem
 
 ### Prod
 
+Prod takes no domain or certificate (the `cdk.json` domain keys are all `dev:`-prefixed), so it is
+served on its CloudFront URL while rentacuenta.com stays on dev.
+
 ```bash
-npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live \
-  -c apnsKeyId=XXXX -c apnsTeamId=YYYY -c publicWebUrl=https://rentacuenta.com
+npx aws-cdk diff RentaCuenta-prod -c env=prod -c peyMode=live
+npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live
+# second pass: tenant/report/invite links need the prod URL (the WebSiteUrl output). Left empty,
+# they fall back to https://rentacuenta.com, which is the dev stack.
+npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live -c prod:publicWebUrl=https://<id>.cloudfront.net
 ```
 
-Keep `peyMode=fake` for a first prod deploy until the secret and webhook are verified. Table and
-secret are retained when the stack is deleted.
+Keep passing `prod:publicWebUrl` on every later prod deploy (or add it to `cdk.json`). Add
+`-c apnsKeyId=XXXX -c apnsTeamId=YYYY` for pushes. Nobody can sign in to prod until an SMS provider
+or another sign-in method exists (`SMS_NO_DISPONIBLE`). Table and secret are retained when the stack
+is deleted.
 
 ## Tests and synth (no AWS credentials needed)
 
