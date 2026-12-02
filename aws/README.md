@@ -26,8 +26,7 @@ api / webhook --(async invoke)-----------------> Lambda worker
 
 Stacks: `RentaCuenta-dev` and `RentaCuenta-prod` (context `env`). `peyMode=live` is accepted only
 with `env=prod`. Any key can be set per environment as `<env>:<key>`; `cdk.json` sets
-`dev:domainName`, `dev:domainAliases`, `dev:certificateArn` and `dev:publicWebUrl`, so a plain
-`cdk deploy RentaCuenta-dev` keeps rentacuenta.com on the dev stack. The phone allow-list is **not** a deploy setting: it lives in the DB table
+`prod:domainName`, `prod:domainAliases`, `prod:certificateArn` and the `publicWebUrl` of both. The phone allow-list is **not** a deploy setting: it lives in the DB table
 `allowed_phones`, managed through functions.
 
 ## Context
@@ -96,14 +95,11 @@ aws lambda invoke --function-name rentacuenta-dev-worker --payload '{"cron":"dem
 
 ### Prod
 
-Prod takes no domain or certificate (the `cdk.json` domain keys are all `dev:`-prefixed), so it is
-served on its CloudFront URL while rentacuenta.com stays on dev.
+Prod serves rentacuenta.com (see Custom domain).
 
 ```bash
 npx aws-cdk diff RentaCuenta-prod -c env=prod -c peyMode=live
 npx aws-cdk deploy RentaCuenta-prod -c env=prod -c peyMode=live
-# tenant/report/invite links use prod:publicWebUrl from cdk.json (the WebSiteUrl output). Without it
-# they fall back to https://rentacuenta.com, which is the dev stack.
 ```
 
 Always pass `-c env=prod -c peyMode=live`: without it prod redeploys with fake Pey. Add
@@ -140,11 +136,12 @@ cost. A pilot should stay under about $2-5/month per stack. API Gateway is $3.50
 
 ## Custom domain: rentacuenta.com
 
-Live on the **dev** stack since 2026-12-02 (prod forces live SMS, which has no provider yet). DNS
-stays in Vercel (nameservers `ns1/ns2.vercel-dns.com`): custom records `ALIAS @` and `CNAME www`
-point at the CloudFront distribution, a `CAA 0 issue "amazon.com"` record lets ACM issue, and the
-ACM validation CNAMEs stay so the certificate (us-east-1, `rentacuenta.com` + `www`) renews on its
-own. The Vercel project is kept; rollback = delete the custom `@`/`www` records in Vercel DNS.
+On the **prod** stack since 2026-12-02 (`prod:` domain keys in `cdk.json`); dev is on
+https://d8hrjt1p2xgjo.cloudfront.net. DNS stays in Vercel: `ALIAS @` and `CNAME www` point at
+`d1mo14dujaajyf.cloudfront.net`; the `CAA` and ACM validation records keep the certificate renewing.
+Moving the domain between distributions: remove it from the old stack, repoint DNS (Vercel asks for
+confirmation in a terminal), then deploy the new stack. CloudFront refuses the alias while DNS still
+points at another distribution, so the site is down in between.
 
 How it was set up (repeat for prod):
 
