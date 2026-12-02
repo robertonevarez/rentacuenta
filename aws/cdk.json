@@ -18,10 +18,10 @@
   "context": {
     "env": "dev",
     "peyMode": "fake",
-    "dev:domainName": "rentacuenta.com",
-    "dev:domainAliases": "www.rentacuenta.com",
-    "dev:certificateArn": "arn:aws:acm:us-east-1:661826766869:certificate/0c3331cd-a171-450f-894c-334e86bf270f",
-    "dev:publicWebUrl": "https://rentacuenta.com",
-    "prod:publicWebUrl": "https://d1mo14dujaajyf.cloudfront.net"
+    "prod:domainName": "rentacuenta.com",
+    "prod:domainAliases": "www.rentacuenta.com",
+    "prod:certificateArn": "arn:aws:acm:us-east-1:661826766869:certificate/0c3331cd-a171-450f-894c-334e86bf270f",
+    "dev:publicWebUrl": "https://d8hrjt1p2xgjo.cloudfront.net",
+    "prod:publicWebUrl": "https://rentacuenta.com"
   }
 }
