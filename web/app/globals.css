@@ -111,7 +111,7 @@ b {
 
 /* Lora loads as a variable font up to 700, so bold markup inside serif text would render at 700.
    Every serif element stays at the heading weight (500). */
-:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount, .stat-figure, .hero-backdrop-name, .hero-backdrop-score) :is(strong, b) {
+:is(h1, h2, .wordmark, .footer-wordmark, .ledger-total, .report-score, .pay-amount, .stat-figure, .statement, .hero-backdrop-name, .hero-backdrop-score) :is(strong, b) {
   font-weight: var(--type-heading-weight);
 }
 
@@ -677,6 +677,112 @@ b {
   border-bottom: 0;
 }
 
+/* Landing: a marketing rhythm. Each section opens with a centered header and intro, its calls to
+   action sit centered (side by side from 720 px), and its content spreads across the page width. */
+
+.hero h1 {
+  font-size: var(--type-hero-size);
+  max-width: var(--landing-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.section-head {
+  max-width: var(--landing-max-width);
+  margin: 0 auto var(--content-gap);
+}
+
+.section-head h2 {
+  font-size: var(--type-section-size);
+  margin-bottom: var(--stack-regular);
+}
+
+.section-head .section-intro {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.statement {
+  font-family: var(--font-display);
+  font-size: var(--type-statement-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--line-height-title);
+  letter-spacing: var(--letter-spacing-display);
+  max-width: var(--landing-max-width);
+  margin: 0 auto var(--stack-regular);
+}
+
+.actions.centered {
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 720px) {
+  .actions.centered {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .actions.centered .button {
+    width: auto;
+    max-width: none;
+    min-width: var(--cta-min-width);
+  }
+}
+
+.stats {
+  display: grid;
+  gap: var(--content-gap);
+  text-align: center;
+}
+
+.stats li {
+  padding: 0;
+  border-top: 0;
+}
+
+.stats .stat-figure {
+  font-size: var(--type-section-size);
+}
+
+@media (min-width: 720px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--section-break);
+  }
+}
+
+.blocks {
+  border-block: 0;
+  margin: 0;
+}
+
+.blocks > * {
+  padding-block: 0;
+}
+
+.blocks > * + * {
+  border-top: 0;
+}
+
+@media (min-width: 720px) {
+  .blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--section-break);
+  }
+}
+
+.callout.centered {
+  max-width: var(--landing-max-width);
+  margin: var(--section-break) auto 0;
+  padding: 0;
+  border: 0;
+}
+
+.placeholder.centered {
+  align-items: center;
+}
+
 /* Footer */
 
 .footer {
@@ -718,6 +824,21 @@ body > main {
 
 .simple-page {
   padding: var(--section-padding) 0 var(--space-12);
+}
+
+/* The privacy notice: running text in the reading column, each part under a heading. */
+.legal h2 {
+  font-size: var(--type-title-size);
+  margin-top: var(--section-break);
+}
+
+.legal ul {
+  margin: 0 0 var(--stack-regular);
+  padding-left: var(--space-6);
+}
+
+.legal li {
+  margin-bottom: var(--card-gap);
 }
 
 /* Pages behind a link: empty states, lender report, tenant page, invite */

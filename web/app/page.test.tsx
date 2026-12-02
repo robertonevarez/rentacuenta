@@ -25,17 +25,17 @@ describe("landing page", () => {
     expect(html).not.toMatch(/href="\/t\//);
   });
 
-  it("has one primary button, in the hero, with Cómo funciona as a secondary button stacked under it", () => {
+  it("has one primary button, in the hero, with Cómo funciona as a secondary button beside it, centered", () => {
     expect(html.match(/class="button primary"/g)).toHaveLength(1);
     expect(html).toContain(
-      '<div class="actions"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
+      '<div class="actions centered"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
         '<a class="button secondary" href="#como-funciona">Cómo funciona</a></div>',
     );
     expect(html).not.toMatch(/text-link|link-button/);
   });
 
   it("puts every action group's buttons in .actions as capsules, never text links", () => {
-    const groups = [...html.matchAll(/<div class="actions">(.*?)<\/div>/g)].map(([, inner]) => inner);
+    const groups = [...html.matchAll(/<div class="actions[^"]*">(.*?)<\/div>/g)].map(([, inner]) => inner);
     expect(groups.length).toBeGreaterThanOrEqual(3);
     for (const inner of groups) {
       const links = [...inner.matchAll(/<a class="([^"]*)"/g)].map(([, cls]) => cls);
@@ -47,7 +47,7 @@ describe("landing page", () => {
   it("has no eyebrows: the hero opens with the pitch line", () => {
     expect(html).not.toContain("eyebrow");
     expect(html).not.toContain("Renta con CoDi · Hackatón");
-    expect(html).toContain('<div class="column centered"><h1>');
+    expect(html).toContain('<div class="hero-copy centered"><h1>');
   });
 
   it("lays out the two Cómo funciona topics as flat blocks, not cards", () => {
@@ -55,10 +55,10 @@ describe("landing page", () => {
     expect(html).not.toMatch(/class="cards?"/);
   });
 
-  it("centers only the hero, like the iOS Welcome; the sections under it are left-aligned", () => {
-    expect(html.match(/centered/g)).toHaveLength(1);
-    const sections = html.slice(html.indexOf('<section class="section"'));
-    expect(sections).not.toContain("centered");
+  it("centers each landing section's header and its calls to action, marketing-style", () => {
+    expect(html.match(/<div class="section-head centered">/g)).toHaveLength(5);
+    expect(html.match(/<div class="actions centered">/g)).toHaveLength(3);
+    expect(html).not.toMatch(/<div class="actions">/);
   });
 
   it("shows the preview's score as 83.0/100, as on iOS", () => {

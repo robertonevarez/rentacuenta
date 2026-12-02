@@ -104,8 +104,8 @@ describe("design tokens", () => {
     expect(tokens).toMatch(/--content-gap:\s*var\(--space-8\);/);
     expect(tokens).toMatch(/--row-padding:\s*var\(--space-4\);/);
     expect(tokens).toMatch(/--section-break:\s*var\(--space-12\);/);
-    expect(tokens).toMatch(/--section-padding:\s*var\(--space-12\);/);
     expect(tokens).toMatch(/--section-padding:\s*var\(--space-20\);/);
+    expect(tokens).toMatch(/--section-padding:\s*var\(--space-32\);/);
     const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(/\.report-section,\s*\.tenant-section\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/margin-top:\s*var\(--section-break\)/);
     expect(/(?:^|\n)p\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/margin:\s*0 0 var\(--stack-regular\)/);
@@ -283,6 +283,7 @@ describe("design tokens", () => {
       ".pay-amount",
       ".report-score",
       ".stat-figure",
+      ".statement",
       ".wordmark",
       "h1",
       "h2",

@@ -38,10 +38,10 @@ export default function Home() {
         <section className="hero">
           <HeroBackdrop />
           <div className="wrap">
-            <div className="column centered">
+            <div className="hero-copy centered">
               <h1>{PITCH}.</h1>
               <p className="lead">Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.</p>
-              <div className="actions">
+              <div className="actions centered">
                 <Link className="button primary" href="/r/ejemplo">
                   Ver el reporte de ejemplo
                 </Link>
@@ -56,12 +56,14 @@ export default function Home() {
         </section>
 
         <section className="section" aria-labelledby="problema">
-          <div className="wrap column">
-            <h2 id="problema">El problema</h2>
-            <p className="section-intro">
-              Pagar la renta a tiempo por años no cuenta para un crédito: no queda una prueba que un banco pueda
-              verificar. Y el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
-            </p>
+          <div className="wrap">
+            <div className="section-head centered">
+              <h2 id="problema">El problema</h2>
+              <p className="section-intro">
+                Pagar la renta a tiempo por años no cuenta para un crédito: no queda una prueba que un banco pueda
+                verificar. Y el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
+              </p>
+            </div>
             <ul className="stats">
               {problemStats.map((stat) => (
                 <li key={stat.figure}>
@@ -76,10 +78,12 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section" aria-labelledby="como-funciona">
-          <div className="wrap column">
-            <h2 id="como-funciona">Cómo funciona</h2>
-            <p className="section-intro">El banco confirma cada pago con CoDi.</p>
+        <section className="section" id="como-funciona" aria-labelledby="como-funciona-title">
+          <div className="wrap">
+            <div className="section-head centered">
+              <h2 id="como-funciona-title">Cómo funciona</h2>
+              <p className="section-intro">El banco confirma cada pago con CoDi.</p>
+            </div>
 
             <div className="blocks">
               <article className="block">
@@ -108,7 +112,7 @@ export default function Home() {
               </article>
             </div>
 
-            <p className="callout">
+            <p className="callout centered">
               <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita cada pago directo en la cuenta del
               arrendador.
             </p>
@@ -116,53 +120,61 @@ export default function Home() {
         </section>
 
         <section className="section" aria-labelledby="puntaje">
-          <div className="wrap column">
-            <h2 id="puntaje">El puntaje de renta</h2>
-            <p className="section-intro">
-              Cada mes que pagas con CoDi suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera como
-              un reporte, sin tu celular ni datos de tu arrendador.
-            </p>
+          <div className="wrap">
+            <div className="section-head centered">
+              <h2 id="puntaje">El puntaje de renta</h2>
+              <p className="section-intro">
+                Cada mes que pagas con CoDi suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera como
+                un reporte, sin tu celular ni datos de tu arrendador.
+              </p>
+            </div>
             <ReportPreview report={SAMPLE_REPORT} />
-            <p className="note">
-              80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi; un pago en efectivo
-              registrado a mano no cuenta.
-            </p>
-            <p className="note">
-              Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
-            </p>
-            <div className="actions">
-              <Link className="button secondary" href="/r/ejemplo">
-                Ver el reporte de ejemplo
-              </Link>
+            <div className="centered">
+              <p className="note">
+                80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi; un pago en efectivo
+                registrado a mano no cuenta.
+              </p>
+              <p className="note">
+                Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
+              </p>
+              <div className="actions centered">
+                <Link className="button secondary" href="/r/ejemplo">
+                  Ver el reporte de ejemplo
+                </Link>
+              </div>
             </div>
           </div>
         </section>
 
         <section className="section band" aria-labelledby="por-que-ahora">
-          <div className="wrap column">
-            <h2 id="por-que-ahora">¿Por qué ahora?</h2>
-            <p>
-              El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico: todos los bancos
-              mostrarán igual los pagos desde el celular, con un código QR para recibir. Cada pago con CoDi deja un
-              rastro bancario verificable.
-            </p>
-            <p className="stat-source">
-              Fuente: Banxico, Circulares 9/2026 y 10/2026, según{" "}
-              <a href="https://www.informabtl.com/pagos-qr-mexico-14-diciembre-2026-pey-codi/">InformaBTL</a>
-            </p>
+          <div className="wrap">
+            <div className="section-head centered">
+              <h2 id="por-que-ahora">¿Por qué ahora?</h2>
+              <p className="statement">
+                El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico: todos los bancos
+                mostrarán igual los pagos desde el celular, con un código QR para recibir. Cada pago con CoDi deja un
+                rastro bancario verificable.
+              </p>
+              <p className="stat-source">
+                Fuente: Banxico, Circulares 9/2026 y 10/2026, según{" "}
+                <a href="https://www.informabtl.com/pagos-qr-mexico-14-diciembre-2026-pey-codi/">InformaBTL</a>
+              </p>
+            </div>
           </div>
         </section>
 
         <section className="section" aria-labelledby="demo">
-          <div className="wrap column">
-            <h2 id="demo">La demo y la app para iPhone</h2>
-            <div className="placeholder">
+          <div className="wrap">
+            <div className="section-head centered">
+              <h2 id="demo">La demo y la app para iPhone</h2>
+            </div>
+            <div className="placeholder centered">
               <p>
                 Próximamente, el video de un cobro con CoDi y el enlace de TestFlight (iOS 26 o posterior). Entra con tu
                 celular y el código 123456; durante el hackatón no enviamos SMS.
               </p>
             </div>
-            <div className="actions">
+            <div className="actions centered">
               <Link className="button secondary" href="/r/ejemplo">
                 Mientras tanto, abre el ejemplo
               </Link>
