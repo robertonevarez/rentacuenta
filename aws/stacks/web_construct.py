@@ -48,6 +48,33 @@ function handler(event) {
 }
 """
 
+# Prepended to the rewrite when the site has a canonical domain: any other host (www, the
+# cloudfront.net name) gets a 301 to the canonical one, keeping the path and query string.
+CANONICAL_REDIRECT_CODE = """\
+  var host = request.headers.host ? request.headers.host.value : '';
+  if (host && host !== '__CANONICAL__') {
+    var qs = Object.keys(request.querystring).map(function (k) {
+      var q = request.querystring[k];
+      return q.value === '' ? k : k + '=' + q.value;
+    }).join('&');
+    return {
+      statusCode: 301,
+      statusDescription: 'Moved Permanently',
+      headers: { location: { value: 'https://__CANONICAL__' + request.uri + (qs ? '?' + qs : '') } },
+    };
+  }
+"""
+
+
+def rewrite_function_code(canonical_domain: Optional[str] = None) -> str:
+    """REWRITE_FUNCTION_CODE, with the redirect to the canonical domain when there is one."""
+    if not canonical_domain:
+        return REWRITE_FUNCTION_CODE
+    marker = "  var uri = request.uri;\n"
+    redirect = CANONICAL_REDIRECT_CODE.replace("__CANONICAL__", canonical_domain)
+    return REWRITE_FUNCTION_CODE.replace(marker, redirect + marker, 1)
+
+
 # Viewer request, /api/* behaviour: the origin path (/{stage}) is prepended by CloudFront.
 API_STRIP_FUNCTION_CODE = """\
 function handler(event) {
@@ -74,11 +101,15 @@ class RentacuentaWeb(Construct):
         api: apigateway.RestApi,
         site_dir: str,
         domain_name: Optional[str] = None,
+        domain_aliases: Optional[list] = None,
         certificate_arn: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
         if bool(domain_name) != bool(certificate_arn):
             raise ValueError("domain_name and certificate_arn go together (the certificate must be in us-east-1)")
+        domain_aliases = list(domain_aliases or [])
+        if domain_aliases and not domain_name:
+            raise ValueError("domain_aliases need domain_name")
 
         self.bucket = s3.Bucket(
             self,
@@ -143,8 +174,8 @@ class RentacuentaWeb(Construct):
             self,
             "RewriteFunction",
             runtime=cloudfront.FunctionRuntime.JS_2_0,
-            code=cloudfront.FunctionCode.from_inline(REWRITE_FUNCTION_CODE),
-            comment="Token routes to their shell page; directories to index.html",
+            code=cloudfront.FunctionCode.from_inline(rewrite_function_code(domain_name)),
+            comment="Token routes to their shell page; directories to index.html; other hosts to the domain",
         )
         api_strip = cloudfront.Function(
             self,
@@ -190,7 +221,7 @@ class RentacuentaWeb(Construct):
         domain_kwargs = {}
         if domain_name and certificate_arn:
             domain_kwargs = {
-                "domain_names": [domain_name],
+                "domain_names": [domain_name, *domain_aliases],
                 "certificate": acm.Certificate.from_certificate_arn(self, "Certificate", certificate_arn),
             }
 

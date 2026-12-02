@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 
 import aws_cdk as cdk
@@ -159,3 +160,27 @@ def test_warnings_without_web(empty_root):
     stack = build_stack("dev", repo_root=empty_root)
     warnings = Annotations.from_stack(stack).find_warning("*", Match.string_like_regexp("Web not deployed"))
     assert len(warnings) == 1
+
+
+def test_readable_names(dev, prod):
+    for t, env in ((dev, "dev"), (prod, "prod")):
+        t.has_resource_properties("AWS::DynamoDB::Table", {"TableName": f"rentacuenta-{env}"})
+        t.has_resource_properties("AWS::SecretsManager::Secret", {"Name": f"rentacuenta/{env}"})
+        t.has_resource_properties("AWS::ApiGateway::RestApi", {"Name": f"rentacuenta-{env}"})
+        for short in ("api", "webhook", "worker"):
+            t.has_resource_properties("AWS::Lambda::Function", {"FunctionName": f"rentacuenta-{env}-{short}"})
+            t.has_resource_properties("AWS::Logs::LogGroup", {"LogGroupName": f"/aws/lambda/rentacuenta-{env}-{short}"})
+    assert "WorkerFunctionName" in dev.to_json()["Outputs"]
+
+
+def test_resource_group(dev, prod):
+    for t, env in ((dev, "dev"), (prod, "prod")):
+        t.resource_count_is("AWS::ServiceCatalogAppRegistry::Application", 0)  # denied by the project SCP
+        group = next(iter(t.find_resources("AWS::ResourceGroups::Group").values()))["Properties"]
+        assert re.fullmatch(r"[\sa-zA-Z0-9_\.-]*", group["Description"])
+        t.has_resource_properties("AWS::ResourceGroups::Group", {
+            "Name": f"rentacuenta-{env}",
+            "ResourceQuery": {"Type": "TAG_FILTERS_1_0", "Query": Match.object_like({"TagFilters": [
+                {"Key": "Project", "Values": ["rentacuenta"]}, {"Key": "Environment", "Values": [env]},
+            ]})},
+        })

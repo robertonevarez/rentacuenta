@@ -1,11 +1,26 @@
 {
   "app": ".venv/bin/python app.py",
   "watch": {
-    "include": ["**"],
-    "exclude": ["README.md", "cdk*.json", "requirements*.txt", "**/__pycache__", "**/*.pyc", ".venv", "tests", "tests_lambdas"]
+    "include": [
+      "**"
+    ],
+    "exclude": [
+      "README.md",
+      "cdk*.json",
+      "requirements*.txt",
+      "**/__pycache__",
+      "**/*.pyc",
+      ".venv",
+      "tests",
+      "tests_lambdas"
+    ]
   },
   "context": {
     "env": "dev",
-    "peyMode": "fake"
+    "peyMode": "fake",
+    "dev:domainName": "rentacuenta.com",
+    "dev:domainAliases": "www.rentacuenta.com",
+    "dev:certificateArn": "arn:aws:acm:us-east-1:661826766869:certificate/0c3331cd-a171-450f-894c-334e86bf270f",
+    "dev:publicWebUrl": "https://rentacuenta.com"
   }
 }

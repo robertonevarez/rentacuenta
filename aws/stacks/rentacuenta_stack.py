@@ -17,6 +17,7 @@ from aws_cdk import (
     aws_lambda as _lambda,
     aws_logs as logs,
     aws_secretsmanager as secretsmanager,
+    aws_resourcegroups as resourcegroups,
 )
 from constructs import Construct
 
@@ -57,6 +58,7 @@ class RentaCuentaStack(Stack):
         app_env: str,
         pey_mode: str = "fake",
         domain_name: str = None,
+        domain_aliases: list = None,
         certificate_arn: str = None,
         apns_env: str = None,
         apns_key_id: str = "",
@@ -73,11 +75,32 @@ class RentaCuentaStack(Stack):
         removal = RemovalPolicy.RETAIN if is_prod else RemovalPolicy.DESTROY
         repo_root = repo_root or os.path.dirname(AWS_DIR)
         apns_env = apns_env or ("production" if is_prod else "development")
+        prefix = f"rentacuenta-{app_env}"  # readable physical names: rentacuenta-dev-api, ...
+
+        # ---- Grouping: a tag-based resource group per env. (myApplications/AppRegistry is denied by the
+        # project's service control policy, and AppRegistry is in maintenance mode anyway.)
+        resourcegroups.CfnGroup(
+            self,
+            "ResourceGroup",
+            name=prefix,
+            description=f"RentaCuenta {app_env} - resources tagged Project rentacuenta and Environment {app_env}",
+            resource_query=resourcegroups.CfnGroup.ResourceQueryProperty(
+                type="TAG_FILTERS_1_0",
+                query=resourcegroups.CfnGroup.QueryProperty(
+                    resource_type_filters=["AWS::AllSupported"],
+                    tag_filters=[
+                        resourcegroups.CfnGroup.TagFilterProperty(key="Project", values=["rentacuenta"]),
+                        resourcegroups.CfnGroup.TagFilterProperty(key="Environment", values=[app_env]),
+                    ],
+                ),
+            ),
+        )
 
         # ---- DynamoDB (single table) ----
         table = dynamodb.Table(
             self,
             "Table",
+            table_name=prefix,
             partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING),
             sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -98,6 +121,7 @@ class RentaCuentaStack(Stack):
         secret = secretsmanager.Secret(
             self,
             "AppSecret",
+            secret_name=f"rentacuenta/{app_env}",
             description=f"RentaCuenta {app_env}: PEY_API_KEY, PEY_WEBHOOK_SECRET, APNS_PRIVATE_KEY, PIN_PEPPER",
             generate_secret_string=secretsmanager.SecretStringGenerator(
                 secret_string_template=json.dumps(
@@ -136,10 +160,12 @@ class RentaCuentaStack(Stack):
             exclude=["tests", "**/tests", "**/tests/*", "__pycache__", "**/__pycache__", ".pytest_cache", "**/.pytest_cache", "*.pyc", ".gitignore"],
         )
 
-        def make_fn(name: str, handler: str, timeout: int, memory: int) -> _lambda.Function:
+        def make_fn(name: str, short: str, handler: str, timeout: int, memory: int) -> _lambda.Function:
+            function_name = f"{prefix}-{short}"
             fn = _lambda.Function(
                 self,
                 name,
+                function_name=function_name,
                 runtime=_lambda.Runtime.PYTHON_3_12,
                 architecture=_lambda.Architecture.ARM_64,
                 handler=handler,
@@ -150,6 +176,7 @@ class RentaCuentaStack(Stack):
                 log_group=logs.LogGroup(
                     self,
                     f"{name}Logs",
+                    log_group_name=f"/aws/lambda/{function_name}",
                     retention=logs.RetentionDays.ONE_MONTH,
                     removal_policy=RemovalPolicy.DESTROY,
                 ),
@@ -158,9 +185,9 @@ class RentaCuentaStack(Stack):
             secret.grant_read(fn)
             return fn
 
-        worker_fn = make_fn("WorkerFunction", "rc.handlers.worker.handler", 300, 512)
-        api_fn = make_fn("ApiFunction", "rc.handlers.rpc.handler", 29, 512)
-        webhook_fn = make_fn("WebhookFunction", "rc.handlers.webhook.handler", 29, 256)
+        worker_fn = make_fn("WorkerFunction", "worker", "rc.handlers.worker.handler", 300, 512)
+        api_fn = make_fn("ApiFunction", "api", "rc.handlers.rpc.handler", 29, 512)
+        webhook_fn = make_fn("WebhookFunction", "webhook", "rc.handlers.webhook.handler", 29, 256)
         for fn in (api_fn, webhook_fn):
             fn.add_environment("WORKER_FUNCTION_NAME", worker_fn.function_name)
             worker_fn.grant_invoke(fn)
@@ -206,6 +233,8 @@ class RentaCuentaStack(Stack):
         cdk.CfnOutput(self, "WebhookUrl", value=f"{api.url}pey/webhook", description="Register in Pey")
         cdk.CfnOutput(self, "TableName", value=table.table_name)
         cdk.CfnOutput(self, "SecretArn", value=secret.secret_arn)
+        cdk.CfnOutput(self, "WorkerFunctionName", value=worker_fn.function_name)
+        cdk.CfnOutput(self, "ResourceGroupName", value=prefix, description="Resource Groups console")
 
         # ---- Build checks ----
         if os.path.exists(os.path.join(AWS_DIR, "requirements-lambda.txt")) and not os.path.isdir(
@@ -227,6 +256,7 @@ class RentaCuentaStack(Stack):
                 api=api,
                 site_dir=site_dir,
                 domain_name=domain_name,
+                domain_aliases=domain_aliases,
                 certificate_arn=certificate_arn,
             )
         else:

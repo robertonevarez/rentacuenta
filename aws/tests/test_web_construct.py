@@ -11,7 +11,12 @@ from aws_cdk.assertions import Match, Template
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from stacks.web_construct import API_STRIP_FUNCTION_CODE, REWRITE_FUNCTION_CODE, RentacuentaWeb  # noqa: E402
+from stacks.web_construct import (  # noqa: E402
+    API_STRIP_FUNCTION_CODE,
+    REWRITE_FUNCTION_CODE,
+    RentacuentaWeb,
+    rewrite_function_code,
+)
 
 ENV = cdk.Environment(account="123456789012", region="us-east-1")
 
@@ -147,6 +152,18 @@ def test_custom_domain_needs_both_domain_and_certificate(site_dir):
         build(site_dir, domain_name="rentacuenta.com")
 
 
+def test_domain_aliases(site_dir):
+    cert = "arn:aws:acm:us-east-1:123456789012:certificate/abc"
+    template = build(site_dir, domain_name="rentacuenta.com", domain_aliases=["www.rentacuenta.com"],
+                     certificate_arn=cert)
+    assert distribution_config(template)["Aliases"] == ["rentacuenta.com", "www.rentacuenta.com"]
+    template.has_resource_properties("AWS::CloudFront::Function", {
+        "FunctionCode": rewrite_function_code("rentacuenta.com"),
+    })
+    with pytest.raises(ValueError):
+        build(site_dir, domain_aliases=["www.rentacuenta.com"])
+
+
 # The CloudFront Function code, run for real.
 node = shutil.which("node")
 
@@ -176,6 +193,28 @@ def run_handler(code, uri):
 ])
 def test_rewrite_function(uri, expected):
     assert run_handler(REWRITE_FUNCTION_CODE, uri) == expected
+
+
+@pytest.mark.skipif(node is None, reason="node is not installed")
+def test_canonical_redirect():
+    code = rewrite_function_code("rentacuenta.com")
+
+    def run(host, uri, querystring):
+        script = code + (
+            "\nvar ev = {request: {uri: process.argv[1], headers: {host: {value: process.argv[2]}},"
+            " querystring: JSON.parse(process.argv[3])}};"
+            "\nconsole.log(JSON.stringify(handler(ev)));"
+        )
+        out = subprocess.run([node, "-e", script, uri, host, json.dumps(querystring)],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+
+    out = run("www.rentacuenta.com", "/r/ejemplo/", {"a": {"value": "1"}, "b": {"value": ""}})
+    assert out["statusCode"] == 301
+    assert out["headers"]["location"]["value"] == "https://rentacuenta.com/r/ejemplo/?a=1&b"
+    assert run("d123.cloudfront.net", "/", {})["headers"]["location"]["value"] == "https://rentacuenta.com/"
+    assert run("rentacuenta.com", "/privacidad", {})["uri"] == "/privacidad/index.html"
+    assert rewrite_function_code(None) == REWRITE_FUNCTION_CODE
 
 
 @pytest.mark.skipif(node is None, reason="node is not installed")

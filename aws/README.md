@@ -20,9 +20,14 @@ api / webhook --(async invoke)-----------------> Lambda worker
 | API Gateway | stage = `dev` / `prod`; `POST`+`OPTIONS /rpc`, `POST /pey/webhook`; throttle 50 rps / burst 100 |
 | EventBridge | one rule per entry of `CRONS` in `worker.py` (input `{"cron": name}`) plus `TICK_SCHEDULE` (input `{"job":"tick"}`) |
 | Web | `RentacuentaWeb` (`stacks/web_construct.py`), deployed only if `web/out` exists |
+| Names | `rentacuenta-<env>` (table, API, resource group), `rentacuenta-<env>-api` / `-webhook` / `-worker` (functions, log groups `/aws/lambda/...`), secret `rentacuenta/<env>` |
+| Tags | every resource: `Project=rentacuenta`, `Environment=<env>`, `ManagedBy=cdk`, `Repo=robertonevarez/rentacuenta` |
+| Grouping | tag-based resource group `rentacuenta-<env>` (Resource Groups console). myApplications/AppRegistry is denied by the project's service control policy |
 
 Stacks: `RentaCuenta-dev` and `RentaCuenta-prod` (context `env`). `peyMode=live` is accepted only
-with `env=prod`. The phone allow-list is **not** a deploy setting: it lives in the DB table
+with `env=prod`. Any key can be set per environment as `<env>:<key>`; `cdk.json` sets
+`dev:domainName`, `dev:domainAliases`, `dev:certificateArn` and `dev:publicWebUrl`, so a plain
+`cdk deploy RentaCuenta-dev` keeps rentacuenta.com on the dev stack. The phone allow-list is **not** a deploy setting: it lives in the DB table
 `allowed_phones`, managed through functions.
 
 ## Context
@@ -32,6 +37,7 @@ with `env=prod`. The phone allow-list is **not** a deploy setting: it lives in t
 | `env` | `dev` | `dev` or `prod` |
 | `peyMode` | `fake` | `live` only with `env=prod` |
 | `domainName`, `certificateArn` | none | custom domain for the web (ACM cert in us-east-1) |
+| `domainAliases` | none | comma-separated extra names (e.g. `www.rentacuenta.com`); every host other than `domainName` gets a 301 to it |
 | `apnsEnv` | `development` (dev) / `production` (prod) | APNs environment |
 | `apnsKeyId`, `apnsTeamId` | empty | APNs token auth identifiers |
 | `publicWebUrl` | empty | public web URL used in links/SMS |
@@ -51,7 +57,7 @@ npx aws-cdk bootstrap aws://<ACCOUNT>/us-east-1
 ./scripts/vendor.sh
 
 # 3. build the static web (creates web/out)
-(cd ../web && npm ci && npx next build)
+(cd ../web && npm ci && NEXT_PUBLIC_SITE_URL=https://rentacuenta.com npx next build)
 
 # 4. deploy dev
 npx aws-cdk deploy RentaCuenta-dev
@@ -81,7 +87,12 @@ in Pey's dashboard. The signature is verified with `PEY_WEBHOOK_SECRET`.
 
 ### Seed the demo
 
-Seeding goes through an internal function invoked on the worker Lambda. Exact command: **TBD by integrator**.
+The worker runs any internal function named in `"cron"`:
+
+```bash
+aws lambda invoke --function-name rentacuenta-dev-worker --payload '{"cron":"demo:seed"}' \
+  --cli-binary-format raw-in-base64-out /tmp/seed.json
+```
 
 ### Prod
 
@@ -109,8 +120,13 @@ cost. A pilot should stay under about $2-5/month per stack. API Gateway is $3.50
 
 ## Custom domain: rentacuenta.com
 
-`rentacuenta.com` currently points at Vercel, so moving DNS is **Roberto's call**; nothing here
-changes it. When he decides:
+Live on the **dev** stack since 2026-12-02 (prod forces live SMS, which has no provider yet). DNS
+stays in Vercel (nameservers `ns1/ns2.vercel-dns.com`): custom records `ALIAS @` and `CNAME www`
+point at the CloudFront distribution, a `CAA 0 issue "amazon.com"` record lets ACM issue, and the
+ACM validation CNAMEs stay so the certificate (us-east-1, `rentacuenta.com` + `www`) renews on its
+own. The Vercel project is kept; rollback = delete the custom `@`/`www` records in Vercel DNS.
+
+How it was set up (repeat for prod):
 
 1. Request an ACM certificate for `rentacuenta.com` (and `www`) in **us-east-1** (DNS validation).
 2. Deploy with `-c domainName=rentacuenta.com -c certificateArn=arn:aws:acm:us-east-1:...`.
