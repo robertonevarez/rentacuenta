@@ -267,16 +267,15 @@ b {
 }
 
 
+/* Every group of buttons is centered on the page, stacked on phones; the landing's rows of two are
+   set by .actions.centered from 720 px. */
 .actions {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: var(--button-stack-gap);
   margin-top: var(--content-gap);
-}
-
-.centered .actions {
-  align-items: center;
 }
 
 .actions .button {
@@ -1086,6 +1085,7 @@ body > main {
   margin-top: var(--section-break);
   color: var(--ink-secondary);
   font-size: var(--type-footnote-size);
+  text-align: center;
 }
 
 .pay-period {
