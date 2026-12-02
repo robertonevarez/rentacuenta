@@ -1,8 +1,56 @@
 import RentacuentaCore
 import SwiftUI
 
+/// Stays on screen the whole time the app is on the demo backend.
+struct DemoBanner: View {
+  var body: some View {
+    Text("Demo · sin dinero real")
+      .font(Typography.footnote)
+      .foregroundStyle(Palette.inkSecondary)
+      .frame(maxWidth: .infinity)
+      .background(.bar)
+      .accessibilityIdentifier("demo.banner")
+  }
+}
+
+/// The demo before signing in: the account picker, with a way back to the real app.
+struct DemoEntryView: View {
+  @Environment(BackendSwitcher.self) private var switcher
+  @State private var demo: DemoSignInViewModel
+
+  init(api: any RentacuentaAPI) {
+    _demo = State(initialValue: DemoSignInViewModel(api: api))
+  }
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let accounts = demo.accounts {
+          if accounts.isEmpty {
+            EmptyState(title: "La demo no está disponible", message: "Revisa tu conexión e inténtalo más tarde.",
+              identifier: "demo.unavailable") {}
+          } else {
+            DemoAccountsView(demo: demo, accounts: accounts)
+          }
+        } else {
+          LoadingState()
+        }
+      }
+      .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          Button("Salir de la demo") { switcher.leaveDemo() }
+            .buttonFont()
+            .accessibilityIdentifier("demo.leave")
+        }
+      }
+    }
+    .task { await demo.watch() }
+  }
+}
+
 struct WelcomeView: View {
   @Environment(AppModel.self) private var model
+  @Environment(BackendSwitcher.self) private var switcher
   @State private var demo: DemoSignInViewModel
 
   init(api: any RentacuentaAPI) {
@@ -28,7 +76,7 @@ struct WelcomeView: View {
         Spacer()
         VStack(spacing: Spacing.buttonStackGap) {
           NavigationLink {
-            PhoneSignInView(api: model.api)
+            PhoneSignInView(api: model.api, usesInviteCodes: model.usesInviteCodes)
           } label: {
             Text("Empezar").foregroundStyle(Palette.onPrimary)
           }
@@ -44,10 +92,24 @@ struct WelcomeView: View {
           .secondaryActionStyle()
           .accessibilityIdentifier("welcome.signIn")
 
-          Text("Entra con tu celular. Sin contraseñas.")
-            .font(Typography.footnote)
-            .foregroundStyle(Palette.inkSecondary)
-            .multilineTextAlignment(.center)
+          Text(
+            model.usesInviteCodes
+              ? "Por ahora, solo con invitación." : "Entra con tu celular. Sin contraseñas."
+          )
+          .font(Typography.footnote)
+          .foregroundStyle(Palette.inkSecondary)
+          .multilineTextAlignment(.center)
+
+          if switcher.hasDemo {
+            Divider()
+            Button {
+              switcher.enterDemo()
+            } label: {
+              Text("Explorar la demo (sin dinero real)").foregroundStyle(Palette.ink)
+            }
+            .secondaryActionStyle()
+            .accessibilityIdentifier("welcome.demo")
+          }
         }
       }
       .frame(maxWidth: .infinity)
@@ -86,7 +148,7 @@ struct SignInView: View {
   var body: some View {
     if let accounts = demo.accounts {
       if accounts.isEmpty {
-        PhoneSignInView(api: model.api, mode: .signIn)
+        PhoneSignInView(api: model.api, mode: .signIn, usesInviteCodes: model.usesInviteCodes)
       } else {
         DemoAccountsView(demo: demo, accounts: accounts)
       }
@@ -99,6 +161,7 @@ struct SignInView: View {
 /// "¿Con qué cuenta entras?": one tap signs a demo account in; "Otro celular" opens the phone flow.
 struct DemoAccountsView: View {
   @Environment(AppModel.self) private var model
+  @Environment(BackendSwitcher.self) private var switcher
   let demo: DemoSignInViewModel
   let accounts: [DemoAccount]
   @State private var phoneFlow: PhoneFlowRoute?
@@ -129,15 +192,18 @@ struct DemoAccountsView: View {
           .canvasRows()
           .accessibilityIdentifier("signin.account.\(account.phone)")
         }
-        NavigationLink {
-          PhoneSignInView(api: model.api, mode: .signIn)
-        } label: {
-          ChoiceRow(icon: .smartphone, title: "Otro celular", detail: "Te mandamos un código por SMS.")
+        // The demo is only its seeded accounts: no SMS exists to sign in another celular.
+        if switcher.mode == .production {
+          NavigationLink {
+            PhoneSignInView(api: model.api, mode: .signIn)
+          } label: {
+            ChoiceRow(icon: .smartphone, title: "Otro celular", detail: "Te mandamos un código por SMS.")
+          }
+          .navigationLinkIndicatorVisibility(.hidden)
+          .disabled(demo.isWorking)
+          .canvasRows()
+          .accessibilityIdentifier("signin.otherPhone")
         }
-        .navigationLinkIndicatorVisibility(.hidden)
-        .disabled(demo.isWorking)
-        .canvasRows()
-        .accessibilityIdentifier("signin.otherPhone")
       } footer: {
         ErrorText(message: demo.errorMessage, identifier: "signin.accounts.error")
       }
@@ -171,12 +237,15 @@ struct PhoneSignInView: View {
   @State private var vm: PhoneSignInViewModel
   @State private var isCreatingAccount = false
   private let api: any RentacuentaAPI
+  private let usesInviteCodes: Bool
 
   enum Step: CaseIterable { case phone, code, name }
 
-  init(api: any RentacuentaAPI, mode: PhoneSignInViewModel.Mode = .start, phone: String = "") {
+  init(api: any RentacuentaAPI, mode: PhoneSignInViewModel.Mode = .start, phone: String = "", usesInviteCodes: Bool = false) {
     self.api = api
-    _vm = State(initialValue: PhoneSignInViewModel(api: api, mode: mode, phone: phone))
+    self.usesInviteCodes = usesInviteCodes
+    _vm = State(
+      initialValue: PhoneSignInViewModel(api: api, mode: mode, phone: phone, usesInviteCodes: usesInviteCodes))
   }
   var body: some View {
     @Bindable var vm = vm
@@ -184,8 +253,10 @@ struct PhoneSignInView: View {
       switch step {
       case .phone:
         QuestionStep(
-          title: "¿Cuál es tu celular?", message: "Te mandamos un código por SMS para entrar.",
-          actionTitle: vm.hasNoAccount ? "Crear cuenta" : "Enviar código", isLoading: vm.isWorking,
+          title: "¿Cuál es tu celular?",
+          message: usesInviteCodes
+            ? "Solo con invitación. Usa el celular que registramos." : "Te mandamos un código por SMS para entrar.",
+          actionTitle: vm.hasNoAccount ? "Crear cuenta" : usesInviteCodes ? "Continuar" : "Enviar código", isLoading: vm.isWorking,
           canContinue: vm.hasNoAccount || vm.canRequestCode, identifier: "signin.phone.next",
           action: { if vm.hasNoAccount { isCreatingAccount = true } else { requestCode(then: next) } }
         ) { focus in
@@ -204,17 +275,20 @@ struct PhoneSignInView: View {
         .onAppear { vm.clearError() }
         .submitHapticsWhileVisible(vm.outcomes, confirms: false)
         .navigationDestination(isPresented: $isCreatingAccount) {
-          PhoneSignInView(api: api, mode: .start, phone: vm.phone)
+          PhoneSignInView(api: api, mode: .start, phone: vm.phone, usesInviteCodes: usesInviteCodes)
         }
       case .code:
         QuestionStep(
-          title: "¿Cuál es el código?", message: "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",
+          title: usesInviteCodes ? "¿Cuál es tu código de invitación?" : "¿Cuál es el código?",
+          message: usesInviteCodes
+            ? "Los 6 dígitos que te dimos para el \(Phone.display(vm.phone)). Sin invitación, explora la demo."
+            : "Te lo mandamos por SMS al \(Phone.display(vm.phone)).",
           actionTitle: vm.isNewUser ? "Continuar" : "Entrar", isLoading: vm.isWorking, canContinue: vm.canVerify,
           identifier: "signin.code.next", action: { verify(then: next) }
         ) { focus in
           TextField("Código", text: $vm.code, prompt: Text("Código de 6 dígitos"))
             .keyboardType(.numberPad)
-            .textContentType(.oneTimeCode)
+            .textContentType(usesInviteCodes ? nil : .oneTimeCode)
             .monospacedDigit()
             .focused(focus)
             .accessibilityIdentifier("signin.code")
@@ -261,6 +335,7 @@ struct PhoneSignInView: View {
   }
 
   private func resendTitle(at date: Date) -> String {
+    if usesInviteCodes { return "Intentar de nuevo" }
     guard let availableAt = vm.resendAvailableAt, availableAt > date else { return "Reenviar código" }
     return "Reenviar código en \(Int(availableAt.timeIntervalSince(date).rounded(.up))) s"
   }

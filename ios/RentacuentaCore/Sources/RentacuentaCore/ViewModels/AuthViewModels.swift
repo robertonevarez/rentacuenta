@@ -47,9 +47,14 @@ public final class PhoneSignInViewModel {
   private var lastAttemptsLeft: Int?
   private let api: any RentacuentaAPI
   private let now: () -> Date
+  private let usesInviteCodes: Bool
 
-  public init(api: any RentacuentaAPI, mode: Mode = .start, phone: String = "", now: @escaping () -> Date = { Date() }) {
+  public init(
+    api: any RentacuentaAPI, mode: Mode = .start, phone: String = "", usesInviteCodes: Bool = false,
+    now: @escaping () -> Date = { Date() }
+  ) {
     self.api = api
+    self.usesInviteCodes = usesInviteCodes
     self.mode = mode
     self.now = now
     self.phone = Phone.input(phone)
@@ -103,7 +108,7 @@ public final class PhoneSignInViewModel {
       signupToken = nil
       verifiedCode = nil
       lastAttemptsLeft = nil
-      if isResend { notice = Messages.codeResent }
+      if isResend && !usesInviteCodes { notice = Messages.codeResent }
       return true
     } catch {
       errorMessage = Messages.forError(error)
@@ -141,7 +146,10 @@ public final class PhoneSignInViewModel {
       case .expired:
         // The server says "expired" both for an old code and after the last wrong try. Either way
         // the only way on is a new code, so the countdown stops standing in the way.
-        errorMessage = lastAttemptsLeft == 1 ? Messages.tooManyAttempts : Messages.codeExpired
+        errorMessage =
+          usesInviteCodes
+          ? (lastAttemptsLeft == 1 ? Messages.inviteTooManyAttempts : Messages.inviteCodeExpired)
+          : (lastAttemptsLeft == 1 ? Messages.tooManyAttempts : Messages.codeExpired)
         lastAttemptsLeft = nil
         resendAvailableAt = now()
         code = ""

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
   @Environment(AppModel.self) private var model
+  @Environment(BackendSwitcher.self) private var switcher
   @Environment(\.scenePhase) private var scenePhase
   /// Launch also turns the scene active; only a return from the background renews the session again.
   @State private var wasInBackground = false
@@ -13,13 +14,20 @@ struct RootView: View {
       case .launching:
         LoadingState()
       case .signedOut:
-        WelcomeView(api: model.api)
+        if switcher.mode == .demo {
+          DemoEntryView(api: model.api)
+        } else {
+          WelcomeView(api: model.api)
+        }
       case .signedIn:
         if let token = model.token {
           SignedInView(session: SessionContext(api: model.api, token: token, onError: { model.handle($0, token: token) }))
             .id(token)
         }
       }
+    }
+    .safeAreaInset(edge: .top) {
+      if switcher.mode == .demo { DemoBanner() }
     }
     .foregroundStyle(Palette.ink)
     .font(Typography.body)
@@ -30,8 +38,10 @@ struct RootView: View {
       model.start()
       PushCenter.shared.attach(model)
     }
-    .onChange(of: model.phase) { _, phase in
+    .onChange(of: model.phase) { old, phase in
       if phase == .signedIn { PushCenter.shared.flushPendingRoute() }
+      // Signing out of the demo goes back to the production welcome screen.
+      if old == .signedIn, phase == .signedOut, switcher.mode == .demo { switcher.leaveDemo() }
     }
     .onChange(of: scenePhase) { _, phase in
       AppEnvironment.rpcTransport?.setActive(phase == .active)

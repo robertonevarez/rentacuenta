@@ -5,7 +5,8 @@ import Security
 /// Stores the raw session token. Never synced to iCloud and unavailable before first unlock.
 struct KeychainSessionStore: SessionStore {
   private let service = "com.rentacuenta.session"
-  private let account = "sessionToken"
+  /// One per backend mode, so the demo never overwrites the real session.
+  var account = "sessionToken"
 
   private var baseQuery: [String: Any] {
     [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

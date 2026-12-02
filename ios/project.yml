@@ -36,6 +36,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         API_URL: $(API_URL)
+        DEMO_API_URL: $(DEMO_API_URL)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         # Resources are copied flat into the bundle, so these are file names, not Fonts/ paths.

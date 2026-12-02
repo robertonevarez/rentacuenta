@@ -44,6 +44,9 @@ public enum Messages {
 
   public static let codeExpired = "El código venció. Pide uno nuevo."
   public static let tooManyAttempts = "Escribiste mal el código 5 veces. Pide uno nuevo."
+  /// Invite codes don't arrive by SMS, so nothing here says one was sent.
+  public static let inviteCodeExpired = "Toca \"Intentar de nuevo\" y escribe tu código."
+  public static let inviteTooManyAttempts = "Fallaste 5 veces. Toca \"Intentar de nuevo\"."
   public static let codeResent = "Te mandamos un código nuevo."
   /// "Iniciar sesión" with a celular that has no account; the phone step then offers "Crear cuenta".
   public static let noAccount = "No hay una cuenta con este celular."

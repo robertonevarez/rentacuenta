@@ -29,13 +29,16 @@ public final class AppModel {
 
   public let api: any RentacuentaAPI
   public let isDemo: Bool
+  /// Production signs in with a code handed out by invitation; no SMS is sent.
+  public let usesInviteCodes: Bool
   private let store: any SessionStore
   @ObservationIgnored private var meTask: Task<Void, Never>?
 
-  public init(api: any RentacuentaAPI, store: any SessionStore, isDemo: Bool = false) {
+  public init(api: any RentacuentaAPI, store: any SessionStore, isDemo: Bool = false, usesInviteCodes: Bool = false) {
     self.api = api
     self.store = store
     self.isDemo = isDemo
+    self.usesInviteCodes = usesInviteCodes
   }
 
   public func start() {

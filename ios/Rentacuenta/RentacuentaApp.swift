@@ -5,7 +5,7 @@ import UIKit
 @main
 struct RentacuentaApp: App {
   @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-  @State private var model = AppEnvironment.makeModel()
+  @State private var switcher = AppEnvironment.makeSwitcher()
 
   init() {
     SystemChromeStyle.apply()
@@ -14,7 +14,10 @@ struct RentacuentaApp: App {
   var body: some Scene {
     WindowGroup {
       RootView()
-        .environment(model)
+        // A new backend is a new app state: every screen and its view models are rebuilt.
+        .id(switcher.mode)
+        .environment(switcher)
+        .environment(switcher.model)
         .environment(\.locale, Money.locale)
     }
   }
@@ -34,22 +37,34 @@ enum AppEnvironment {
   /// `-useFakeBackend` (UI tests, demos without a network) swaps in the in-memory backend.
   /// `-fakeSeed <empty|landlord|landlordWithLease|tenant|both|landlordHistory>` picks its starting data.
   @MainActor
-  static func makeModel() -> AppModel {
-    let arguments = ProcessInfo.processInfo.arguments
-    if arguments.contains("-useFakeBackend") {
-      let seed = UserDefaults.standard.string(forKey: "fakeSeed").flatMap(FakeAPI.Seed.init(rawValue:)) ?? .landlord
-      // Long enough that a UI test still sees "En validación" after the sheet dismisses on a slow simulator.
-      let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(5), latency: .milliseconds(150))
-      return AppModel(api: api, store: InMemorySessionStore(), isDemo: true)
+  static func makeSwitcher() -> BackendSwitcher {
+    let fake = ProcessInfo.processInfo.arguments.contains("-useFakeBackend")
+    let production = fake ? nil : url(forInfoKey: "API_URL")
+    let demo = production == nil ? nil : url(forInfoKey: "DEMO_API_URL")
+    return BackendSwitcher(hasDemo: demo != nil) { mode in
+      guard let url = mode == .demo ? demo : production else { return makeFakeModel() }
+      let transport = RPCTransport(baseURL: url)
+      rpcTransport = transport
+      return AppModel(
+        api: ConvexAPI(transport: transport, deviceLabel: UIDevice.current.model),
+        store: KeychainSessionStore(account: mode == .demo ? "sessionToken.demo" : "sessionToken"),
+        usesInviteCodes: mode == .production)
     }
-    guard let string = Bundle.main.object(forInfoDictionaryKey: "API_URL") as? String, string.hasPrefix("https://"),
-      let url = URL(string: string)
-    else {
+  }
+
+  private static func url(forInfoKey key: String) -> URL? {
+    guard let string = Bundle.main.object(forInfoDictionaryKey: key) as? String, string.hasPrefix("https://") else { return nil }
+    return URL(string: string)
+  }
+
+  @MainActor
+  private static func makeFakeModel() -> AppModel {
+    guard ProcessInfo.processInfo.arguments.contains("-useFakeBackend") else {
       return AppModel(api: FakeAPI(seed: .landlord), store: InMemorySessionStore(), isDemo: true)
     }
-    let transport = RPCTransport(baseURL: url)
-    rpcTransport = transport
-    return AppModel(
-      api: ConvexAPI(transport: transport, deviceLabel: UIDevice.current.model), store: KeychainSessionStore())
+    let seed = UserDefaults.standard.string(forKey: "fakeSeed").flatMap(FakeAPI.Seed.init(rawValue:)) ?? .landlord
+    // Long enough that a UI test still sees "En validación" after the sheet dismisses on a slow simulator.
+    let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(5), latency: .milliseconds(150))
+    return AppModel(api: api, store: InMemorySessionStore(), isDemo: true)
   }
 }

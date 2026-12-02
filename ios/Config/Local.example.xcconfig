@@ -1,3 +1,5 @@
 // Copy to Config/Local.xcconfig (git-ignored) and set the API URL (the CDK output ApiUrl, https only, no trailing /rpc).
 // "//" starts a comment in xcconfig files, so the URL is written with $() between the slashes.
 API_URL = https:/$()/your-api-id.execute-api.us-east-1.amazonaws.com/prod
+// Optional: the demo backend (dev stack) behind "Explorar la demo". Without it the button is hidden.
+DEMO_API_URL = https:/$()/your-dev-api-id.execute-api.us-east-2.amazonaws.com/dev

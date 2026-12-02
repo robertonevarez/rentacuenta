@@ -1,3 +1,4 @@
 // API_URL comes from Config/Local.xcconfig (git-ignored). See Config/Local.example.xcconfig.
 API_URL =
+DEMO_API_URL =
 #include? "Local.xcconfig"
