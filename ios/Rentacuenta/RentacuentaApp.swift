@@ -21,6 +21,9 @@ struct RentacuentaApp: App {
 }
 
 enum AppEnvironment {
+  /// The polling transport, paused while the app is not active (see RootView).
+  @MainActor static var rpcTransport: RPCTransport?
+
   /// The Avisos sheet stays off with the in-memory backend (UI tests, demos), so it never covers
   /// what a test taps; `-showAvisosPrompt` turns it back on there.
   @MainActor
@@ -39,10 +42,13 @@ enum AppEnvironment {
       let api = FakeAPI(seed: seed, bankActivationDelay: .seconds(5), latency: .milliseconds(150))
       return AppModel(api: api, store: InMemorySessionStore(), isDemo: true)
     }
-    guard let url = Bundle.main.object(forInfoDictionaryKey: "CONVEX_URL") as? String, url.hasPrefix("https://") else {
+    guard let string = Bundle.main.object(forInfoDictionaryKey: "API_URL") as? String, string.hasPrefix("https://"),
+      let url = URL(string: string)
+    else {
       return AppModel(api: FakeAPI(seed: .landlord), store: InMemorySessionStore(), isDemo: true)
     }
-    let transport = ConvexMobileTransport(deploymentUrl: url)
+    let transport = RPCTransport(baseURL: url)
+    rpcTransport = transport
     return AppModel(
       api: ConvexAPI(transport: transport, deviceLabel: UIDevice.current.model), store: KeychainSessionStore())
   }

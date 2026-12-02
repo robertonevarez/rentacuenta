@@ -160,10 +160,10 @@ public enum ConvexFunction {
 }
 
 public struct ConvexAPI: RentacuentaAPI {
-  let transport: any ConvexTransport
+  let transport: any BackendTransport
   let deviceLabel: String?
 
-  public init(transport: any ConvexTransport, deviceLabel: String? = nil) {
+  public init(transport: any BackendTransport, deviceLabel: String? = nil) {
     self.transport = transport
     self.deviceLabel = deviceLabel
   }

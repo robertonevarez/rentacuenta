@@ -12,8 +12,12 @@ coverage/
 !.env.example
 *.p8
 
-# Convex
-.convex/
+# AWS CDK
+aws/cdk.out/
+aws/.venv/
+aws/lambdas/_vendor/
+__pycache__/
+.pytest_cache/
 
 # Xcode / Swift
 ios/build/
@@ -28,5 +32,6 @@ xcuserdata/
 # OS
 .DS_Store
 
-# Vercel CLI link
+
+# Vercel CLI link (old deployment)
 .vercel/

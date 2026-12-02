@@ -94,7 +94,7 @@ export function nextPeriod(period: string): string {
   return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
 }
 
-/** A period's due date with the pay day clamped to the month's last day, like convex/lib/time.ts. */
+/** A period's due date with the pay day clamped to the month's last day, like aws/lambdas/rc/lib/time.py. */
 export function dueDateFor(period: string, dueDay: number): string {
   const { year, month } = dateParts(`${period}-01`);
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();

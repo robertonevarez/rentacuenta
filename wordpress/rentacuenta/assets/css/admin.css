@@ -1,0 +1,248 @@
+/* RentaCuenta admin: flat ledger rows, blue primary buttons, status said in words. */
+.rentacuenta-wrap {
+	--rc-primary: #0071e3;
+	--rc-hairline: #dcdcde;
+	--rc-muted: #595959;
+	--rc-paid: #1e5e30;
+	--rc-pending: #7a4b00;
+	--rc-late: #9b2318;
+	max-width: 56rem;
+}
+.rentacuenta-title {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+.rentacuenta-test-badge {
+	display: inline-block;
+	padding: 0 0.75rem;
+	border-radius: 999px;
+	background: #f0e2bd;
+	color: var(--rc-pending);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 1.8;
+}
+.rentacuenta-tabs {
+	margin-bottom: 1.5rem;
+}
+.rentacuenta-muted {
+	color: var(--rc-muted);
+}
+.rentacuenta-error {
+	color: var(--rc-late);
+	font-weight: 500;
+}
+.rentacuenta-connected {
+	font-size: 1.0625rem;
+	font-weight: 500;
+}
+.rentacuenta-month {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	max-width: 28rem;
+}
+.rentacuenta-month h2 {
+	margin: 0;
+	font-size: 1.5rem;
+}
+.rentacuenta-month-nav {
+	min-width: 44px;
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 1.25rem;
+	text-decoration: none;
+}
+.rentacuenta-amount-lg {
+	font-size: 2rem;
+	font-weight: 500;
+}
+.rentacuenta-section {
+	margin: 2rem 0 0.5rem;
+}
+.rentacuenta-ledger {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border-top: 1px solid var(--rc-hairline);
+}
+.rentacuenta-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	margin: 0;
+	padding: 1rem 0;
+	border-bottom: 1px solid var(--rc-hairline);
+}
+.rentacuenta-row-main {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+.rentacuenta-row-side {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+.rentacuenta-amount {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.rentacuenta-status {
+	font-weight: 600;
+}
+.rentacuenta-state-paid .rentacuenta-status,
+.rentacuenta-state-declared .rentacuenta-status,
+.rentacuenta-acct-ok {
+	color: var(--rc-paid);
+}
+.rentacuenta-state-pending .rentacuenta-status,
+.rentacuenta-acct-wait {
+	color: var(--rc-pending);
+}
+.rentacuenta-state-late .rentacuenta-status {
+	color: var(--rc-late);
+}
+.rentacuenta-link-out {
+	flex-basis: 100%;
+}
+.rentacuenta-link-input {
+	width: min(100%, 30rem);
+	margin: 0 0.5rem 0 0;
+}
+.rentacuenta-link-out label {
+	display: block;
+	font-weight: 600;
+}
+
+/* Blue primary buttons (the web primary of the design system). */
+.rentacuenta-wrap .button.rentacuenta-primary {
+	min-height: 40px;
+	padding: 0 1.25rem;
+	border-color: var(--rc-primary);
+	border-radius: 999px;
+	background: var(--rc-primary);
+	color: #fff;
+	font-weight: 500;
+}
+.rentacuenta-wrap .button.rentacuenta-primary:hover,
+.rentacuenta-wrap .button.rentacuenta-primary:focus {
+	background: #0062c4;
+	border-color: #0062c4;
+	color: #fff;
+}
+.rentacuenta-wrap .button:not(.rentacuenta-primary) {
+	min-height: 40px;
+	border-radius: 999px;
+}
+
+.rentacuenta-form {
+	max-width: 32rem;
+}
+.rentacuenta-form label {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-weight: 600;
+}
+.rentacuenta-form input[type='text'],
+.rentacuenta-form input[type='tel'],
+.rentacuenta-form input[type='url'],
+.rentacuenta-form input[type='number'],
+.rentacuenta-form input[type='date'],
+.rentacuenta-form select {
+	width: 100%;
+	min-height: 44px;
+	max-width: none;
+}
+.rentacuenta-form .rentacuenta-muted {
+	display: block;
+	margin-top: 0.25rem;
+	font-weight: 400;
+}
+.rentacuenta-two {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1rem;
+}
+@media (max-width: 600px) {
+	.rentacuenta-two {
+		grid-template-columns: 1fr;
+	}
+}
+.rentacuenta-empty {
+	max-width: 32rem;
+	padding: 2rem 0;
+}
+
+/* The payment dialog. */
+.rentacuenta-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem;
+	background: rgba(0, 0, 0, 0.45);
+}
+.rentacuenta-modal[hidden] {
+	display: none;
+}
+.rentacuenta-modal-card {
+	position: relative;
+	width: min(100%, 26rem);
+	max-height: 100%;
+	overflow: auto;
+	padding: 2rem 1.5rem 1.5rem;
+	border-radius: 16px;
+	background: #fff;
+	text-align: center;
+}
+.rentacuenta-modal-card:focus {
+	outline: none;
+}
+.rentacuenta-modal-close {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	min-width: 44px;
+	min-height: 44px;
+	border: 0;
+	background: transparent;
+	font-size: 1.75rem;
+	line-height: 1;
+	cursor: pointer;
+}
+.rentacuenta-amount-xl {
+	margin: 0.25rem 0 0.5rem;
+	font-size: 2.5rem;
+	font-weight: 500;
+	line-height: 1.1;
+}
+.rentacuenta-qr {
+	margin: 1rem auto;
+	width: min(100%, 280px);
+}
+.rentacuenta-qr img {
+	display: block;
+	width: 100%;
+	height: auto;
+	image-rendering: pixelated;
+}
+.rentacuenta-modal-status {
+	font-weight: 600;
+}
+.rentacuenta-paid {
+	color: var(--rc-paid);
+}
+.rentacuenta-sim {
+	color: var(--rc-muted);
+	text-decoration: underline;
+}

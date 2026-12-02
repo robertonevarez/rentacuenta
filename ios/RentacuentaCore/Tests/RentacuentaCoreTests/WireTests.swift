@@ -104,7 +104,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
   }
 }
 
-final class RecordingTransport: ConvexTransport, @unchecked Sendable {
+final class RecordingTransport: BackendTransport, @unchecked Sendable {
   struct Call: Equatable {
     let name: String
     let args: WireArgs

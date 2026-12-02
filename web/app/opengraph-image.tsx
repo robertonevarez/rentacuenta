@@ -6,6 +6,7 @@ import { BACKGROUND_COLOR, BORDER_COLOR, INK_COLOR, INK_SECONDARY_COLOR, PITCH, 
 export const alt = `${SITE_NAME}: ${PITCH}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+export const dynamic = "force-static";
 
 export default async function OpengraphImage() {
   // Satori needs the font bytes (TTF, OTF or WOFF, not WOFF2); next/font can't supply them here.

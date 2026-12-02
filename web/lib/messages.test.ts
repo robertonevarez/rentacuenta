@@ -1,4 +1,4 @@
-import { ConvexError } from "convex/values";
+import { RpcError } from "./rpc";
 import { describe, expect, it } from "vitest";
 import { GENERIC_ERROR, attemptFailureMessage, tenantPayErrorMessage } from "./messages";
 
@@ -14,16 +14,16 @@ describe("tenant pay errors", () => {
       "MONTO_NO_PERMITIDO",
     ];
     for (const code of codes) {
-      const message = tenantPayErrorMessage(new ConvexError(code));
+      const message = tenantPayErrorMessage(new RpcError(code, code));
       expect(message, code).not.toBe(GENERIC_ERROR);
       expect(message, code).not.toContain(code);
     }
-    expect(tenantPayErrorMessage(new ConvexError("YA_PAGADO"))).toBe("Esta renta ya está pagada.");
+    expect(tenantPayErrorMessage(new RpcError("YA_PAGADO", "YA_PAGADO"))).toBe("Esta renta ya está pagada.");
   });
 
   it("falls back to a generic message for anything else", () => {
     expect(tenantPayErrorMessage(new Error("network"))).toBe(GENERIC_ERROR);
-    expect(tenantPayErrorMessage(new ConvexError("OTRO"))).toBe(GENERIC_ERROR);
+    expect(tenantPayErrorMessage(new RpcError("OTRO", "OTRO"))).toBe(GENERIC_ERROR);
   });
 
   it("explains failed attempts without Pey's wording", () => {

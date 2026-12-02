@@ -1,3 +1,3 @@
-// CONVEX_URL comes from Config/Local.xcconfig (git-ignored). See Config/Local.example.xcconfig.
-CONVEX_URL =
+// API_URL comes from Config/Local.xcconfig (git-ignored). See Config/Local.example.xcconfig.
+API_URL =
 #include? "Local.xcconfig"

@@ -1,4 +1,4 @@
-import { ConvexError } from "convex/values";
+import { RpcError } from "./rpc";
 
 export const GENERIC_ERROR = "Algo salió mal. Intenta de nuevo.";
 
@@ -14,7 +14,7 @@ const TENANT_PAY_ERRORS: Record<string, string> = {
 };
 
 export function errorCode(error: unknown): string | null {
-  return error instanceof ConvexError && typeof error.data === "string" ? error.data : null;
+  return error instanceof RpcError ? error.code : null;
 }
 
 export function tenantPayErrorMessage(error: unknown): string {

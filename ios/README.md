@@ -6,12 +6,12 @@ SwiftUI app (one home for landlords and tenants) plus the `RentacuentaCore` Swif
 
 ```sh
 brew install xcodegen
-cp Config/Local.example.xcconfig Config/Local.xcconfig   # set CONVEX_URL
+cp Config/Local.example.xcconfig Config/Local.xcconfig   # set API_URL (https, the stage URL without /rpc)
 xcodegen generate
 open Rentacuenta.xcodeproj
 ```
 
-Without a `CONVEX_URL` the app runs in demo mode on the in-memory backend.
+Without an `API_URL` the app runs in demo mode on the in-memory backend. With one, `RPCTransport` (in `RentacuentaCore`) talks to the HTTP RPC API (`POST {API_URL}/rpc`, see `aws/PORTING.md`). Queries are polled every 2 s while the app is active (10 s after 5 minutes without change) and paused in the background.
 
 ## Tests
 
@@ -39,7 +39,7 @@ It prints `file:line: error:` and exits 1 when a custom view uses raw numbers fo
 ## Install on an iPhone
 
 ```sh
-scripts/install-device.sh                      # every connected iPhone, Debug (dev Convex URL)
+scripts/install-device.sh                      # every connected iPhone, Debug (dev API URL)
 scripts/install-device.sh "iPhone de Roberto"  # one device, by name or UDID
 scripts/install-device.sh all Release          # Release config
 scripts/install-device.sh --no-launch          # install without opening the app
@@ -47,7 +47,7 @@ scripts/install-device.sh --no-launch          # install without opening the app
 
 It builds with automatic development signing for team `497964PB6L`, using the App Store Connect API key from `~/.appstoreconnect/rentacuenta.env`. That lets Xcode register a new iPhone and refresh the development profile. Then it installs and launches the app with `xcrun devicectl`. The phone must be connected (by cable the first time), unlocked, trusting this Mac, and have Developer Mode on (Settings > Privacy & Security > Developer Mode).
 
-Avisos (push notifications): `Rentacuenta/Rentacuenta.entitlements` sets `aps-environment` from the `APS_ENVIRONMENT` build setting in `project.yml` (`development` for Debug, `production` for Release), and the app tells the backend which one its token belongs to. The App ID needs the Push Notifications capability; automatic signing adds it to the development profile. The backend sends only once the `APNS_*` Convex variables are set (docs/architecture.md, section 11).
+Avisos (push notifications): `Rentacuenta/Rentacuenta.entitlements` sets `aps-environment` from the `APS_ENVIRONMENT` build setting in `project.yml` (`development` for Debug, `production` for Release), and the app tells the backend which one its token belongs to. The App ID needs the Push Notifications capability; automatic signing adds it to the development profile. The backend sends only once the `APNS_*` backend variables are set (docs/architecture.md, section 11).
 
 ## TestFlight (fallback)
 

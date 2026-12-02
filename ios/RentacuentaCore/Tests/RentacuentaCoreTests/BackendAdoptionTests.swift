@@ -298,7 +298,7 @@ private func firstValue<T: Sendable>(_ stream: AsyncThrowingStream<T, Error>) as
 }
 
 /// Mutations fail as if the server were down; subscriptions stay open without values.
-private final class FailingMutationTransport: ConvexTransport, @unchecked Sendable {
+private final class FailingMutationTransport: BackendTransport, @unchecked Sendable {
   func mutation<T: Decodable & Sendable>(_ name: String, args: WireArgs) async throws -> T {
     throw APIError.server(message: "down")
   }

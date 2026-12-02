@@ -31,8 +31,8 @@ extension Error {
   public var isUnauthorized: Bool { (self as? APIError)?.isUnauthorized ?? false }
 }
 
-/// The minimal Convex surface the app needs. The app target implements it with ConvexMobile.
-public protocol ConvexTransport: Sendable {
+/// The minimal backend surface the app needs: `RPCTransport` talks to the HTTP RPC API.
+public protocol BackendTransport: Sendable {
   func mutation<T: Decodable & Sendable>(_ name: String, args: WireArgs) async throws -> T
   func subscribe<T: Decodable & Sendable>(_ name: String, args: WireArgs) -> AsyncThrowingStream<T, Error>
 }

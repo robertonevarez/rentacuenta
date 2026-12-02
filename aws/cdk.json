@@ -1,0 +1,11 @@
+{
+  "app": ".venv/bin/python app.py",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "cdk*.json", "requirements*.txt", "**/__pycache__", "**/*.pyc", ".venv", "tests", "tests_lambdas"]
+  },
+  "context": {
+    "env": "dev",
+    "peyMode": "fake"
+  }
+}

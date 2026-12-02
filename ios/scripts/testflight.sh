@@ -55,12 +55,12 @@ xcodebuild -project Rentacuenta.xcodeproj -scheme Rentacuenta -configuration Rel
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
   "${AUTH[@]}" archive
 
-CONVEX_URL_IN_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CONVEX_URL' "$ARCHIVE/Products/Applications/Rentacuenta.app/Info.plist" 2>/dev/null || true)"
-if [[ "$CONVEX_URL_IN_BUILD" != https://* && "${ALLOW_NO_CONVEX_URL:-0}" != 1 ]]; then
-  echo "The archive has no CONVEX_URL. Create ios/Config/Local.xcconfig (dev) or ios/Config/Release.local.xcconfig (prod)." >&2
+API_URL_IN_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :API_URL' "$ARCHIVE/Products/Applications/Rentacuenta.app/Info.plist" 2>/dev/null || true)"
+if [[ "$API_URL_IN_BUILD" != https://* && "${ALLOW_NO_API_URL:-0}" != 1 ]]; then
+  echo "The archive has no API_URL. Create ios/Config/Local.xcconfig (dev) or ios/Config/Release.local.xcconfig (prod)." >&2
   exit 1
 fi
-echo "==> Backend: ${CONVEX_URL_IN_BUILD:-none (demo mode)}"
+echo "==> Backend: ${API_URL_IN_BUILD:-none (demo mode)}"
 
 cat > "$OUT/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

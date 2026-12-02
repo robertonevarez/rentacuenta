@@ -1,0 +1,285 @@
+/*
+ * RentaCuenta public pages: flat, minimal, one centered column. Tokens follow docs/design-system.md
+ * (4-point spacing, blue primary button, status said in words). Text color is inherited from the theme.
+ */
+.rentacuenta {
+	--rc-primary: #0071e3;
+	--rc-primary-text: #fff;
+	--rc-hairline: rgba(127, 127, 127, 0.3);
+	--rc-fill: rgba(127, 127, 127, 0.12);
+	--rc-muted: rgba(127, 127, 127, 1);
+	--rc-paid: #1e5e30;
+	--rc-pending: #7a4b00;
+	--rc-late: #9b2318;
+	--rc-neutral: #404040;
+	max-width: 38rem;
+	margin: 0 auto;
+	padding: 1rem;
+	box-sizing: border-box;
+	font-size: 1rem;
+	line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+	.rentacuenta {
+		--rc-paid: #9fd8ae;
+		--rc-pending: #f0cb7a;
+		--rc-late: #f5a8a0;
+		--rc-neutral: #c7c7c7;
+	}
+}
+.rentacuenta *,
+.rentacuenta *::before,
+.rentacuenta *::after {
+	box-sizing: border-box;
+}
+.rentacuenta p {
+	margin: 0 0 0.5rem;
+}
+.rentacuenta-heading {
+	margin: 0 0 0.75rem;
+	font-size: 1.75rem;
+	line-height: 1.2;
+	font-weight: 500;
+}
+.rentacuenta-section {
+	margin: 3rem 0 0.75rem;
+	font-size: 1.375rem;
+	font-weight: 500;
+}
+.rentacuenta-eyebrow {
+	margin: 0 0 0.25rem;
+	font-size: 0.875rem;
+	letter-spacing: 0.02em;
+	text-transform: none;
+	color: var(--rc-muted);
+}
+.rentacuenta-muted,
+.rentacuenta-fine {
+	color: var(--rc-muted);
+}
+.rentacuenta-fine {
+	font-size: 0.8125rem;
+}
+.rentacuenta-error {
+	color: var(--rc-late);
+	font-weight: 500;
+}
+.rentacuenta-notice {
+	padding: 0.5rem 1rem;
+	border-radius: 8px;
+	background: var(--rc-fill);
+}
+
+/* The charge (the payment moment) is the one centered block. */
+.rentacuenta-charge {
+	margin: 2rem 0 0;
+	text-align: center;
+}
+.rentacuenta-amount-xl {
+	margin: 0.25rem 0 0.5rem;
+	font-size: 3rem;
+	line-height: 1.1;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+.rentacuenta-state {
+	font-weight: 500;
+}
+.rentacuenta-state-paid,
+.rentacuenta-state-declared {
+	color: var(--rc-paid);
+}
+.rentacuenta-state-pending {
+	color: var(--rc-pending);
+}
+.rentacuenta-state-late {
+	color: var(--rc-late);
+}
+.rentacuenta-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	max-width: 26rem;
+	margin: 1.5rem auto 0.75rem;
+}
+
+.rentacuenta-button {
+	display: block;
+	width: 100%;
+	min-height: 50px;
+	padding: 0 1.5rem;
+	border: 0;
+	border-radius: 999px;
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+	text-align: center;
+	text-decoration: none;
+}
+.rentacuenta-button-primary {
+	background: var(--rc-primary);
+	color: var(--rc-primary-text);
+}
+.rentacuenta-button-secondary {
+	background: var(--rc-fill);
+	color: inherit;
+}
+.rentacuenta-button:focus-visible,
+.rentacuenta input:focus-visible {
+	outline: 2px solid var(--rc-primary);
+	outline-offset: 2px;
+}
+.rentacuenta-button[disabled] {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.rentacuenta-qr {
+	margin: 1rem auto;
+	width: min(100%, 280px);
+}
+.rentacuenta-qr img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 8px;
+	image-rendering: pixelated;
+	background: #fff;
+}
+.rentacuenta-mark {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 88px;
+	height: 88px;
+	margin: 1rem auto;
+	border-radius: 999px;
+	background: var(--rc-paid);
+	color: #fff;
+	font-size: 2.5rem;
+}
+.rentacuenta-mark[hidden],
+.rentacuenta-qr[hidden] {
+	display: none;
+}
+.rentacuenta-modal-status {
+	font-weight: 500;
+}
+.rentacuenta-paid {
+	color: var(--rc-paid);
+}
+
+/* Lists are left aligned rows with hairlines. */
+.rentacuenta-list,
+.rentacuenta-months,
+.rentacuenta-components,
+.rentacuenta-facts {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.rentacuenta-list > li,
+.rentacuenta-months > li,
+.rentacuenta-components > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	padding: 1rem 0;
+	border-bottom: 1px solid var(--rc-hairline);
+}
+.rentacuenta-list .rentacuenta-actions {
+	flex-basis: 100%;
+	margin: 0.25rem 0 0;
+	max-width: none;
+}
+.rentacuenta-row-main {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.rentacuenta-amount {
+	font-variant-numeric: tabular-nums;
+	font-weight: 500;
+}
+
+/* The paste form. */
+.rentacuenta-paste {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin: 1.5rem 0;
+}
+.rentacuenta-paste input[type='text'] {
+	min-height: 44px;
+	padding: 0 1rem;
+	border: 1px solid var(--rc-hairline);
+	border-radius: 8px;
+	font: inherit;
+	background: transparent;
+	color: inherit;
+}
+
+/* The lender report. */
+.rentacuenta-score {
+	margin: 0;
+	line-height: 1;
+}
+.rentacuenta-score-number {
+	font-size: 4rem;
+	font-weight: 500;
+	letter-spacing: -0.025em;
+}
+.rentacuenta-score-max {
+	margin-left: 0.25rem;
+	font-size: 1.125rem;
+	color: var(--rc-muted);
+}
+.rentacuenta-tier {
+	margin: 0.5rem 0 0.25rem;
+	font-size: 1.125rem;
+	font-weight: 500;
+}
+.rentacuenta-facts {
+	margin: 1.5rem 0 0;
+}
+.rentacuenta-facts li {
+	padding: 0.25rem 0;
+}
+.rentacuenta-components > li {
+	display: block;
+}
+.rentacuenta-component-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.rentacuenta-components progress {
+	display: block;
+	width: 100%;
+	height: 8px;
+	margin: 0.5rem 0;
+	border: 0;
+	border-radius: 999px;
+	overflow: hidden;
+	background: var(--rc-fill);
+	accent-color: var(--rc-primary);
+}
+.rentacuenta-components progress::-webkit-progress-bar {
+	background: var(--rc-fill);
+}
+.rentacuenta-components progress::-webkit-progress-value {
+	background: var(--rc-primary);
+}
+.rentacuenta-components progress::-moz-progress-bar {
+	background: var(--rc-primary);
+}
+.rentacuenta-months > li {
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+	gap: 1rem;
+}
+.rentacuenta-fine {
+	margin-top: 3rem;
+}

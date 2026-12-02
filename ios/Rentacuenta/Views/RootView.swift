@@ -34,6 +34,7 @@ struct RootView: View {
       if phase == .signedIn { PushCenter.shared.flushPendingRoute() }
     }
     .onChange(of: scenePhase) { _, phase in
+      AppEnvironment.rpcTransport?.setActive(phase == .active)
       if phase == .background {
         wasInBackground = true
       } else if phase == .active, wasInBackground {

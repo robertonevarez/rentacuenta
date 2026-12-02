@@ -22,9 +22,6 @@ settings:
 packages:
   RentacuentaCore:
     path: RentacuentaCore
-  ConvexMobile:
-    url: https://github.com/get-convex/convex-swift
-    from: 0.8.2
 targets:
   Rentacuenta:
     type: application
@@ -38,7 +35,7 @@ targets:
         CFBundleDevelopmentRegion: es-MX
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CONVEX_URL: $(CONVEX_URL)
+        API_URL: $(API_URL)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         # Resources are copied flat into the bundle, so these are file names, not Fonts/ paths.
@@ -72,7 +69,6 @@ targets:
           APS_ENVIRONMENT: production
     dependencies:
       - package: RentacuentaCore
-      - package: ConvexMobile
   RentacuentaUITests:
     type: bundle.ui-testing
     platform: iOS

@@ -37,12 +37,10 @@ export const INK_COLOR = "#171717";
 export const INK_SECONDARY_COLOR = "#595959";
 export const BORDER_COLOR = "#E0E0E0";
 
+/** Base URL of link previews: NEXT_PUBLIC_SITE_URL, else the production domain in a production build. */
 export function resolveSiteUrl(env: Record<string, string | undefined> = process.env): URL {
   const explicit = env.NEXT_PUBLIC_SITE_URL?.trim();
   if (explicit) return new URL(explicit);
-  if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return new URL(`https://${env.VERCEL_PROJECT_PRODUCTION_URL}`);
-  }
-  if (env.VERCEL_URL) return new URL(`https://${env.VERCEL_URL}`);
+  if (env.NODE_ENV === "production") return new URL("https://rentacuenta.com");
   return new URL("http://localhost:3100");
 }

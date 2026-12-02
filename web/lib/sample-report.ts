@@ -38,8 +38,8 @@ function sampleMonths(): Report["months"] {
 
 /**
  * A static copy of `reports.sample()` as of 2026-11-20, for the landing page card and tests. The
- * landing stays a static page that renders even when Convex is unreachable; `/r/ejemplo` fetches
- * the live sample and falls back to this copy. sample-report.test.ts checks it against the score code.
+ * landing stays a static page that renders even when the API is unreachable; `/r/ejemplo` fetches
+ * the live sample and falls back to this copy. sample-report.test.ts checks it is self-consistent.
  */
 export const SAMPLE_REPORT: Report = {
   status: "ok",

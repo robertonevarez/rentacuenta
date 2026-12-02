@@ -1,4 +1,4 @@
 // Release uses the dev deployment from Local.xcconfig until Config/Release.local.xcconfig sets the prod URL.
-CONVEX_URL =
+API_URL =
 #include? "Local.xcconfig"
 #include? "Release.local.xcconfig"

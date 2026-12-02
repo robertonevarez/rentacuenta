@@ -1,5 +1,7 @@
 # rentacuenta: agent handoff
 
+> **2026-12-02: the project moved to AWS (branch `aws`) for Pey's WordPress Bounty.** Convex and Vercel are gone on that branch. Read `docs/aws.md` first; sections below that mention Convex, Vercel or `CONVEX_URL` describe `main` before the move.
+
 Written 2026-12-01 by the previous agent, for the next agent picking up this repo. Read all of it before touching anything. When this file disagrees with the code or git log, trust the code and git log, then fix this file.
 
 Last commit when this was written: `59ffbc8` (iOS: no "+" on Inicio's navigation bar). `main` was clean and in sync with `origin/main`.

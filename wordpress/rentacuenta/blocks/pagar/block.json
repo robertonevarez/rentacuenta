@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "rentacuenta/pagar",
+	"title": "Pagar renta (RentaCuenta)",
+	"category": "widgets",
+	"icon": "money-alt",
+	"description": "La página donde tu inquilino paga la renta por CoDi con el enlace que le compartiste.",
+	"keywords": [ "renta", "codi", "pago", "rentacuenta" ],
+	"textdomain": "rentacuenta",
+	"attributes": {
+		"titulo": { "type": "string", "default": "" }
+	},
+	"supports": { "html": false, "align": false },
+	"editorScript": "rentacuenta-pagar-editor"
+}

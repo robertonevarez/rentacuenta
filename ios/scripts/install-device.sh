@@ -6,7 +6,7 @@
 #   ios/scripts/install-device.sh all Release          every connected iPhone, Release
 #   ios/scripts/install-device.sh --no-launch ...      install without opening the app
 #
-# Debug points at the dev Convex URL from ios/Config/Local.xcconfig. Release uses
+# Debug points at the dev API URL from ios/Config/Local.xcconfig. Release uses
 # Release.local.xcconfig when present, otherwise the same dev URL.
 # Automatic signing with the App Store Connect API key lets Xcode register each new
 # device and refresh the development profile. Keys come from ~/.appstoreconnect/rentacuenta.env.
@@ -160,11 +160,11 @@ for line in "${READY[@]}"; do
     continue
   fi
 
-  CONVEX_URL_IN_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CONVEX_URL' "$APP/Info.plist" 2>/dev/null || true)"
-  if [[ "$CONVEX_URL_IN_BUILD" != https://* ]]; then
-    echo "Warning: the build has no CONVEX_URL, so the app runs in demo mode. Create ios/Config/Local.xcconfig." >&2
+  API_URL_IN_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :API_URL' "$APP/Info.plist" 2>/dev/null || true)"
+  if [[ "$API_URL_IN_BUILD" != https://* ]]; then
+    echo "Warning: the build has no API_URL, so the app runs in demo mode. Create ios/Config/Local.xcconfig." >&2
   else
-    echo "==> Backend: $CONVEX_URL_IN_BUILD"
+    echo "==> Backend: $API_URL_IN_BUILD"
   fi
 
   echo "==> Installing on $name"
