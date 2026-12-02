@@ -26,9 +26,6 @@ struct RootView: View {
         }
       }
     }
-    .safeAreaInset(edge: .top) {
-      if switcher.mode == .demo { DemoBanner() }
-    }
     .foregroundStyle(Palette.ink)
     .font(Typography.body)
     // The AccentColor asset alone left glass-prominent buttons system blue on iOS 26, so the

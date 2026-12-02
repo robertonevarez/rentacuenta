@@ -1,18 +1,6 @@
 import RentacuentaCore
 import SwiftUI
 
-/// Stays on screen the whole time the app is on the demo backend.
-struct DemoBanner: View {
-  var body: some View {
-    Text("Demo · sin dinero real")
-      .font(Typography.footnote)
-      .foregroundStyle(Palette.inkSecondary)
-      .frame(maxWidth: .infinity)
-      .background(.bar)
-      .accessibilityIdentifier("demo.banner")
-  }
-}
-
 /// The demo before signing in: the account picker, with a way back to the real app.
 struct DemoEntryView: View {
   @Environment(BackendSwitcher.self) private var switcher
@@ -38,7 +26,7 @@ struct DemoEntryView: View {
       }
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button("Salir de la demo") { switcher.leaveDemo() }
+          Button("Regresar") { switcher.leaveDemo() }
             .buttonFont()
             .accessibilityIdentifier("demo.leave")
         }
@@ -105,7 +93,7 @@ struct WelcomeView: View {
             Button {
               switcher.enterDemo()
             } label: {
-              Text("Explorar la demo (sin dinero real)").foregroundStyle(Palette.ink)
+              Text("Explorar la demo").foregroundStyle(Palette.ink)
             }
             .secondaryActionStyle()
             .accessibilityIdentifier("welcome.demo")
@@ -176,7 +164,7 @@ struct DemoAccountsView: View {
   var body: some View {
     List {
       Section {
-        ScreenHeader(title: title, message: "Elige una cuenta de la demo.")
+        ScreenHeader(title: title, message: "Elige una cuenta para explorar.")
           .canvasBlock()
       }
       CanvasSection {

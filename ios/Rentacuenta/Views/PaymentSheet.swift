@@ -83,7 +83,7 @@ struct PaymentSheet: View {
         VStack(spacing: Spacing.stackRegular) {
           PaymentWaitingNote(countdown: vm.countdownText(at: now), note: vm.waitingNote)
           if vm.canSimulate(at: now) {
-            Button("Simular pago (prueba)") { Task { await vm.simulate() } }
+            Button("Simular pago") { Task { await vm.simulate() } }
               .font(Typography.eyebrow)
               .foregroundStyle(Palette.inkSecondary)
               .disabled(vm.isSimulating)
