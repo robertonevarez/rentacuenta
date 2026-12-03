@@ -14,7 +14,7 @@ const NAV = [
  * quiet capsule to the sample report; pages behind a link keep only the wordmark, so nothing pulls
  * a tenant away from paying.
  */
-export function SiteHeader({ nav = false }: { nav?: boolean }) {
+export function SiteHeader({ nav = false, children }: { nav?: boolean; children?: React.ReactNode }) {
   return (
     <header className={nav ? "topbar sticky" : "topbar"}>
       <div className="wrap topbar-inner">
@@ -33,11 +33,12 @@ export function SiteHeader({ nav = false }: { nav?: boolean }) {
             <Link className="button secondary compact" href="/r/ejemplo">
               Ver ejemplo
             </Link>
-            <Link className="button primary compact" href="/app/">
+            <Link className="button secondary compact" href="/app/">
               Entrar
             </Link>
           </nav>
         ) : null}
+        {children}
       </div>
     </header>
   );

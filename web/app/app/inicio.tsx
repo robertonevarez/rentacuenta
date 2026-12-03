@@ -41,7 +41,6 @@ export function Inicio() {
 
       {landlord ? (
         <>
-          <SectionTitle>Cobros</SectionTitle>
           {!page ? (
             pageError ? <LoadError error={pageError} /> : <Loading />
           ) : (
@@ -75,7 +74,7 @@ export function Inicio() {
 
       {tenant ? (
         <>
-          <SectionTitle>Tu renta</SectionTitle>
+          {landlord ? <SectionTitle>Tu renta</SectionTitle> : null}
           {!rentals ? rentalsError ? <LoadError error={rentalsError} /> : <Loading /> : <TenantRentals rentals={rentals} />}
         </>
       ) : null}
@@ -109,7 +108,7 @@ function TenantRentals({ rentals }: { rentals: TenantRental[] }) {
           <div key={rental.leaseId}>
             <h3>{rental.unitLabel} · {rental.landlordName}</h3>
             {unpaid.length === 0 ? <p className="note">Estás al corriente. Paga con CoDi y arma tu historial de buen inquilino.</p> : <p className="note">Toca un cobro para pagarlo con CoDi.</p>}
-            <ul className="ledger-rows">
+            <ul className="ledger-rows app-rows-open">
               {unpaid.map((c) => (
                 <Row
                   key={c._id}
@@ -121,11 +120,9 @@ function TenantRentals({ rentals }: { rentals: TenantRental[] }) {
                 />
               ))}
             </ul>
-            <div className="actions app-actions-start">
-              <button type="button" className="button secondary" onClick={() => push({ kind: "rental", leaseId: rental.leaseId, paying: true })}>
-                Ver renta
-              </button>
-            </div>
+            <ul className="ledger-rows">
+              <Row title="Ver renta" onClick={() => push({ kind: "rental", leaseId: rental.leaseId, paying: true })} />
+            </ul>
           </div>
         );
       })}

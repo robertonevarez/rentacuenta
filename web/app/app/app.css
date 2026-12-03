@@ -108,14 +108,6 @@
   margin-top: var(--section-break);
 }
 
-.app-actions-start {
-  align-items: stretch;
-}
-
-.app-actions-start .button {
-  max-width: none;
-}
-
 .app-total {
   margin: var(--stack-regular) 0 var(--section-gap);
 }
@@ -216,4 +208,77 @@
   .topbar {
     display: none;
   }
+}
+
+/* Rhythm: one gap between the parts of a screen (the 32 content gap), the 48 break only between
+   sections, and the same width for every stack of buttons. */
+.app-main .column,
+.app-auth .column {
+  margin-left: 0;
+}
+
+.app-screen > .lead,
+.app-auth .lead {
+  margin-bottom: var(--content-gap);
+}
+
+.app-screen > h1 + .app-section-title,
+.app-screen > .app-total + .app-section-title {
+  margin-top: 0;
+}
+
+.app-screen > h1:not(:has(+ .lead)) {
+  margin-bottom: var(--content-gap);
+}
+
+.app-actions-start {
+  align-items: flex-start;
+}
+
+.app-actions-start .button {
+  width: 100%;
+  max-width: var(--sample-max-width);
+}
+
+.app-actions-start + .note,
+.app-auth .actions + .note {
+  margin-top: var(--section-gap);
+}
+
+.ledger-rows + .actions,
+.ledger-rows + .note,
+.note + .actions {
+  margin-top: var(--content-gap);
+}
+
+.app-auth h1 {
+  margin-bottom: var(--section-header-gap);
+}
+
+@media (min-width: 720px) {
+  .app-tabs ul {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: var(--space-6);
+  }
+
+  .app-tab {
+    padding: 0;
+  }
+}
+
+/* Every list closes with a hairline, so a single row reads as a row. */
+.app-main .ledger-rows > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.app-main .app-rows-open > li:last-child {
+  border-bottom: 0;
+}
+
+/* Forms are as wide as their buttons. */
+.app-screen form,
+.app-auth form {
+  max-width: var(--sample-max-width);
 }

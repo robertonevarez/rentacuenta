@@ -69,19 +69,20 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   const route = stack[stack.length - 1];
   return (
     <AppContext.Provider value={ctx}>
-      <SiteHeader />
+      <SiteHeader>
       <nav className="app-tabs" aria-label="Secciones de la app">
-        <ul>
-          {TABS.map((t) => (
-            <li key={t.id}>
-              <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-                {t.label}
-                {t.id === "inicio" && me && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+          <ul>
+            {TABS.map((t) => (
+              <li key={t.id}>
+                <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                  {t.label}
+                  {t.id === "inicio" && me && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </SiteHeader>
       <main className="wrap app-main">
         <div className="column">
           {!me && !meError ? <Loading /> : null}

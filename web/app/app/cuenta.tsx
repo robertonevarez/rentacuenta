@@ -48,23 +48,25 @@ export function Cuenta() {
           ))}
         </ul>
       )}
-      <div className="actions app-actions-start">
-        <button type="button" className="button secondary" onClick={() => push({ kind: "newBank" })}>{accounts && accounts.length > 0 ? "Agregar otra CLABE" : "Agregar CLABE"}</button>
-        <button type="button" className="button secondary" onClick={() => push({ kind: "inviteLandlord" })}>Invitar a mi arrendador</button>
-        {me.sentInvitesTotal > 0 ? (
-          <button type="button" className="button secondary" onClick={() => push({ kind: "sentInvites" })}>Invitaciones enviadas</button>
-        ) : null}
-      </div>
-      <div className="actions app-actions-start">
-        {confirm ? (
-          <>
-            <button type="button" className="button primary" onClick={signOut}>Sí, cerrar sesión</button>
-            <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancelar</button>
-          </>
-        ) : (
-          <button type="button" className="button secondary" onClick={() => setConfirm(true)}>Cerrar sesión</button>
-        )}
-      </div>
+      <ul className="ledger-rows">
+        <Row title={accounts && accounts.length > 0 ? "Agregar otra CLABE" : "Agregar CLABE"} onClick={() => push({ kind: "newBank" })} />
+      </ul>
+      <SectionTitle>Invitaciones</SectionTitle>
+      <ul className="ledger-rows">
+        <Row title="Invitar a mi arrendador" onClick={() => push({ kind: "inviteLandlord" })} />
+        {me.sentInvitesTotal > 0 ? <Row title="Invitaciones enviadas" onClick={() => push({ kind: "sentInvites" })} /> : null}
+      </ul>
+      <SectionTitle>Sesión</SectionTitle>
+      {confirm ? (
+        <div className="actions app-actions-start">
+          <button type="button" className="button primary" onClick={signOut}>Sí, cerrar sesión</button>
+          <button type="button" className="button secondary" onClick={() => setConfirm(false)}>Cancelar</button>
+        </div>
+      ) : (
+        <ul className="ledger-rows">
+          <Row title="Cerrar sesión" onClick={() => setConfirm(true)} />
+        </ul>
+      )}
     </Screen>
   );
 }

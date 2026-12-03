@@ -94,10 +94,13 @@ export function Rentas() {
       {active.length === 0 && paying.length === 0 ? <p className="note">Tu inquilino te paga con CoDi, directo a tu cuenta.</p> : null}
       <div className="actions app-actions-start">
         <button type="button" className="button primary" onClick={() => push({ kind: "newLease" })}>Nueva renta</button>
-        <button type="button" className="button secondary" onClick={() => push({ kind: "newUnit" })}>Agregar propiedad</button>
-        <button type="button" className="button secondary" onClick={() => push({ kind: "newTenant" })}>Agregar inquilino</button>
-        <button type="button" className="button secondary" onClick={() => push({ kind: "inviteLandlord" })}>Invitar a mi arrendador</button>
       </div>
+      <SectionTitle>Agregar</SectionTitle>
+      <ul className="ledger-rows">
+        <Row title="Propiedad" onClick={() => push({ kind: "newUnit" })} />
+        <Row title="Inquilino" onClick={() => push({ kind: "newTenant" })} />
+        <Row title="Invitar a mi arrendador" onClick={() => push({ kind: "inviteLandlord" })} />
+      </ul>
     </Screen>
   );
 }
