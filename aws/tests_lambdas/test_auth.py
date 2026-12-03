@@ -84,6 +84,18 @@ class TestRequestingACode:
         assert t.mutation("auth:requestCode", {"phone": phone})
 
 
+    def test_the_hourly_limit_is_off_only_for_seeded_accounts_on_dev(self):
+        t = make()
+        phone = next_phone()
+        t.run(lambda ctx: ctx.db.insert("users", {"phone": phone, "name": "Demo", "createdAt": t.start, "seeded": True}))
+        for _ in range(7):
+            assert t.mutation("auth:requestCode", {"phone": phone})["demoCode"] == "123456"
+            advance(t, RESEND_AFTER_MS)
+
+        t.set_env({"APP_ENV": "prod", "SMS_MODE": "invite"})
+        expect_app_error(lambda: t.mutation("auth:requestCode", {"phone": phone}), "DEMASIADOS_CODIGOS")
+
+
 class TestVerifyingACode:
     def test_a_new_phone_gets_a_signup_token_then_an_account_with_a_working_session(self):
         t = make()

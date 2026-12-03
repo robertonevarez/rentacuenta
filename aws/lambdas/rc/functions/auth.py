@@ -7,7 +7,7 @@ from rc.lib.app_state import stored_today
 from rc.lib.auth import SESSION_TTL_MS, renew_session_for, require_user
 from rc.lib.crypto import constant_time_equal, new_session_token, sha256_hex
 from rc.lib.demo_cast import demo_role_title
-from rc.lib.env import pey_mode, sms_mode, sms_static_code
+from rc.lib.env import app_env, pey_mode, sms_mode, sms_static_code
 from rc.lib.errors import app_error
 from rc.lib.login_codes import check_login_code
 from rc.lib.sms_code import (
@@ -50,6 +50,15 @@ def user_by_phone(ctx, phone: str):
     return ctx.db.query("users").with_index("by_phone", phone).unique()
 
 
+def code_limit_applies(ctx, phone: str, sms: str) -> bool:
+    """The hourly code limit is off only for the seeded demo accounts of the dev demo, so showing
+    the app does not lock them out. Prod and every other phone keep it."""
+    if app_env() != "dev" or sms != "static":
+        return True
+    user = user_by_phone(ctx, phone)
+    return not (user and user.get("seeded"))
+
+
 def is_open(row: dict, now: float) -> bool:
     return (
         row.get("usedAt") is None
@@ -76,7 +85,7 @@ def request_code(ctx, args):
     last = recent[-1] if recent else None
     reuse_last = last is not None and now - last["createdAt"] < RESEND_AFTER_MS and is_open(last, now)
     if not reuse_last:
-        if len(recent) >= MAX_CODES_PER_HOUR:
+        if len(recent) >= MAX_CODES_PER_HOUR and code_limit_applies(ctx, phone, sms):
             raise app_error("DEMASIADOS_CODIGOS")
         for row in recent:
             if is_open(row, now):
