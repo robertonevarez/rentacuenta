@@ -19,16 +19,17 @@ describe("landing page", () => {
     expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
-  it("has one Próximamente placeholder, with the sample report meanwhile", () => {
-    expect(html.match(/Próximamente/g)).toHaveLength(1);
-    expect(html).toContain('<a class="button secondary" href="/r/ejemplo">Mientras tanto, abre el ejemplo</a>');
-    expect(html).not.toMatch(/href="\/t\//);
+  it("closes with an app entry point and explains invitation access", () => {
+    const closing = html.slice(html.indexOf('<section class="section closing"'));
+    expect(closing).toContain('<a class="button secondary" href="/app">Empezar en la web</a>');
+    expect(closing).toContain("Entra con tu celular si tienes invitación.");
+    expect(html).not.toMatch(/Próximamente|TestFlight|123456|href="\/t\//);
   });
 
-  it("has one primary button, in the hero, with Cómo funciona as a secondary button beside it", () => {
+  it("gives the hero a primary web CTA with Cómo funciona beside it", () => {
     expect(html.match(/class="button primary"/g)).toHaveLength(1);
     expect(html).toContain(
-      '<div class="actions"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
+      '<div class="actions"><a class="button primary" href="/app">Empezar en la web</a>' +
         '<a class="button secondary" href="#como-funciona">Cómo funciona</a></div>',
     );
     expect(html).not.toMatch(/text-link|link-button/);
@@ -57,17 +58,17 @@ describe("landing page", () => {
   });
 
   it("opens each landing section with a split, left-aligned header, editorial-style", () => {
-    expect(html.match(/<div class="section-head split">/g)).toHaveLength(4);
+    expect(html.match(/<div class="section-head split">/g)).toHaveLength(2);
     expect(html).not.toContain("centered");
   });
 
-  it("links the landing's sections from the header, with a quiet capsule to the sample", () => {
+  it("links the landing's sections from the header, with a capsule to the web app", () => {
     const header = html.slice(0, html.indexOf("</header>"));
     for (const id of ["inquilinos", "arrendadores", "puntaje", "preguntas"]) {
       expect(header).toContain(`href="/#${id}"`);
       expect(html).toContain(`id="${id}"`);
     }
-    expect(header).toContain('<a class="button secondary compact" href="/r/ejemplo">Ver ejemplo</a>');
+    expect(header).toContain('<a class="button primary compact" href="/app">Entrar</a>');
   });
 
   it("states the four promises under the hero and answers the common questions in native disclosures", () => {
@@ -85,11 +86,6 @@ describe("landing page", () => {
 
   it("shows the preview's score as 83.0/100, as on iOS", () => {
     expect(html).toContain('83.0<span class="report-score-max">/100</span>');
-  });
-
-  it("names the Banxico date with its source", () => {
-    expect(html).toContain("14 de diciembre de 2026");
-    expect(html).toContain("Circulares 9/2026 y 10/2026");
   });
 
   it("explains the score parts once, in the report preview, with the backend labels", () => {
@@ -144,15 +140,9 @@ describe("landing page", () => {
     expect(html).not.toMatch(/registras tu clabe|teléfono/i);
   });
 
-  it("states market figures only with their source from docs/competition.md", () => {
-    for (const [figure, source] of [
-      ["6.1 millones", "CONAVI con datos de la ENIGH 2024"],
-      ["51.4%", "INEGI, ENVI 2020"],
-      ["37.3%", "INEGI, ENIF 2024"],
-    ]) {
-      expect(html).toContain(figure);
-      expect(html).toContain(source);
-    }
-    expect(html.replace(/href="[^"]*"/g, "").match(/\d+(\.\d+)?\s?%/g)).toEqual(["51.4%", "37.3%"]);
+  it("describes how both roles get started in the app", () => {
+    expect(html).toContain("puedes invitarlo desde la app");
+    expect(html).toContain("Agregas tu CLABE, la propiedad y los datos de tu inquilino");
+    expect(html).toContain("Consulta el recibo cuando el banco confirme el pago");
   });
 });

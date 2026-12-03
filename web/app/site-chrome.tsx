@@ -11,7 +11,7 @@ const NAV = [
 
 /**
  * The header: the wordmark at the leading edge. The landing (`nav`) adds its section links and a
- * quiet capsule to the sample report; pages behind a link keep only the wordmark, so nothing pulls
+ * capsule that opens the web app; pages behind a link keep only the wordmark, so nothing pulls
  * a tenant away from paying.
  */
 export function SiteHeader({ nav = false, children }: { nav?: boolean; children?: React.ReactNode }) {
@@ -30,10 +30,7 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
                 </li>
               ))}
             </ul>
-            <Link className="button secondary compact" href="/r/ejemplo">
-              Ver ejemplo
-            </Link>
-            <Link className="button secondary compact" href="/app/">
+            <Link className="button primary compact" href="/app/">
               Entrar
             </Link>
           </nav>
@@ -56,6 +53,9 @@ export function SiteFooter() {
           <nav aria-label="Producto">
             <p className="footer-heading">Producto</p>
             <ul>
+              <li>
+                <Link href="/app/">Empezar en la web</Link>
+              </li>
               <li>
                 <Link href="/#como-funciona">Cómo funciona</Link>
               </li>

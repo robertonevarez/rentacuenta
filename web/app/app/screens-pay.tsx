@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { PrintButton } from "../_components/print-button";
 import { QrCode } from "../_components/qr-code";
-import type { PaymentAttempt, Receipt } from "@/lib/app-types";
+import { isOpenAttempt } from "@/lib/app-ledger";
+import type { AttemptSummary, LeaseCharge, PaymentAttempt, Receipt } from "@/lib/app-types";
 import { formatCountdown, formatDateTime, formatLongDate, formatMoney } from "@/lib/format";
 import { appErrorMessage, attemptFailureMessage } from "@/lib/messages";
 import { useApp, useQuery } from "./app-context";
 import { SketchIcon } from "../_components/sketch-icon";
 import { BottomBar, ChoiceRow, LoadError, Loading, Primary, Rows, Screen, Secondary, SectionTitle, Sheet, ValueRow, useAction } from "./ui";
 
-function useNow(): number | null {
+export function useNow(): number | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -30,9 +31,13 @@ function useNow(): number | null {
  * person. The landlord chooses a push or a QR first; the tenant has one way, a push to their own
  * celular. Then it follows the attempt until the bank confirms it, it expires or it fails.
  */
-export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "landlord" | "tenant"; chargeId: string; title: string; amountCentavos: number; who: string }) {
+export function PayScreen({ latestAttempt, chargeKind, by, chargeId, title, amountCentavos, who }: { latestAttempt: AttemptSummary | null; chargeKind: LeaseCharge["kind"]; by: "landlord" | "tenant"; chargeId: string; title: string; amountCentavos: number; who: string }) {
   const { api, me, push, pop } = useApp();
-  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(() =>
+    isOpenAttempt(latestAttempt, Date.now()) && (by === "landlord" || latestAttempt.kind === "push")
+      ? latestAttempt._id
+      : null,
+  );
   const [sending, setSending] = useState<"push" | "qr" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = useNow();
@@ -52,12 +57,12 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
     );
   }
 
-  const { data: attempt } = useQuery<PaymentAttempt>("attempts:get", attemptId ? { attemptId } : "skip");
+  const { data: attempt, error: attemptError } = useQuery<PaymentAttempt>("attempts:get", attemptId ? { attemptId } : "skip");
   const paid = attempt && (attempt.status === "paid" || attempt.chargeStatus === "paid");
   const timedOut = attempt?.expiresAt !== undefined && now !== null && now >= attempt.expiresAt;
   const expired = attempt && !paid && (attempt.status === "expired" || timedOut);
   const failed = attempt?.status === "failed";
-  const kind = attempt?.kind ?? sending;
+  const kind = attempt?.kind ?? sending ?? latestAttempt?.kind;
 
   function again(next: "push" | "qr") {
     setAttemptId(null);
@@ -65,7 +70,7 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
   }
 
   return (
-    <Sheet title={by === "landlord" ? "Cobrar ahora" : "Pagar renta"} onClose={pop}>
+    <Sheet title={by === "landlord" ? "Cobrar ahora" : chargeKind === "extra" ? "Pagar cobro" : "Pagar renta"} onClose={pop}>
       <div className="app-pay-head">
         <p className="pay-period">{title}</p>
         <p className="pay-amount">{formatMoney(attempt?.amountCentavos ?? amountCentavos)}</p>
@@ -127,7 +132,7 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
             )}
             <div className="pay-group">
               {attempt.expiresAt !== undefined && now !== null ? <p className="countdown">Vence en {formatCountdown(attempt.expiresAt - now)}</p> : null}
-              <p className="pay-help">{by === "landlord" ? "Puedes cerrar. La renta se marca pagada sola." : "Puedes cerrar. Se marca pagada sola."}</p>
+              <p className="pay-help">Puedes cerrar. El pago se actualiza cuando el banco lo confirma.</p>
             </div>
             {me?.fakePey ? (
               <button type="button" className="app-text-button" disabled={simulate.working} onClick={() => simulate.run(() => api("devtools:simulatePayment", { attemptId: attempt._id }))}>
@@ -136,8 +141,10 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
             ) : null}
             {simulate.error ? <p className="error-text" role="alert">{simulate.error}</p> : null}
           </>
-        ) : sending || attempt ? (
-          <p className="pay-message" aria-busy="true">{kind === "qr" ? "Preparando el código…" : "Enviando la solicitud…"}</p>
+        ) : sending || attemptId ? (
+          <p className="pay-message" aria-busy={!attemptError}>
+            {attemptError ? "Esperando reconexión…" : sending ? (kind === "qr" ? "Preparando el código…" : "Enviando la solicitud…") : "Consultando la solicitud…"}
+          </p>
         ) : by === "landlord" ? (
           <div className="app-choices">
             <SectionTitle>¿Cómo quieres cobrar?</SectionTitle>
@@ -155,6 +162,7 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
           </>
         )}
         {error ? <p className="error-text" role="alert">{error}</p> : null}
+        {attemptError ? <LoadError error={attemptError} /> : null}
       </div>
     </Sheet>
   );

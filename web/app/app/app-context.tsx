@@ -2,14 +2,15 @@
 
 import { createContext, useContext } from "react";
 import { RpcError, call } from "@/lib/rpc";
-import type { MeInfo } from "@/lib/app-types";
+import { monthName } from "@/lib/format";
+import type { AttemptSummary, LeaseCharge, MeInfo } from "@/lib/app-types";
 import { usePolledQuery } from "@/lib/use-polled-query";
 import type { Mode } from "@/lib/app-session";
 
 /** Where a screen leads. The shell keeps a stack of these over the four tabs. */
 export type Route =
   | { kind: "charge"; chargeId: string }
-  | { kind: "pay"; by: "landlord" | "tenant"; chargeId: string; title: string; amountCentavos: number; who: string }
+  | { kind: "pay"; chargeKind: LeaseCharge["kind"]; latestAttempt: AttemptSummary | null; by: "landlord" | "tenant"; chargeId: string; title: string; amountCentavos: number; who: string }
   | { kind: "receipt"; chargeId: string }
   | { kind: "rental"; leaseId: string; paying: boolean }
   | { kind: "newUnit" }
@@ -29,6 +30,11 @@ export type Route =
   | { kind: "share" }
   | { kind: "newShare" }
   | { kind: "report"; sample?: boolean };
+
+export function paymentRoute(charge: LeaseCharge, unitLabel: string, personName: string, by: "tenant" | "landlord"): Route {
+  const concept = charge.kind === "extra" ? (charge.label ?? "Otro cobro") : `Renta de ${monthName(charge.period)}`;
+  return { kind: "pay", chargeKind: charge.kind, latestAttempt: charge.latestAttempt, by, chargeId: charge._id, title: `${concept} · ${unitLabel}`, amountCentavos: charge.amountCentavos, who: `${by === "tenant" ? "Para" : "De"} ${personName}` };
+}
 
 export type Tab = "inicio" | "rentas" | "puntaje" | "cuenta";
 

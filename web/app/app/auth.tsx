@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { HeroBackdrop } from "../_components/hero-backdrop";
 import { PITCH, SITE_NAME } from "@/lib/site";
 import { type Mode, baseFor } from "@/lib/app-session";
 import type { AuthSuccess, CodeRequest, DemoAccount, VerifyOutcome } from "@/lib/app-types";
@@ -21,6 +21,8 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
   const [name, setName] = useState("");
   const [signupToken, setSignupToken] = useState("");
   const [isNew, setIsNew] = useState(false);
+  const [entry, setEntry] = useState<"start" | "signIn">("start");
+  const [newPhone, setNewPhone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [inviteOnly, setInviteOnly] = useState(false);
@@ -44,6 +46,10 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
     const result = await run(() => call<CodeRequest>("auth:requestCode", { phone: normalizePhone(phone) }, { base }));
     if (!result) setInviteOnly(true);
     if (result) {
+      if (entry === "signIn" && result.isNewUser) {
+        setNewPhone(normalizePhone(phone));
+        return;
+      }
       setIsNew(result.isNewUser);
       setCode("");
       setStep("code");
@@ -78,32 +84,35 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
     if (result) onSignedIn(mode, result.sessionToken);
   }
 
+  function openPhone(next: "start" | "signIn") {
+    setEntry(next);
+    setNewPhone(null);
+    setInviteOnly(false);
+    setError(null);
+    setStep("phone");
+  }
+
+  const needsAccount = entry === "signIn" && newPhone === normalizePhone(phone);
+
   if (step === "welcome") {
     return (
-      <main className="hero welcome">
-        <HeroBackdrop />
-        <div className="wrap">
-          <div className="welcome-headline">
-            <h2>{SITE_NAME}</h2>
-            <div>
-              <h1>{PITCH}.</h1>
-              <p className="lead">Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.</p>
-            </div>
-          </div>
-          <div className="welcome-actions">
-            <button type="button" className="button primary" onClick={() => setStep("phone")}>
-              Empezar
-            </button>
-            <button type="button" className="button secondary" onClick={() => setStep("phone")}>
-              Iniciar sesión
-            </button>
-            <p className="note">Por ahora, solo con invitación.</p>
-            <hr />
-            <button type="button" className="button ink" onClick={() => { onMode("demo"); setStep("demo"); }}>
-              Explorar como demo
-            </button>
-          </div>
+      <main className="welcome">
+        <div className="welcome-heading">
+          <h1 className="welcome-brand">{SITE_NAME}</h1>
+          <p>{PITCH}.</p>
         </div>
+        <div className="welcome-actions">
+          <button type="button" className="button primary" onClick={() => openPhone("start")}>
+            Empezar
+          </button>
+          <button type="button" className="button secondary" onClick={() => openPhone("signIn")}>
+            Iniciar sesión
+          </button>
+          <button type="button" className="button ink" onClick={() => { onMode("demo"); setStep("demo"); }}>
+            Explorar como demo
+          </button>
+        </div>
+        <Link className="welcome-home" href="/">Volver al sitio</Link>
       </main>
     );
   }
@@ -123,13 +132,19 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
               title: "¿Cuál es tu celular?",
               message: "Solo con invitación. Usa el celular que registramos.",
               valid: isValidPhone(phone),
-              field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" autoComplete="tel" placeholder="55 1234 5678" autoFocus />,
-              footer: inviteOnly ? <Help>Por ahora rentacuenta es solo con invitación. Explora la demo para conocerla.</Help> : null,
+              field: <Input label="Celular" value={phone} onChange={(value) => { setPhone(value); setNewPhone(null); }} inputMode="tel" autoComplete="tel" placeholder="55 1234 5678" autoFocus />,
+              footer: needsAccount ? <Help>Este celular todavía no tiene cuenta.</Help> : inviteOnly ? <Help>Por ahora rentacuenta es solo con invitación. Explora la demo para conocerla.</Help> : null,
             }}
-            action="Continuar"
+            action={needsAccount ? "Crear cuenta" : "Continuar"}
             working={working}
             error={error}
-            onSubmit={() => requestCode()}
+            onSubmit={() => {
+              if (!needsAccount) return void requestCode();
+              setEntry("start");
+              setIsNew(true);
+              setCode("");
+              setStep("code");
+            }}
           />
         </Sheet>
       ) : null}

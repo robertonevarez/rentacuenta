@@ -14,7 +14,7 @@ import { PayScreen, ReceiptScreen } from "./screens-pay";
 import { Cuenta, NewBankScreen, SentInvitesScreen } from "./cuenta";
 import { CalcScreen, NewShareScreen, Puntaje, ReportScreen, ShareScreen } from "./puntaje";
 import { EditLeaseScreen, EditTenantScreen, EndLeaseScreen, InviteLandlordScreen, NewLeaseScreen, NewTenantScreen, NewUnitScreen, ReceivedInviteScreen, RentalScreen, Rentas } from "./rentas";
-import { Loading } from "./ui";
+import { LoadError, Loading } from "./ui";
 
 const TABS: { id: Tab; label: string; icon: "house" | "building-2" | "chart-line" | "circle-user" }[] = [
   { id: "inicio", label: "Inicio", icon: "house" },
@@ -66,7 +66,10 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
 
   // The page is its own scroller: each tab and each screen starts at the top.
   useEffect(() => {
-    page.current?.scrollTo?.({ top: 0 });
+    const main = page.current;
+    if (!main) return;
+    main.scrollTo?.({ top: 0 });
+    if (!main.contains(document.activeElement)) main.focus({ preventScroll: true });
   }, [tab, stack.length]);
 
   const ctx: AppCtx = useMemo(
@@ -78,24 +81,24 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   const sheet = !!route && SHEETS.includes(route.kind);
   return (
     <AppContext.Provider value={ctx}>
-      <main ref={page} className={sheet ? "ios-page" : "ios-page has-tabs"}>
-        {!me && !meError ? <Loading /> : null}
+      <main ref={page} tabIndex={-1} className="ios-page">
+        {!me ? (meError ? <LoadError error={meError} /> : <Loading />) : null}
         {me ? (route ? <RouteView key={stack.length} route={route} /> : <TabView tab={tab} />) : null}
       </main>
-      {sheet ? null : (
-      <nav className="app-tabs" aria-label="Secciones de la app">
-        <ul>
-          {TABS.map((t) => (
-            <li key={t.id}>
-              <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-                <SketchIcon name={t.icon} />
-                <span>{t.label}</span>
-                {t.id === "inicio" && me && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {sheet || !me ? null : (
+        <nav className="app-tabs" aria-label="Secciones de la app">
+          <ul>
+            {TABS.map((t) => (
+              <li key={t.id}>
+                <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                  <SketchIcon name={t.icon} />
+                  <span>{t.label}</span>
+                  {t.id === "inicio" && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </AppContext.Provider>
   );
@@ -119,7 +122,7 @@ function RouteView({ route }: { route: Route }) {
     case "charge":
       return <ChargeScreen chargeId={route.chargeId} />;
     case "pay":
-      return <PayScreen by={route.by} chargeId={route.chargeId} title={route.title} amountCentavos={route.amountCentavos} who={route.who} />;
+      return <PayScreen latestAttempt={route.latestAttempt} chargeKind={route.chargeKind} by={route.by} chargeId={route.chargeId} title={route.title} amountCentavos={route.amountCentavos} who={route.who} />;
     case "receipt":
       return <ReceiptScreen chargeId={route.chargeId} />;
     case "rental":

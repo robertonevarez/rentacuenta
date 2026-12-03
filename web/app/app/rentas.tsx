@@ -1,21 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { BankAccount, LeaseCharge, LeaseItem, ReceivedInvite, TenantItem, TenantLink, TenantRental, UnitItem } from "@/lib/app-types";
 import { leaseLine, ledgerLine } from "@/lib/app-ledger";
-import { isDate, isValidPhone, maskClabe, normalizePhone, pesosToCentavos, displayPhone } from "@/lib/app-validation";
+import { isDate, isValidPhone, maskClabe, normalizePhone, pesosToCentavos, displayPhone, usableAccount } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney, formatShortDate, monthName } from "@/lib/format";
-import { useApp, useQuery } from "./app-context";
+import { paymentRoute, useApp, useQuery } from "./app-context";
 import { monthTitle } from "./screens-charges";
 import { SketchIcon, type IconName } from "../_components/sketch-icon";
 import { ActionRow, BottomBar, ChoiceRow, CopyRow, ErrorLine, Help, IconButton, Input, LeadingHeader, LedgerRow, LoadError, Loading, MonthStrip, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, Secondary, SectionTitle, Sheet, TextTabs, ValueRow, Wheel, useAction, type Question } from "./ui";
-
-const usable = (a: BankAccount) => a.status !== "REGISTER_FAILED" && a.status !== "ERROR";
 
 /** The "+" of Rentas. */
 function AddMenu() {
   const { push } = useApp();
   const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
   const items: [IconName, string, () => void][] = [
     ["file-text", "Nueva renta", () => push({ kind: "newLease" })],
     ["house", "Agregar propiedad", () => push({ kind: "newUnit" })],
@@ -23,20 +23,29 @@ function AddMenu() {
     ["smartphone", "Pago una renta", () => push({ kind: "inviteLandlord" })],
   ];
   return (
-    <div className="nav-menu">
-      <IconButton icon="plus" label="Agregar" onClick={() => setOpen(!open)} />
-      {open ? (
-        <ul className="menu">
-          {items.map(([icon, label, go]) => (
-            <li key={label}>
-              <button type="button" onClick={go}>
-                <SketchIcon name={icon} />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <div
+      ref={menu}
+      className="nav-menu"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        menu.current?.querySelector("button")?.focus();
+      }}
+    >
+      <IconButton icon="plus" label="Agregar" expanded={open} controls={menuId} onClick={() => setOpen(!open)} />
+      <ul id={menuId} className="menu" hidden={!open}>
+        {items.map(([icon, label, go]) => (
+          <li key={label}>
+            <button type="button" onClick={go}>
+              <SketchIcon name={icon} />
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -46,20 +55,20 @@ export function Rentas() {
   const { me, push, today } = useApp();
   const tenant = !!me?.isTenant;
   const { data: leases, error: leasesError } = useQuery<LeaseItem[]>("leases:list");
-  const { data: units } = useQuery<UnitItem[]>("units:list");
-  const { data: rentals } = useQuery<TenantRental[]>("charges:listForTenant", tenant ? {} : "skip");
-  if (!leases) return <Screen title="Rentas">{leasesError ? <LoadError error={leasesError} /> : <Loading />}</Screen>;
-
-  const active = leases.filter((l) => l.status === "active");
-  const ended = leases.filter((l) => l.status !== "active");
+  const { data: units, error: unitsError } = useQuery<UnitItem[]>("units:list");
+  const { data: rentals, error: rentalsError } = useQuery<TenantRental[]>("charges:listForTenant", tenant ? {} : "skip");
+  const error = leasesError ?? unitsError ?? rentalsError;
+  const loading = !leases || !units || (tenant && !rentals);
+  const active = (leases ?? []).filter((l) => l.status === "active");
+  const ended = (leases ?? []).filter((l) => l.status !== "active");
   const free = (units ?? []).filter((u) => !u.archivedAt && !u.activeLeaseId);
   const paying = (rentals ?? []).filter((r) => r.status === "active");
   const endedPaying = (rentals ?? []).filter((r) => r.status !== "active");
   const both = active.length > 0 && paying.length > 0;
 
-  if (active.length === 0 && paying.length === 0 && ended.length === 0 && endedPaying.length === 0 && free.length === 0) {
+  if (!loading && active.length === 0 && paying.length === 0 && ended.length === 0 && endedPaying.length === 0 && free.length === 0) {
     return (
-      <Screen title="Rentas">
+      <Screen title="Rentas" trailing={<AddMenu />}>
         <LeadingHeader title="Todavía no tienes rentas" message="Aquí verás las rentas que cobras y las que pagas." />
         <Rows>
           <ChoiceRow icon="banknote" title="Cobro una renta" detail="Tu inquilino te paga con CoDi, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
@@ -71,6 +80,7 @@ export function Rentas() {
 
   return (
     <Screen title="Rentas" trailing={<AddMenu />}>
+      {error ? <LoadError error={error} /> : loading ? <Loading /> : null}
       {active.length > 0 ? (
         <>
           {both ? <SectionTitle>Cobras</SectionTitle> : null}
@@ -151,8 +161,7 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
   const nextLine = next ? ledgerLine(next, today, undefined, false) : null;
   const unitLabel = paying ? rental!.unitLabel : lease!.unitLabel;
   const personName = paying ? rental!.landlordName : lease!.tenantName;
-  const sheet = (c: LeaseCharge) =>
-    ({ kind: "pay", by: paying ? "tenant" : "landlord", chargeId: c._id, title: `${c.kind === "extra" ? (c.label ?? "Otro cobro") : `Renta de ${monthName(c.period)}`} · ${unitLabel}`, amountCentavos: c.amountCentavos, who: paying ? `Para ${personName}` : `De ${personName}` }) as const;
+  const sheet = (c: LeaseCharge) => paymentRoute(c, unitLabel, personName, paying ? "tenant" : "landlord");
   const open = (c: LeaseCharge) => (paying ? (c.status === "paid" ? () => push({ kind: "receipt", chargeId: c._id }) : c.payable ? () => push(sheet(c)) : undefined) : () => push({ kind: "charge", chargeId: c._id }));
   const rows = (list: LeaseCharge[], withMonth: boolean, extra?: ReactNode) => (
     <Rows>
@@ -336,9 +345,9 @@ const accountLabel = (a: BankAccount) => `${a.alias} ${maskClabe(a.clabe)}`;
 /** "Nueva renta": unit, tenant, rent and pay day, one question per screen. Existing units and tenants are offered first. */
 export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   const { api, pop, push, today } = useApp();
-  const { data: units } = useQuery<UnitItem[]>("units:list");
-  const { data: tenants } = useQuery<TenantItem[]>("tenants:list");
-  const { data: accounts } = useQuery<BankAccount[]>("bankAccounts:listMine");
+  const { data: units, error: unitsError } = useQuery<UnitItem[]>("units:list");
+  const { data: tenants, error: tenantsError } = useQuery<TenantItem[]>("tenants:list");
+  const { data: accounts, error: accountsError } = useQuery<BankAccount[]>("bankAccounts:listMine");
   const [unitId, setUnitId] = useState(initialUnit ?? "");
   const [unitLabel, setUnitLabel] = useState("");
   const [tenantId, setTenantId] = useState("");
@@ -354,14 +363,15 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   const { working, error, code, run } = useAction();
   if (!first && units && tenants) setFirst({ units: units.filter((u) => !u.archivedAt && !u.activeLeaseId), tenants });
   if (!first || !accounts) {
+    const loadError = unitsError ?? tenantsError ?? accountsError;
     return (
       <Sheet onClose={pop}>
-        <Loading />
+        {loadError ? <LoadError error={loadError} /> : <Loading />}
       </Sheet>
     );
   }
 
-  const good = accounts.filter(usable);
+  const good = accounts.filter(usableAccount);
   if (good.length === 0) {
     return (
       <Sheet onClose={pop}>
@@ -454,7 +464,7 @@ export function EditLeaseScreen({ leaseId }: { leaseId: string }) {
       </Sheet>
     );
   }
-  return <EditLeaseForm lease={lease} accounts={accounts.filter((a) => usable(a) || a._id === lease.bankAccountId)} onDone={pop} api={api} />;
+  return <EditLeaseForm lease={lease} accounts={accounts.filter((a) => usableAccount(a) || a._id === lease.bankAccountId)} onDone={pop} api={api} />;
 }
 
 function EditLeaseForm({ lease, accounts, onDone, api }: { lease: LeaseItem; accounts: BankAccount[]; onDone: () => void; api: <T>(p: string, a?: Record<string, unknown>) => Promise<T> }) {
@@ -621,7 +631,7 @@ export function InviteLandlordScreen() {
 export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
   const { api, pop, push, home } = useApp();
   const { data: invites, error } = useQuery<ReceivedInvite[]>("invites:listForMe");
-  const { data: accounts } = useQuery<BankAccount[]>("bankAccounts:listMine");
+  const { data: accounts, error: accountsError } = useQuery<BankAccount[]>("bankAccounts:listMine");
   const [chosen, setChosen] = useState("");
   const accept = useAction();
   const decline = useAction();
@@ -629,7 +639,7 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
   if (!invites || !accounts) {
     return (
       <Sheet title="Invitación" onClose={pop}>
-        {error ? <LoadError error={error} /> : <Loading />}
+        {error || accountsError ? <LoadError error={error ?? accountsError} /> : <Loading />}
       </Sheet>
     );
   }
@@ -640,8 +650,8 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
       </Sheet>
     );
   }
-  const good = accounts.filter(usable);
-  const bankAccountId = chosen || (good.length === 1 ? good[0]._id : "");
+  const good = accounts.filter(usableAccount);
+  const bankAccountId = good.length === 1 ? good[0]._id : good.find((a) => a._id === chosen)?._id ?? "";
   return (
     <Sheet title="Invitación" onClose={pop}>
       <div className="question-head">
@@ -668,7 +678,7 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
           <Primary onClick={() => push({ kind: "newBank" })}>Agregar CLABE</Primary>
         ) : (
           <Primary
-            disabled={!bankAccountId || accept.working}
+            disabled={!bankAccountId || accept.working || decline.working}
             onClick={async () => {
               let leaseId = "";
               const ok = await accept.run(async () => {
@@ -683,7 +693,7 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
             Aceptar y cobrar
           </Primary>
         )}
-        <Secondary disabled={decline.working} onClick={async () => { if (await decline.run(() => api("invites:decline", { inviteId }))) pop(); }}>
+        <Secondary disabled={accept.working || decline.working} onClick={async () => { if (await decline.run(() => api("invites:decline", { inviteId }))) pop(); }}>
           Rechazar
         </Secondary>
       </BottomBar>

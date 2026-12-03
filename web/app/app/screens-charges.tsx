@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { ChargeDetail, ChargeHistory, ChargeRow, ChargesPage } from "@/lib/app-types";
-import { ledgerLine, segmentsOf, splitCobros } from "@/lib/app-ledger";
+import { isOpenAttempt, ledgerLine, segmentsOf, splitCobros } from "@/lib/app-ledger";
 import { isDate, pesosToCentavos } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney, monthName } from "@/lib/format";
+import { useNow } from "./screens-pay";
 import { useApp, useQuery } from "./app-context";
 import { ActionRow, BottomBar, CollectedSummary, ErrorLine, Help, Input, LeadingHeader, LedgerRow, LoadError, Loading, NavRow, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, SectionTitle, useAction } from "./ui";
 
@@ -42,15 +43,11 @@ export function ChargeList({ rows, showMonth = true }: { rows: ChargeRow[]; show
   );
 }
 
-function openAttempt(row: { latestAttempt: ChargeRow["latestAttempt"] }): boolean {
-  const a = row.latestAttempt;
-  return !!a && (a.status === "created" || a.status === "pending") && (a.expiresAt === undefined || a.expiresAt > Date.now());
-}
-
 /** One charge as the landlord: the amount and status, then "Cobrar ahora" while it can be requested, and "Marcar como pagado sin CoDi" as a row. */
 export function ChargeScreen({ chargeId }: { chargeId: string }) {
   const { api, push, pop, today } = useApp();
   const { data: charge, error } = useQuery<ChargeDetail>("charges:getForLandlord", { chargeId });
+  const now = useNow();
   const undo = useAction();
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,10 +61,10 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
   }
   const title = chargeTitle(charge);
   const paid = charge.status === "paid";
-  const open = openAttempt(charge);
+  const open = now !== null && isOpenAttempt(charge.latestAttempt, now);
   const canCollect = !paid && charge.leaseActive && !charge.leaseEnded;
   const line = ledgerLine({ ...charge, kind: "rent" }, today, undefined, false);
-  const sheet = { kind: "pay", by: "landlord", chargeId, title: `${title} · ${charge.unitLabel}`, amountCentavos: charge.amountCentavos, who: `De ${charge.tenantName}` } as const;
+  const sheet = { kind: "pay", chargeKind: charge.kind, latestAttempt: charge.latestAttempt, by: "landlord", chargeId, title: `${title} · ${charge.unitLabel}`, amountCentavos: charge.amountCentavos, who: `De ${charge.tenantName}` } as const;
 
   return (
     <Screen title={charge.kind === "extra" ? title : monthTitle(charge.period)} lead={`${charge.tenantName} · ${charge.unitLabel}`} back>
@@ -95,8 +92,8 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
       <ErrorLine message={undo.error ?? remove.error} />
       {canCollect ? (
         <BottomBar>
-          <Primary disabled={open} onClick={() => push(sheet)}>
-            Cobrar ahora
+          <Primary onClick={() => push(sheet)}>
+            {open ? "Ver solicitud de CoDi" : "Cobrar ahora"}
           </Primary>
         </BottomBar>
       ) : null}
@@ -130,6 +127,9 @@ export function DeclareScreen({ chargeId }: { chargeId: string }) {
   );
 }
 
+const MAX_EXTRA_CENTAVOS = 100_000_000;
+const MAX_EXTRA_LABEL = 24;
+
 const CATEGORIES = [
   { value: "deposit", label: "Depósito" },
   { value: "maintenance", label: "Mantenimiento" },
@@ -142,12 +142,13 @@ const CATEGORIES = [
 /** "Nuevo cobro": a one-off charge on an active lease (deposit, water, light...). It does not count for the score. */
 export function ExtraScreen({ leaseId }: { leaseId: string }) {
   const { api, pop, today } = useApp();
-  const [category, setCategory] = useState("maintenance");
+  const [category, setCategory] = useState("");
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState(today);
   const { working, error, code, run } = useAction();
   const centavos = pesosToCentavos(amount);
+  const validAmount = centavos !== null && centavos <= MAX_EXTRA_CENTAVOS;
   return (
     <QuestionFlow
       action="Crear cobro"
@@ -155,13 +156,13 @@ export function ExtraScreen({ leaseId }: { leaseId: string }) {
       error={error}
       errorCode={code}
       onFinish={async () => {
-        if (centavos === null) return;
+        if (!validAmount) return;
         if (await run(() => api("charges:createExtra", { leaseId, category, amountCentavos: centavos, dueDate, ...(category === "other" ? { label: label.trim() } : {}) }))) pop();
       }}
       questions={[
-        { id: "category", title: "¿Qué vas a cobrar?", message: "Es aparte de la renta y no cuenta para el puntaje.", valid: true, field: <Options value={category} onChange={setCategory} options={CATEGORIES} /> },
-        ...(category === "other" ? [{ id: "label", title: "¿Cómo se llama el cobro?", message: "Por ejemplo, Pintura o Llaves.", valid: label.trim().length > 0, field: <Input label="Nombre del cobro" value={label} onChange={setLabel} maxLength={40} autoFocus /> }] : []),
-        { id: "amount", title: "¿Cuánto es?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Monto" value={amount} onChange={setAmount} inputMode="decimal" placeholder="1500" autoFocus /> },
+        { id: "category", title: "¿Qué vas a cobrar?", message: "Es aparte de la renta y no cuenta para el puntaje.", valid: category !== "", field: <Options value={category} onChange={setCategory} options={CATEGORIES} /> },
+        ...(category === "other" ? [{ id: "label", title: "¿Cómo se llama el cobro?", message: "Por ejemplo, Pintura o Llaves.", valid: label.trim().length > 0, field: <Input label="Nombre del cobro" value={label} onChange={setLabel} maxLength={MAX_EXTRA_LABEL} autoFocus /> }] : []),
+        { id: "amount", title: "¿Cuánto es?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: validAmount, field: <Input label="Monto" value={amount} onChange={setAmount} inputMode="decimal" placeholder="1500" autoFocus />, footer: centavos !== null && !validAmount ? <Help>El máximo por cobro es {formatMoney(MAX_EXTRA_CENTAVOS)}.</Help> : null },
         { id: "due", title: "¿Para cuándo?", message: "Tiene 3 días de tolerancia, como la renta.", valid: isDate(dueDate), field: <Input label="Fecha límite" type="date" value={dueDate} onChange={setDueDate} /> },
       ]}
     />

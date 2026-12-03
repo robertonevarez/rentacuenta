@@ -10,9 +10,9 @@ import { useApp } from "./app-context";
 
 /* The web versions of ios/Rentacuenta/DesignSystem. */
 
-export function IconButton({ icon, label, onClick, className = "" }: { icon: IconName | "close"; label: string; onClick: () => void; className?: string }) {
+export function IconButton({ icon, label, onClick, className = "", expanded, controls }: { icon: IconName | "close"; label: string; onClick: () => void; className?: string; expanded?: boolean; controls?: string }) {
   return (
-    <button type="button" className={`glass-button ${className}`} aria-label={label} onClick={onClick}>
+    <button type="button" className={`glass-button ${className}`} aria-label={label} aria-expanded={expanded} aria-controls={controls} onClick={onClick}>
       {icon === "close" ? <span aria-hidden="true">✕</span> : <SketchIcon name={icon} />}
     </button>
   );

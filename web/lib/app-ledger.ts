@@ -2,7 +2,7 @@
  * The wording of a landlord's ledger (design-system.md, "Ledger rows" and "Cobros"): one detail line per
  * charge, and the sections Por cobrar, Pagado and Próximas.
  */
-import type { ChargeRow, LeaseCharge, TenantRental } from "./app-types";
+import type { AttemptSummary, ChargeRow, LeaseCharge, TenantRental } from "./app-types";
 import { daysBetween, dueDateFor, formatShortDate, monthName, nextPeriod, plural } from "./format";
 
 type LineInput = Pick<ChargeRow, "status" | "dueDate" | "paidDate" | "paidVia" | "period" | "kind" | "label">;
@@ -114,4 +114,10 @@ export function rentStatus(rental: RentalInput, today: string): RentStatus {
   }
   if (ends) return { amountCentavos: rental.rentCentavos, text: `Tu renta termina el ${formatShortDate(ends)}`, late: false, paid: false };
   return { amountCentavos: rental.rentCentavos, text: `Tu primer pago vence el ${formatShortDate(next)}`, late: false, paid: false };
+}
+
+/** A request can be reopened until it settles or its expiry passes. */
+export function isOpenAttempt(attempt: AttemptSummary | null | undefined, now: number): attempt is AttemptSummary {
+  return !!attempt && (attempt.status === "created" || attempt.status === "pending") &&
+    (attempt.expiresAt === undefined || attempt.expiresAt > now);
 }

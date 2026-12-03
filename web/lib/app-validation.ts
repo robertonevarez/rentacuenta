@@ -1,3 +1,5 @@
+import type { BankAccount } from "./app-types";
+
 /** Input rules of the signed-in forms, mirroring ios/RentacuentaCore Validation.swift and aws/lambdas/rc/lib/validation.py. */
 
 /** The 10-digit national number when `text` is one, with or without +52 / 52 / 044 / 045; otherwise its digits. */
@@ -51,4 +53,8 @@ export function isDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const d = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
+export function usableAccount(account: BankAccount): boolean {
+  return account.status !== "REGISTER_FAILED" && account.status !== "ERROR";
 }

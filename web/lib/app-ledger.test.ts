@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaseLine, ledgerLine, rentStatus, segmentsOf, splitCobros, upcomingLeases } from "./app-ledger";
+import { isOpenAttempt, leaseLine, ledgerLine, rentStatus, segmentsOf, splitCobros, upcomingLeases } from "./app-ledger";
 import type { ChargeRow } from "./app-types";
 
 const row = (over: Partial<ChargeRow>): ChargeRow => ({
@@ -89,5 +89,20 @@ describe("rentStatus (TenantRental.status)", () => {
 
   it("names the first payment before any charge", () => {
     expect(rentStatus(rental([], { startDate: "2027-01-01" }), "2026-12-03").text).toBe("Tu primer pago vence el 1 ene");
+  });
+});
+
+describe("isOpenAttempt", () => {
+  const attempt = { _id: "payment", kind: "qr", status: "pending", expiresAt: 2000 } as const;
+
+  it("keeps a pending request available until it expires", () => {
+    expect(isOpenAttempt(attempt, 1999)).toBe(true);
+    expect(isOpenAttempt(attempt, 2000)).toBe(false);
+  });
+
+  it("can resume a request still being created but never a settled request", () => {
+    expect(isOpenAttempt({ ...attempt, status: "created", expiresAt: undefined }, 2000)).toBe(true);
+    expect(isOpenAttempt({ ...attempt, status: "paid" }, 1000)).toBe(false);
+    expect(isOpenAttempt(null, 1000)).toBe(false);
   });
 });

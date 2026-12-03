@@ -7,6 +7,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  cursor: default;
 }
 
 html {
@@ -60,10 +61,6 @@ a {
   color: var(--ink);
   text-decoration-color: var(--ink-tertiary);
   text-underline-offset: 0.2em;
-}
-
-a:hover {
-  text-decoration-color: currentColor;
 }
 
 a:focus-visible,
@@ -366,17 +363,14 @@ html:has(.topbar.sticky) {
   text-decoration: none;
   text-align: center;
   border: 1px solid var(--ink);
-  transition: opacity 120ms ease, background-color 120ms ease;
+  --button-overlay: var(--ink);
 }
 
 .button.primary {
+  --button-overlay: var(--on-primary);
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
-}
-
-.button.primary:hover {
-  opacity: 0.86;
 }
 
 .button.secondary {
@@ -385,8 +379,47 @@ html:has(.topbar.sticky) {
   color: var(--ink);
 }
 
-.button.secondary:hover {
-  opacity: 0.86;
+/* Shared feedback for the website and web app. */
+@media (hover: hover) {
+  a:not(.button):hover {
+    text-decoration-color: currentColor;
+  }
+
+  .button:not(:disabled, [aria-disabled="true"]):hover::after {
+    opacity: 0.07;
+  }
+
+  :is(button:not(.button, .row, .text-tab), summary, [role="option"]):not(:disabled, [aria-disabled="true"]):hover {
+    background-color: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  }
+}
+
+.button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--button-overlay);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.button:not(:disabled, [aria-disabled="true"]):active::after {
+  opacity: 0.12;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a:not(.button) {
+    transition: color 150ms ease-out, text-decoration-color 150ms ease-out;
+  }
+
+  :is(button:not(.button, .row, .text-tab), summary, [role="option"]) {
+    transition: background-color 150ms ease-out;
+  }
+
+  .button::after {
+    transition: opacity 150ms ease-out;
+  }
 }
 
 /* The bevel, as on iOS: a hairline inside the capsule, light along the top and dark along the
@@ -1039,7 +1072,6 @@ html:has(.topbar.sticky) {
   padding: var(--row-padding) 0;
   font-size: var(--type-headline-size);
   font-weight: var(--type-headline-weight);
-  cursor: pointer;
   list-style: none;
 }
 
@@ -1376,6 +1408,22 @@ body > main {
   font-weight: var(--type-headline-weight);
 }
 
+@media (hover: hover) {
+  .report-table tbody th {
+    color: var(--ink-secondary);
+  }
+
+  .report-table tbody tr:hover th {
+    color: var(--ink);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .report-table tbody th {
+    transition: color 150ms ease-out;
+  }
+}
+
 .report-table .numeric {
   text-align: right;
   padding-right: 0;
@@ -1433,7 +1481,6 @@ body > main {
   width: 100%;
   max-width: var(--sample-max-width);
   font-family: inherit;
-  cursor: pointer;
 }
 
 .pay-message {
@@ -1506,7 +1553,6 @@ body > main {
 
 button.button {
   font-family: inherit;
-  cursor: pointer;
 }
 
 .pay-next {
