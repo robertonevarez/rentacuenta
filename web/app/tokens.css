@@ -256,7 +256,11 @@ body:has(.ios),
   --action: #0066cc;
   --app-glow: rgb(0 113 227 / 0.12);
   --avatar-size: 40px;
+  /* Declared again so the halo takes this canvas color, not the web page gray (a visible smudge). */
+  --backdrop-halo: 0 0 0.25em var(--bg), 0 0 0.6em var(--bg), 0 0 1.2em var(--bg);
   --tabbar-height: 64px;
+  /* One width for the floating tab bar and every main button. */
+  --bar-width: min(calc(100vw - 2 * var(--space-6)), var(--sample-max-width));
   --bar-height: 8px;
   --nav-button-size: 44px;
   --radius-field: 26px;

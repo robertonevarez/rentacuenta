@@ -134,14 +134,13 @@
   position: fixed;
   inset: auto 0 var(--space-3) 0;
   z-index: 20;
-  padding: 0 var(--space-6);
   pointer-events: none;
 }
 
 .app-tabs ul {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  max-width: var(--sample-max-width);
+  width: var(--bar-width);
   height: var(--tabbar-height);
   margin: 0 auto;
   padding: var(--space-1);
@@ -188,7 +187,8 @@
   color: var(--on-ink);
 }
 
-/* The one primary action of a screen, pinned (tabBottomAction, bottomAction). */
+/* The one primary action of a screen, pinned (tabBottomAction, bottomAction). As wide as the tab bar
+   and with no backing of its own, so the canvas glow shows through untouched. */
 .bottom-bar {
   position: fixed;
   inset: auto 0 0 0;
@@ -196,18 +196,23 @@
   display: flex;
   flex-direction: column;
   gap: var(--button-stack-gap);
-  max-width: var(--column-max-width);
+  width: var(--bar-width);
   margin: 0 auto;
-  padding: var(--space-2) var(--screen-margin) var(--space-4);
-  /* Fades what scrolls under the action, like the iOS scroll edge effect. */
-  background: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 85%, transparent) 65%, transparent);
+  padding: var(--space-2) 0 var(--space-4);
+  pointer-events: none;
+}
+
+.bottom-bar > * {
+  pointer-events: auto;
+}
+
+.bottom-bar .actions {
+  margin: 0;
 }
 
 .has-tabs .bottom-bar {
   bottom: calc(var(--tabbar-height) + var(--space-3));
   padding-bottom: var(--space-3);
-  /* Fades out at both ends, so the glow under the tab bar keeps no hard edge. */
-  background: linear-gradient(to top, transparent, color-mix(in srgb, var(--bg) 85%, transparent) 35% 65%, transparent);
 }
 
 .ios .button {
@@ -705,6 +710,8 @@ button.summary {
 .welcome-actions {
   display: flex;
   flex-direction: column;
+  width: var(--bar-width);
+  margin: 0 auto;
   gap: var(--button-stack-gap);
 }
 

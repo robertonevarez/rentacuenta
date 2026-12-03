@@ -261,7 +261,7 @@ Each component owns its internal spacing, so screens only place components.
 
 ### Web
 
-The signed-in app at `/app` (`web/app/app/`) does not use the web page style below: it mirrors the iOS app (canvas and bottom glow, glass nav buttons and floating tab bar, ledger rows, one question per screen, pinned primary action). Its tokens are the `.ios` block in `tokens.css`, its styles `app/app/app.css`, its components `app/app/ui.tsx`.
+The signed-in app at `/app` (`web/app/app/`) does not use the web page style below: it mirrors the iOS app (canvas and bottom glow, glass nav buttons and floating tab bar, ledger rows, one question per screen, pinned primary action). Its tokens are the `.ios` block in `tokens.css`, its styles `app/app/app.css`, its components `app/app/ui.tsx`. Every main button is exactly as wide as the floating tab bar (`--bar-width`), and the pinned bar paints no background, so the glow shows through.
 
 | Component | Spec |
 | --- | --- |
