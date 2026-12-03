@@ -26,7 +26,9 @@ export type Route =
   | { kind: "received"; inviteId: string }
   | { kind: "month"; period: string }
   | { kind: "calc" }
-  | { kind: "share" };
+  | { kind: "share" }
+  | { kind: "newShare" }
+  | { kind: "report"; sample?: boolean };
 
 export type Tab = "inicio" | "rentas" | "puntaje" | "cuenta";
 

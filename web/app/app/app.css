@@ -23,11 +23,48 @@
   pointer-events: none;
 }
 
+/* The page scrolls on its own, between the pinned actions. Where the tab bar and the main button
+   float, the content fades out (a mask: it paints nothing, so the glow under it stays untouched),
+   like the iOS scroll edge effect. --pinned is how much of the bottom they cover. */
 .ios-page {
+  --pinned: var(--space-4);
+  --pinned-extra: 0px;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: var(--column-max-width);
-  margin: 0 auto;
-  padding: var(--space-2) var(--screen-margin) calc(var(--tabbar-height) + var(--button-height) + var(--space-12));
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-2) calc(var(--pinned) + var(--pinned-extra) + var(--space-12));
+  padding-inline: max(var(--screen-margin), calc((100% - var(--column-max-width)) / 2));
+  -webkit-mask-image: linear-gradient(to top, transparent calc(var(--pinned) + var(--pinned-extra) - var(--space-2)), black calc(var(--pinned) + var(--pinned-extra) + var(--space-8)));
+  mask-image: linear-gradient(to top, transparent calc(var(--pinned) + var(--pinned-extra) - var(--space-2)), black calc(var(--pinned) + var(--pinned-extra) + var(--space-8)));
+}
+
+.ios:has(.app-tabs) .ios-page {
+  --pinned: calc(var(--tabbar-height) + var(--space-3));
+}
+
+.ios:has(.bottom-bar) .ios-page {
+  --pinned: calc(var(--space-4) + var(--button-height));
+}
+
+.ios:has(.app-tabs):has(.bottom-bar) .ios-page {
+  --pinned: calc(var(--tabbar-height) + var(--space-6) + var(--button-height));
+}
+
+.ios:has(.bottom-bar > :nth-child(2)) .ios-page {
+  --pinned-extra: calc(var(--button-stack-gap) + var(--button-height));
+}
+
+/* A screen fills the page, so a sheet can center its moment in the room left. */
+.ios-page > section {
+  flex: 1 0 auto;
+}
+
+.sheet:has(> .app-pay) {
+  display: flex;
+  flex-direction: column;
 }
 
 .ios button {
@@ -210,7 +247,7 @@
   margin: 0;
 }
 
-.has-tabs .bottom-bar {
+.ios:has(.app-tabs) .bottom-bar {
   bottom: calc(var(--tabbar-height) + var(--space-3));
   padding-bottom: var(--space-3);
 }
@@ -242,7 +279,7 @@
 }
 
 .rows {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-6);
   padding: 0;
   list-style: none;
 }
@@ -295,10 +332,15 @@ button.row:disabled {
 
 .row-detail.late,
 .due-status.late {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   color: var(--status-late-text);
+}
+
+/* The late dot sits on the first line, also when the line wraps. */
+.row-detail.late .app-dot,
+.due-status.late .app-dot {
+  display: inline-block;
+  margin-right: var(--space-2);
+  vertical-align: 0.1em;
 }
 
 .row-amount {
@@ -450,10 +492,11 @@ button.summary {
 }
 
 .due-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   color: var(--ink-secondary);
+}
+
+.due-status [aria-hidden="true"]:not(.app-dot) {
+  margin-right: var(--space-2);
 }
 
 .section-break {
@@ -611,13 +654,32 @@ button.summary {
   color: var(--ink-secondary);
 }
 
-.app-pay {
+.pay-panel.app-pay {
+  flex: 1 0 auto;
+  margin-top: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-4);
-  margin-top: var(--space-12);
+  justify-content: center;
+  gap: var(--space-6);
+  padding-block: var(--space-8);
   text-align: center;
+}
+
+/* One group per idea: the message and its help, tight; groups apart. */
+.pay-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--stack-regular);
+}
+
+.pay-group > p {
+  margin: 0;
+}
+
+.app-pay .pay-title {
+  font-size: var(--type-title-size);
 }
 
 .app-choices {
@@ -733,4 +795,170 @@ button.summary {
   .ios::before {
     display: none;
   }
+}
+
+/* A rent you pay: its summary, then its inline "Pagar"; blocks and lists keep 24 apart. */
+.due-block {
+  margin-bottom: var(--space-6);
+}
+
+.due-block > .button {
+  margin-top: var(--space-4);
+}
+
+/* A list's footer (HelpText under the rows): 8 under the last row, then the section's usual 24. */
+.rows:has(+ .help) {
+  margin-bottom: var(--space-2);
+}
+
+.rows + .help {
+  margin: 0 0 var(--space-6);
+}
+
+/* Wheel (the iOS picker): five rows on the field fill, the middle band is the value. */
+.wheel {
+  position: relative;
+  border-radius: var(--radius-field);
+  background: var(--fill);
+}
+
+.wheel::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--wheel-row-height) * 2) var(--space-2) auto;
+  height: var(--wheel-row-height);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.wheel-scroll {
+  position: relative;
+  height: calc(var(--wheel-row-height) * 5);
+  overflow-y: auto;
+  padding-block: calc(var(--wheel-row-height) * 2);
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 35%, black 65%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 35%, black 65%, transparent);
+}
+
+.wheel-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.wheel-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--wheel-row-height);
+  scroll-snap-align: center;
+  color: var(--ink-secondary);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.wheel-row[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: var(--type-headline-weight);
+}
+
+/* Puntaje: one rhythm, 8 inside a group and 32 between sections (heroLeadGap, heroSectionBreak). */
+.score-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+  margin: var(--space-2) 0 var(--content-gap);
+}
+
+.score-section > .leading,
+.score-section > .app-score {
+  margin: 0;
+}
+
+/* ScoreTrendChart: a blue line over a soft fade, the latest point and its score, month labels. */
+.score-chart {
+  margin: 0 0 var(--content-gap);
+}
+
+.score-chart .section-label {
+  margin-top: 0;
+}
+
+.score-chart-plot {
+  width: 100%;
+  min-height: 120px;
+}
+
+.score-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.score-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.score-fade-top {
+  stop-color: var(--primary);
+  stop-opacity: 0.16;
+}
+
+.score-fade-bottom {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+.score-point {
+  fill: var(--primary);
+}
+
+.score-point-label {
+  fill: var(--ink);
+  font-size: var(--type-footnote-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-axis {
+  fill: var(--ink-secondary);
+  font-size: var(--type-footnote-size);
+}
+
+/* The lender report inside the app: the canvas, no page margins of its own. */
+.app-report .report {
+  margin: var(--space-6) 0 0;
+  padding: 0;
+}
+
+.consent-text {
+  margin: 0 0 var(--space-4);
+  text-align: left;
+}
+
+/* "Acepto": one row on the field fill, the box at the trailing edge (the iOS Toggle row). */
+.consent-accept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--input-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--fill);
+  font-weight: var(--type-headline-weight);
+  cursor: pointer;
+}
+
+.consent-accept input {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  accent-color: var(--primary);
 }

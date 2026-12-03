@@ -76,8 +76,10 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
         {paid ? (
           <>
             <p className="pay-done" aria-hidden="true">✓</p>
-            <p className="pay-message" role="status">Pagado</p>
-            <p className="pay-help">{by === "landlord" ? `${firstName} pagó` : "Pagaste"}{attempt.paidAt ? ` · ${formatDateTime(attempt.paidAt)}` : ""}</p>
+            <div className="pay-group">
+              <p className="pay-message pay-title" role="status">Pagado</p>
+              <p className="pay-help">{by === "landlord" ? `${firstName} pagó` : "Pagaste"}{attempt.paidAt ? ` · ${formatDateTime(attempt.paidAt)}` : ""}</p>
+            </div>
             <BottomBar>
               <Primary onClick={pop}>Listo</Primary>
               <Secondary onClick={() => { pop(); push({ kind: "receipt", chargeId }); }}>Ver recibo</Secondary>
@@ -93,8 +95,10 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
           </>
         ) : expired ? (
           <>
-            <p className="pay-message">{attempt.kind === "qr" ? "El código venció." : "La solicitud venció."}</p>
-            {attempt.kind === "push" ? <p className="pay-help">{by === "landlord" ? `${firstName} no la aprobó a tiempo.` : "No la aprobaste a tiempo."}</p> : null}
+            <div className="pay-group">
+              <p className="pay-message">{attempt.kind === "qr" ? "El código venció." : "La solicitud venció."}</p>
+              {attempt.kind === "push" ? <p className="pay-help">{by === "landlord" ? `${firstName} no la aprobó a tiempo.` : "No la aprobaste a tiempo."}</p> : null}
+            </div>
             <BottomBar>
               <Primary onClick={() => again(attempt.kind)}>{attempt.kind === "qr" ? "Mostrar otro código" : "Enviar de nuevo"}</Primary>
               {by === "landlord" ? <Secondary onClick={() => again(attempt.kind === "qr" ? "push" : "qr")}>{attempt.kind === "qr" ? "Enviar a su celular" : "Mostrar código QR"}</Secondary> : null}
@@ -104,21 +108,27 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
           <>
             {attempt.kind === "qr" && attempt.qrString ? (
               <>
-                <p className="pay-message" role="status">Muéstrale este código.</p>
                 <QrCode value={attempt.qrString} />
-                <p className="pay-help">Lo escanea con la app de su banco.</p>
+                <div className="pay-group">
+                  <p className="pay-message" role="status">Muéstrale este código.</p>
+                  <p className="pay-help">Lo escanea con la app de su banco.</p>
+                </div>
               </>
             ) : (
               <>
                 <p className="pay-mark" aria-hidden="true">
                   <SketchIcon name="smartphone" />
                 </p>
-                <p className="pay-message" role="status">Esperando el pago…</p>
-                <p className="pay-help">{by === "landlord" ? `Pídele a ${firstName} que la apruebe en la app de su banco.` : "Abre la app de tu banco para aprobar el pago."}</p>
+                <div className="pay-group">
+                  <p className="pay-message" role="status">Esperando el pago…</p>
+                  <p className="pay-help">{by === "landlord" ? `Pídele a ${firstName} que la apruebe en la app de su banco.` : "Abre la app de tu banco para aprobar el pago."}</p>
+                </div>
               </>
             )}
-            {attempt.expiresAt !== undefined && now !== null ? <p className="countdown">Vence en {formatCountdown(attempt.expiresAt - now)}</p> : null}
-            <p className="pay-help">{by === "landlord" ? "Puedes cerrar. La renta se marca pagada sola." : "Puedes cerrar. Se marca pagada sola."}</p>
+            <div className="pay-group">
+              {attempt.expiresAt !== undefined && now !== null ? <p className="countdown">Vence en {formatCountdown(attempt.expiresAt - now)}</p> : null}
+              <p className="pay-help">{by === "landlord" ? "Puedes cerrar. La renta se marca pagada sola." : "Puedes cerrar. Se marca pagada sola."}</p>
+            </div>
             {me?.fakePey ? (
               <button type="button" className="app-text-button" disabled={simulate.working} onClick={() => simulate.run(() => api("devtools:simulatePayment", { attemptId: attempt._id }))}>
                 Simular pago (prueba)
@@ -163,13 +173,13 @@ export function ReceiptScreen({ chargeId }: { chargeId: string }) {
   const month = receipt.periodLabel.charAt(0).toUpperCase() + receipt.periodLabel.slice(1);
   const lines: [string, string][] = [
     ["Folio", receipt.folio],
-    ["Arrendador", receipt.landlordName],
-    ["Inquilino", receipt.tenantName],
+    ["Pagó", receipt.tenantName],
+    ["Recibió", receipt.landlordName],
     ["Propiedad", receipt.unitLabel],
+    receipt.kind === "extra" ? ["Concepto", receipt.concept ?? "Otro cobro"] : ["Mes", month],
     ["Monto", formatMoney(receipt.amountCentavos)],
-    ["Vencía el", formatLongDate(receipt.dueDate)],
-    ["Pagado el", receipt.paidAt ? formatDateTime(receipt.paidAt) : formatLongDate(receipt.paidDate)],
-    ["Método", receipt.paidVia === "declared" ? "Pagado sin CoDi" : "Pagado con CoDi"],
+    ["Fecha de pago", formatLongDate(receipt.paidDate)],
+    ["Forma de pago", receipt.paidVia === "declared" ? "Pagado sin CoDi" : "Pagado con CoDi"],
   ];
   if (receipt.trackingKey) lines.push(["Clave de rastreo", receipt.trackingKey]);
   if (receipt.codiFolio) lines.push(["Folio CoDi", receipt.codiFolio]);

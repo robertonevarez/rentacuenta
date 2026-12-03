@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ChargesPage, SentInvite, TenantRental } from "@/lib/app-types";
-import { formatLongPeriod, formatMoney } from "@/lib/format";
+import { formatLongPeriod, formatMoney, monthName } from "@/lib/format";
 import { ledgerLine } from "@/lib/app-ledger";
 import { useApp, useQuery } from "./app-context";
 import { HistorialSections, MonthLedger } from "./screens-charges";
@@ -56,9 +56,9 @@ export function Inicio() {
               </Rows>
             </>
           ) : null}
-          {me && me.sentInvitesPending > 0 ? <SentInviteRows /> : null}
           {tenant && !rentals ? (rentalsError ? <LoadError error={rentalsError} /> : <Loading />) : null}
           {showTenant ? <TenantRentals rentals={activeRentals} pinned={activeRentals.length === 1 && !(landlord && nothingToCollect)} /> : null}
+          {me && me.sentInvitesPending > 0 ? <SentInviteRows /> : null}
 
           {landlord ? (
             <>
@@ -118,10 +118,10 @@ function TenantRentals({ rentals, pinned }: { rentals: TenantRental[]; pinned: b
         const line = next ? ledgerLine({ ...next, paidDate: next.paidDate }, today) : null;
         const status = line ? (next?.kind === "extra" ? `${next.label ?? "Otro cobro"} · ${line.text}` : line.text) : "Estás al corriente";
         const pay = next
-          ? () => push({ kind: "pay", by: "tenant", chargeId: next._id, title: `${next.kind === "extra" ? (next.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(next.period)}`} · ${rental.unitLabel}`, amountCentavos: next.amountCentavos, who: `Para ${rental.landlordName}` })
+          ? () => push({ kind: "pay", by: "tenant", chargeId: next._id, title: `${next.kind === "extra" ? (next.label ?? "Otro cobro") : `Renta de ${monthName(next.period)}`} · ${rental.unitLabel}`, amountCentavos: next.amountCentavos, who: `Para ${rental.landlordName}` })
           : null;
         return (
-          <section key={rental.leaseId}>
+          <section key={rental.leaseId} className="due-block">
             <RentDueSummary
               title={rentals.length > 1 ? rental.unitLabel : "Tu renta"}
               amount={formatMoney(next ? next.amountCentavos : rental.rentCentavos)}

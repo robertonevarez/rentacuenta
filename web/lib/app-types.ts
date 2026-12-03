@@ -170,8 +170,11 @@ export type ScoreMonth = {
   daysLate: number;
   amountCentavos: number;
 };
+/** The score after each counted month, oldest first (`score.mine` history). */
+export type ScoreHistoryPoint = { period: string; periodLabel?: string; score: number; tier: string };
 export type MyScore = {
   today: string;
+  history?: ScoreHistoryPoint[];
   hasRentals: boolean;
   score: number | null;
   tier: string;

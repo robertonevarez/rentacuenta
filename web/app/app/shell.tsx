@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SketchIcon } from "../_components/sketch-icon";
 import type { MeInfo } from "@/lib/app-types";
 import { baseFor, type Mode } from "@/lib/app-session";
@@ -12,7 +12,7 @@ import { ChargeScreen, DeclareScreen, ExtraScreen, MonthScreen } from "./screens
 import { Inicio } from "./inicio";
 import { PayScreen, ReceiptScreen } from "./screens-pay";
 import { Cuenta, NewBankScreen, SentInvitesScreen } from "./cuenta";
-import { CalcScreen, Puntaje, ShareScreen } from "./puntaje";
+import { CalcScreen, NewShareScreen, Puntaje, ReportScreen, ShareScreen } from "./puntaje";
 import { EditLeaseScreen, EditTenantScreen, EndLeaseScreen, InviteLandlordScreen, NewLeaseScreen, NewTenantScreen, NewUnitScreen, ReceivedInviteScreen, RentalScreen, Rentas } from "./rentas";
 import { Loading } from "./ui";
 
@@ -24,13 +24,14 @@ const TABS: { id: Tab; label: string; icon: "house" | "building-2" | "chart-line
 ];
 
 /** The routes iOS presents as sheets: they cover the tab bar and close with an X. */
-const SHEETS: Route["kind"][] = ["pay", "newUnit", "newTenant", "newLease", "newBank", "editLease", "editTenant", "endLease", "extra", "declare", "inviteLandlord"];
+const SHEETS: Route["kind"][] = ["pay", "newUnit", "newTenant", "newLease", "newBank", "editLease", "editTenant", "endLease", "extra", "declare", "inviteLandlord", "received", "newShare"];
 
 /** The signed-in app: four tabs for everyone (what each shows follows what the person collects or pays), and a stack of detail screens over them. */
 export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; onSignOut: () => void }) {
   const base = baseFor(mode);
   const [tab, setTabState] = useState<Tab>("inicio");
   const [stack, setStack] = useState<Route[]>([]);
+  const page = useRef<HTMLElement>(null);
   const { data: me, error: meError } = usePolledQuery<MeInfo>("auth:me", { sessionToken: token }, base);
 
   // A dead session (NO_AUTORIZADO) goes back to sign-in.
@@ -61,8 +62,12 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   const setTab = useCallback((next: Tab) => {
     setTabState(next);
     setStack([]);
-    window.scrollTo?.({ top: 0 });
   }, []);
+
+  // The page is its own scroller: each tab and each screen starts at the top.
+  useEffect(() => {
+    page.current?.scrollTo?.({ top: 0 });
+  }, [tab, stack.length]);
 
   const ctx: AppCtx = useMemo(
     () => ({ mode, token, me, today: me?.today ?? mexicoToday(), base, api, signOut: onSignOut, push, pop, home, tab, setTab }),
@@ -73,7 +78,7 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   const sheet = !!route && SHEETS.includes(route.kind);
   return (
     <AppContext.Provider value={ctx}>
-      <main className={sheet ? "ios-page" : "ios-page has-tabs"}>
+      <main ref={page} className={sheet ? "ios-page" : "ios-page has-tabs"}>
         {!me && !meError ? <Loading /> : null}
         {me ? (route ? <RouteView key={stack.length} route={route} /> : <TabView tab={tab} />) : null}
       </main>
@@ -149,5 +154,9 @@ function RouteView({ route }: { route: Route }) {
       return <MonthScreen period={route.period} />;
     case "share":
       return <ShareScreen />;
+    case "newShare":
+      return <NewShareScreen />;
+    case "report":
+      return <ReportScreen sample={route.sample} />;
   }
 }

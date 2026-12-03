@@ -1,5 +1,20 @@
 # Handoff: fix the design issues of the web app (`/app`)
 
+## Update 2026-12-03 (second pass)
+
+Done on this branch since the notes below:
+
+- The page is its own scroller (`.ios-page`). Pinned actions render through a portal into `.bar-host`, outside it, and the page fades out under the tab bar and the main button with a CSS mask (`--pinned`). The mask paints nothing, so the glow stays untouched (gap 5). The pinned submit of a question step names its form (`form=`), since it now sits outside it.
+- Received invite is a sheet like iOS; "Compartir mi puntaje" opens a sheet (name, then consent with "Acepto", then "Enlace listo"); "Enlaces" lists the links.
+- "Lo que ve el banco" pushes the person's own report inside the app (route `report`; the sample with `sample: true`), tab bar visible.
+- Puntaje has the trend chart (`score-chart.tsx`, from `score.mine` `history`, third month on, two points or more) and the 32 rhythm between sections.
+- Payment day is a scroll-snap wheel (`Wheel` in `ui.tsx`, `--wheel-row-height`).
+- Server errors show on the step whose answer caused them (`Question.errors`, `useAction().code`), and the flow goes back there.
+- Rental detail, charge detail, Historial month, receipt and payment sheet wording and order follow iOS ("Por mes", month titles, "Renta de noviembre", receipt lines, grouped payment lines centered in the room left).
+- Late dot stays on the first line when the detail wraps; 24 between lists, 8 above a list footer.
+
+Still open: the tab bar question (kept as iOS: hidden on payment and question sheets, visible everywhere else), the welcome copy for uninvited visitors, and a check of every screen against real demo data once the sign-in code limit is lifted.
+
 Written 2026-12-03 for the next agent. Read this whole file before editing.
 
 ## The job

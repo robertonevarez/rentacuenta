@@ -263,6 +263,7 @@ body:has(.ios),
   --bar-width: min(calc(100vw - 2 * var(--space-6)), var(--sample-max-width));
   --bar-height: 8px;
   --nav-button-size: 44px;
+  --wheel-row-height: 44px;
   --radius-field: 26px;
   --type-tab-size: 1.375rem;
   --type-caption-size: 0.6875rem;

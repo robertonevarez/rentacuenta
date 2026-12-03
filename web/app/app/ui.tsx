@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { SketchIcon, type IconName } from "../_components/sketch-icon";
 import { StatusText, type StatusTone } from "../_components/status-text";
 import { RpcError } from "@/lib/rpc";
@@ -38,7 +39,7 @@ export function Screen({ title, lead, back = false, trailing, children }: { titl
 /** A full sheet: the close button at the top trailing edge, an optional inline title, no tab bar. */
 export function Sheet({ title, onBack, onClose, children }: { title?: string; onBack?: () => void; onClose?: () => void; children: ReactNode }) {
   return (
-    <section>
+    <section className="sheet">
       <div className="nav-bar">
         {onBack ? <IconButton icon="chevron-right" className="back" label="Atrás" onClick={onBack} /> : <span className="nav-spacer" />}
         <p className="nav-inline">{title}</p>
@@ -49,14 +50,19 @@ export function Sheet({ title, onBack, onClose, children }: { title?: string; on
   );
 }
 
+/** Where pinned actions render: outside the scrolling page, so the page's fade never dims them. */
+export const BarHostContext = createContext<HTMLElement | null>(null);
+
 /** The pinned action of a screen. */
 export function BottomBar({ children }: { children: ReactNode }) {
-  return <div className="bottom-bar">{children}</div>;
+  const host = useContext(BarHostContext);
+  const bar = <div className="bottom-bar">{children}</div>;
+  return host ? createPortal(bar, host) : bar;
 }
 
-export function Primary({ children, onClick, disabled, type = "button" }: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" }) {
+export function Primary({ children, onClick, disabled, type = "button", form }: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; form?: string }) {
   return (
-    <button type={type} className="button primary" onClick={onClick} disabled={disabled}>
+    <button type={type} form={form} className="button primary" onClick={onClick} disabled={disabled}>
       {children}
     </button>
   );
@@ -262,20 +268,23 @@ export function StatusRow({ title, status, tone, detail }: { title: string; stat
 export function useAction() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   async function run(work: () => Promise<unknown>): Promise<boolean> {
     setWorking(true);
     setError(null);
+    setCode(null);
     try {
       await work();
       return true;
     } catch (e) {
       setError(appErrorMessage(e));
+      setCode(e instanceof RpcError ? e.code : null);
       return false;
     } finally {
       setWorking(false);
     }
   }
-  return { working, error, setError, run };
+  return { working, error, code, setError, run };
 }
 
 /** Copies a link to the clipboard and says so, as a text button in a list. */
@@ -387,6 +396,69 @@ export function Options({ value, onChange, options }: { value: string; onChange:
   );
 }
 
+/**
+ * A wheel of numbers, like the iOS picker: the rows scroll and snap, the one in the middle band is the
+ * value. Arrow keys, Home/End and a tap on a row also choose. Reads as a listbox.
+ */
+export function Wheel({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const rowHeight = () => (ref.current?.querySelector<HTMLElement>(".wheel-row")?.offsetHeight ?? 0) || 1;
+
+  // Start on the value; later changes from keys or taps scroll there smoothly.
+  useEffect(() => {
+    const el = ref.current;
+    if (el) el.scrollTop = index * rowHeight();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => {
+    if (settle.current) clearTimeout(settle.current);
+  }, []);
+
+  function go(next: number) {
+    const i = Math.min(options.length - 1, Math.max(0, next));
+    onChange(options[i].value);
+    ref.current?.scrollTo({ top: i * rowHeight(), behavior: "smooth" });
+  }
+
+  return (
+    <div className="wheel">
+      <div
+        ref={ref}
+        className="wheel-scroll"
+        role="listbox"
+        tabIndex={0}
+        aria-label={label}
+        aria-activedescendant={`${uid}-${index}`}
+        onScroll={() => {
+          if (settle.current) clearTimeout(settle.current);
+          settle.current = setTimeout(() => {
+            const el = ref.current;
+            if (!el) return;
+            const i = Math.min(options.length - 1, Math.max(0, Math.round(el.scrollTop / rowHeight())));
+            if (options[i].value !== value) onChange(options[i].value);
+          }, 80);
+        }}
+        onKeyDown={(e) => {
+          const moves: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: options.length - 1, PageDown: index + 5, PageUp: index - 5 };
+          if (e.key in moves) {
+            e.preventDefault();
+            go(moves[e.key]);
+          }
+        }}
+      >
+        {options.map((o, i) => (
+          <div key={o.value} id={`${uid}-${i}`} role="option" aria-selected={i === index} className="wheel-row" onClick={() => go(i)}>
+            {o.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export type Question = {
   id: string;
   title: string;
@@ -394,12 +466,17 @@ export type Question = {
   field: ReactNode;
   footer?: ReactNode;
   valid: boolean;
+  /** Server error codes about this step's answer: such an error shows here, and the flow returns to it. */
+  errors?: string[];
 };
 
 /** QuestionStep: a centered question, its one input, help or errors under it, and the one action pinned at the bottom. */
 export function QuestionStep({ question, action, working, error, onSubmit, children }: { question: Question; action: string; working?: boolean; error?: string | null; onSubmit: () => void; children?: ReactNode }) {
+  // The button is pinned outside the page, so it names its form.
+  const id = useId();
   return (
     <form
+      id={id}
       onSubmit={(e) => {
         e.preventDefault();
         if (question.valid && !working) onSubmit();
@@ -415,7 +492,7 @@ export function QuestionStep({ question, action, working, error, onSubmit, child
         <ErrorLine message={error ?? null} />
       </div>
       <BottomBar>
-        <Primary type="submit" disabled={!question.valid || working}>
+        <Primary type="submit" form={id} disabled={!question.valid || working}>
           {working ? "Guardando…" : action}
         </Primary>
         {children}
@@ -424,16 +501,25 @@ export function QuestionStep({ question, action, working, error, onSubmit, child
   );
 }
 
-/** One screen per question, in a sheet. Back returns to the previous question with its answer kept. */
-export function QuestionFlow({ questions, action, working, error, onFinish, onClose }: { questions: Question[]; action: string; working?: boolean; error?: string | null; onFinish: () => void; onClose?: () => void }) {
+/** One screen per question, in a sheet. Back returns to the previous question with its answer kept. A server error shows on the step whose answer caused it (the flow goes back there), otherwise on the last. */
+export function QuestionFlow({ questions, action, working, error, errorCode, onFinish, onClose }: { questions: Question[]; action: string; working?: boolean; error?: string | null; errorCode?: string | null; onFinish: () => void; onClose?: () => void }) {
   const { pop } = useApp();
   const [index, setIndex] = useState(0);
   const at = Math.min(index, questions.length - 1);
   const question = questions[at];
   const last = at === questions.length - 1;
+  const owner = errorCode ? questions.findIndex((q) => q.errors?.includes(errorCode)) : -1;
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    // Go back to the step that owns a new error, once per error.
+    const key = error && owner >= 0 ? `${errorCode}:${error}` : null;
+    if (key && shown.current !== key) setIndex(owner);
+    shown.current = key;
+  }, [error, errorCode, owner]);
+  const stepError = owner >= 0 ? (at === owner ? error : null) : last ? error : null;
   return (
     <Sheet onBack={at > 0 ? () => setIndex(at - 1) : undefined} onClose={onClose ?? pop}>
-      <QuestionStep key={question.id} question={question} action={last ? action : "Continuar"} working={working} error={last ? error : null} onSubmit={last ? onFinish : () => setIndex(at + 1)} />
+      <QuestionStep key={question.id} question={question} action={last ? action : "Continuar"} working={working} error={stepError ?? null} onSubmit={last ? onFinish : () => setIndex(at + 1)} />
     </Sheet>
   );
 }

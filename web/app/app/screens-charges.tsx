@@ -4,21 +4,28 @@ import { useState } from "react";
 import type { ChargeDetail, ChargeHistory, ChargeRow, ChargesPage } from "@/lib/app-types";
 import { ledgerLine, segmentsOf, splitCobros } from "@/lib/app-ledger";
 import { isDate, pesosToCentavos } from "@/lib/app-validation";
-import { formatLongPeriod, formatMoney } from "@/lib/format";
+import { formatLongPeriod, formatMoney, monthName } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
 import { ActionRow, BottomBar, CollectedSummary, ErrorLine, Help, Input, LeadingHeader, LedgerRow, LoadError, Loading, NavRow, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, SectionTitle, useAction } from "./ui";
 
+/** The payment header's line: "Renta de noviembre" or the extra's name. */
 export function chargeTitle(row: Pick<ChargeRow, "kind" | "label" | "period">): string {
-  return row.kind === "extra" ? (row.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(row.period)}`;
+  return row.kind === "extra" ? (row.label ?? "Otro cobro") : `Renta de ${monthName(row.period)}`;
+}
+
+/** "Noviembre 2026". */
+export function monthTitle(period: string): string {
+  const name = formatLongPeriod(period);
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** A list of a landlord's charges as ledger rows: name, amount, and one quiet detail line. */
-export function ChargeList({ rows }: { rows: ChargeRow[] }) {
+export function ChargeList({ rows, showMonth = true }: { rows: ChargeRow[]; showMonth?: boolean }) {
   const { push, today } = useApp();
   return (
     <Rows>
       {rows.map((row) => {
-        const line = ledgerLine(row, today, row.unitLabel);
+        const line = ledgerLine(row, today, row.unitLabel, showMonth);
         return (
           <LedgerRow
             key={row._id}
@@ -63,7 +70,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
   const sheet = { kind: "pay", by: "landlord", chargeId, title: `${title} · ${charge.unitLabel}`, amountCentavos: charge.amountCentavos, who: `De ${charge.tenantName}` } as const;
 
   return (
-    <Screen title={title} lead={`${charge.tenantName} · ${charge.unitLabel}`} back>
+    <Screen title={charge.kind === "extra" ? title : monthTitle(charge.period)} lead={`${charge.tenantName} · ${charge.unitLabel}`} back>
       <RentDueSummary title={charge.kind === "extra" ? (charge.label ?? "Otro cobro") : "Renta"} amount={formatMoney(charge.amountCentavos)} status={line.text.charAt(0).toUpperCase() + line.text.slice(1)} late={line.late} paid={paid} />
       {!canCollect && !paid ? <Help>Esta renta ya no está activa.</Help> : null}
       <Rows>
@@ -103,13 +110,14 @@ export function DeclareScreen({ chargeId }: { chargeId: string }) {
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState("efectivo");
   const [note, setNote] = useState("");
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   const valid = isDate(date) && date <= today;
   return (
     <QuestionFlow
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (await run(() => api("declared:declare", { chargeId, paidDate: date, method, ...(note.trim() ? { note: note.trim() } : {}) }))) pop();
       }}
@@ -138,13 +146,14 @@ export function ExtraScreen({ leaseId }: { leaseId: string }) {
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState(today);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   const centavos = pesosToCentavos(amount);
   return (
     <QuestionFlow
       action="Crear cobro"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (centavos === null) return;
         if (await run(() => api("charges:createExtra", { leaseId, category, amountCentavos: centavos, dueDate, ...(category === "other" ? { label: label.trim() } : {}) }))) pop();
@@ -152,7 +161,7 @@ export function ExtraScreen({ leaseId }: { leaseId: string }) {
       questions={[
         { id: "category", title: "¿Qué vas a cobrar?", message: "Es aparte de la renta y no cuenta para el puntaje.", valid: true, field: <Options value={category} onChange={setCategory} options={CATEGORIES} /> },
         ...(category === "other" ? [{ id: "label", title: "¿Cómo se llama el cobro?", message: "Por ejemplo, Pintura o Llaves.", valid: label.trim().length > 0, field: <Input label="Nombre del cobro" value={label} onChange={setLabel} maxLength={40} autoFocus /> }] : []),
-        { id: "amount", title: "¿Cuánto es?", message: "En pesos.", valid: centavos !== null, field: <Input label="Monto" value={amount} onChange={setAmount} inputMode="decimal" placeholder="1500" autoFocus /> },
+        { id: "amount", title: "¿Cuánto es?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Monto" value={amount} onChange={setAmount} inputMode="decimal" placeholder="1500" autoFocus /> },
         { id: "due", title: "¿Para cuándo?", message: "Tiene 3 días de tolerancia, como la renta.", valid: isDate(dueDate), field: <Input label="Fecha límite" type="date" value={dueDate} onChange={setDueDate} /> },
       ]}
     />
@@ -197,9 +206,8 @@ export function HistorialSections() {
 /** One Historial month: the same ledger as Cobros, without the earlier months' unpaid charges. */
 export function MonthScreen({ period }: { period: string }) {
   const { data, error } = useQuery<ChargesPage>("charges:listForLandlordMonth", { period });
-  const name = formatLongPeriod(period);
   return (
-    <Screen title={name.charAt(0).toUpperCase() + name.slice(1)} back>
+    <Screen title={monthTitle(period)} back>
       {!data ? error ? <LoadError error={error} /> : <Loading /> : data.rows.length === 0 ? (
         <LeadingHeader title="Sin cobros" message="Ese mes no tuvo cobros." />
       ) : (
@@ -220,19 +228,19 @@ export function MonthLedger({ rows, overdue = [], label }: { rows: ChargeRow[]; 
       {sections.due.length > 0 ? (
         <>
           <SectionTitle>{label === undefined ? "Sin pagar" : "Por cobrar"}</SectionTitle>
-          <ChargeList rows={sections.due} />
+          <ChargeList rows={sections.due} showMonth={label !== undefined} />
         </>
       ) : null}
       {sections.paid.length > 0 ? (
         <>
           <SectionTitle>Pagado</SectionTitle>
-          <ChargeList rows={sections.paid} />
+          <ChargeList rows={sections.paid} showMonth={label !== undefined} />
         </>
       ) : null}
       {sections.upcoming.length > 0 ? (
         <>
           <SectionTitle>Próximas</SectionTitle>
-          <ChargeList rows={sections.upcoming} />
+          <ChargeList rows={sections.upcoming} showMonth={label !== undefined} />
         </>
       ) : null}
     </>

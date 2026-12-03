@@ -5,7 +5,7 @@ import type { BankAccount, SentInvite } from "@/lib/app-types";
 import { clabeProblem, displayPhone, maskClabe } from "@/lib/app-validation";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
-import { ActionRow, ErrorLine, Help, Input, LedgerRow, LoadError, Loading, NavRow, Options, QuestionFlow, Rows, Screen, SectionTitle, StatusRow, useAction } from "./ui";
+import { ActionRow, ErrorLine, Help, Input, LedgerRow, LoadError, Loading, Options, QuestionFlow, Rows, Screen, SectionTitle, StatusRow, useAction } from "./ui";
 
 const BANK_LABEL: Record<string, { text: string; tone: "paid" | "pending" | "late" }> = {
   ACTIVE: { text: "Activa", tone: "paid" },
@@ -36,7 +36,7 @@ export function Cuenta() {
         <LedgerRow name={me.user.name} detail={displayPhone(me.user.phone)} />
       </Rows>
       <Rows>
-        {me.sentInvitesTotal > 0 ? <NavRow label="Invitaciones enviadas" onClick={() => push({ kind: "sentInvites" })} /> : null}
+        {me.sentInvitesTotal > 0 ? <LedgerRow avatar={false} name="Invitaciones enviadas" detail="Las invitaciones que mandaste a tu arrendador" onClick={() => push({ kind: "sentInvites" })} /> : null}
         <ActionRow label="Invitar a mi arrendador" onClick={() => push({ kind: "inviteLandlord" })} />
       </Rows>
       {me.isLandlord || (accounts?.length ?? 0) > 0 ? (
@@ -79,13 +79,14 @@ export function NewBankScreen() {
   const [holderName, setHolderName] = useState(me?.user.name ?? "");
   const [entity, setEntity] = useState("PERSON");
   const [alias, setAlias] = useState("Cuenta de rentas");
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   const problem = clabeProblem(clabe);
   return (
     <QuestionFlow
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (await run(() => api("bankAccounts:register", { alias: alias.trim(), holderName: holderName.trim(), clabe: clabe.replace(/\s/g, ""), entity }))) pop();
       }}
@@ -93,6 +94,7 @@ export function NewBankScreen() {
         {
           id: "clabe",
           title: "¿Cuál es tu CLABE?",
+          errors: ["CLABE_INVALIDA", "CLABE_REPETIDA", "CUENTA_NO_VALIDA", "CLABE_DE_PRUEBA"],
           message: "La renta llega directo a esta cuenta. Nunca tocamos tu dinero.",
           valid: problem === null,
           field: <Input label="CLABE" value={clabe} onChange={(v) => setClabe(v.replace(/[^\d\s]/g, "").slice(0, 22))} inputMode="numeric" placeholder="CLABE de 18 dígitos" autoFocus />,

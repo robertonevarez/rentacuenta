@@ -6,10 +6,12 @@ import { type Mode, baseFor, loadMode, loadToken, saveMode, saveToken } from "@/
 import { call } from "@/lib/rpc";
 import { Auth } from "./auth";
 import { Shell } from "./shell";
+import { BarHostContext } from "./ui";
 
 /** `/app`: the signed-in app. Reads the saved mode and session in the browser, then shows sign-in or the app. */
 export function AppRoot() {
   const [state, setState] = useState<{ mode: Mode; token: string | null } | null>(null);
+  const [barHost, setBarHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const first = setTimeout(() => {
@@ -45,11 +47,15 @@ export function AppRoot() {
   if (!state) return <PageLoading />;
   return (
     <div className="ios">
-      {state.token ? (
-        <Shell key={`${state.mode}:${state.token}`} mode={state.mode} token={state.token} onSignOut={signOut} />
-      ) : (
-        <Auth mode={state.mode} onSignedIn={signedIn} onMode={chooseMode} />
-      )}
+      <BarHostContext.Provider value={barHost}>
+        {state.token ? (
+          <Shell key={`${state.mode}:${state.token}`} mode={state.mode} token={state.token} onSignOut={signOut} />
+        ) : (
+          <Auth mode={state.mode} onSignedIn={signedIn} onMode={chooseMode} />
+        )}
+      </BarHostContext.Provider>
+      {/* Pinned actions render here, outside the scrolling page. */}
+      <div ref={setBarHost} className="bar-host" />
     </div>
   );
 }

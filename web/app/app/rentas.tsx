@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BankAccount, LeaseCharge, LeaseItem, ReceivedInvite, TenantItem, TenantLink, TenantRental, UnitItem } from "@/lib/app-types";
 import { ledgerLine } from "@/lib/app-ledger";
 import { isDate, isValidPhone, maskClabe, normalizePhone, pesosToCentavos, displayPhone } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney, formatShortDate, monthName } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
+import { monthTitle } from "./screens-charges";
 import { SketchIcon, type IconName } from "../_components/sketch-icon";
-import { ActionRow, BottomBar, ChoiceRow, CopyRow, ErrorLine, Help, IconButton, Input, LeadingHeader, LedgerRow, LoadError, Loading, MonthStrip, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, Secondary, SectionTitle, Sheet, TextTabs, ValueRow, useAction, type Question } from "./ui";
+import { ActionRow, BottomBar, ChoiceRow, CopyRow, ErrorLine, Help, IconButton, Input, LeadingHeader, LedgerRow, LoadError, Loading, MonthStrip, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, Secondary, SectionTitle, Sheet, TextTabs, ValueRow, Wheel, useAction, type Question } from "./ui";
 
 const usable = (a: BankAccount) => a.status !== "REGISTER_FAILED" && a.status !== "ERROR";
 
@@ -147,19 +148,22 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
   const next = unpaid[0];
   const recent = rentCharges.slice(0, 12);
   const paidCount = recent.filter((c) => c.status === "paid").length;
-  const nextLine = next ? ledgerLine(next, today) : null;
+  const nextLine = next ? ledgerLine(next, today, undefined, false) : null;
   const unitLabel = paying ? rental!.unitLabel : lease!.unitLabel;
   const personName = paying ? rental!.landlordName : lease!.tenantName;
   const sheet = (c: LeaseCharge) =>
-    ({ kind: "pay", by: paying ? "tenant" : "landlord", chargeId: c._id, title: `${c.kind === "extra" ? (c.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(c.period)}`} · ${unitLabel}`, amountCentavos: c.amountCentavos, who: paying ? `Para ${personName}` : `De ${personName}` }) as const;
+    ({ kind: "pay", by: paying ? "tenant" : "landlord", chargeId: c._id, title: `${c.kind === "extra" ? (c.label ?? "Otro cobro") : `Renta de ${monthName(c.period)}`} · ${unitLabel}`, amountCentavos: c.amountCentavos, who: paying ? `Para ${personName}` : `De ${personName}` }) as const;
   const open = (c: LeaseCharge) => (paying ? (c.status === "paid" ? () => push({ kind: "receipt", chargeId: c._id }) : c.payable ? () => push(sheet(c)) : undefined) : () => push({ kind: "charge", chargeId: c._id }));
-  const rows = (list: LeaseCharge[], withMonth: boolean) => (
+  const rows = (list: LeaseCharge[], withMonth: boolean, extra?: ReactNode) => (
     <Rows>
       {list.map((c) => {
         const line = ledgerLine({ ...c, kind: "rent" }, today, undefined, false);
         const name = c.kind === "extra" ? (c.label ?? "Otro cobro") : formatLongPeriod(c.period);
-        return <LedgerRow key={c._id} avatar={false} name={withMonth ? name.charAt(0).toUpperCase() + name.slice(1) : name} detail={line.text} late={line.late} paid={c.status === "paid"} amount={formatMoney(c.amountCentavos)} onClick={open(c)} />;
+        // As iOS: "Pagado el 2 nov" (· sin CoDi), else the due line.
+        const detail = c.status === "paid" && c.paidDate ? `Pagado el ${formatShortDate(c.paidDate)}${c.paidVia === "declared" ? " · sin CoDi" : ""}` : line.text.charAt(0).toUpperCase() + line.text.slice(1);
+        return <LedgerRow key={c._id} avatar={false} name={withMonth ? name.charAt(0).toUpperCase() + name.slice(1) : name} detail={detail} late={line.late} paid={c.status === "paid"} amount={formatMoney(c.amountCentavos)} onClick={open(c)} />;
       })}
+      {extra}
     </Rows>
   );
 
@@ -178,7 +182,13 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
         <>
           {isActive && next ? (
             <>
-              <RentDueSummary title={paying ? "Por pagar" : "Por cobrar"} amount={formatMoney(next.amountCentavos)} status={nextLine?.text ?? ""} late={nextLine?.late} />
+              <RentDueSummary
+                title={paying ? "Por pagar" : "Por cobrar"}
+                amount={formatMoney(next.amountCentavos)}
+                status={nextLine ? nextLine.text.charAt(0).toUpperCase() + nextLine.text.slice(1) : ""}
+                detail={monthTitle(next.period)}
+                late={nextLine?.late}
+              />
               <BottomBar>
                 <Primary onClick={() => push(sheet(next))}>{paying ? "Pagar" : "Cobrar ahora"}</Primary>
               </BottomBar>
@@ -194,17 +204,17 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
           {extras.length > 0 || (isActive && !paying) ? (
             <>
               <SectionTitle>Otros cobros</SectionTitle>
-              {extras.length > 0 ? rows(extras, false) : null}
-              {isActive && !paying ? (
-                <Rows>
-                  <ActionRow label="Nuevo cobro" onClick={() => push({ kind: "extra", leaseId })} />
-                </Rows>
-              ) : null}
+              {rows(extras, false, isActive && !paying ? <ActionRow label="Nuevo cobro" onClick={() => push({ kind: "extra", leaseId })} /> : null)}
+              {paying ? (
+                extras.some((c) => c.status !== "paid" && c.payable) ? <Help>Toca un cobro para pagarlo con CoDi.</Help> : null
+              ) : (
+                <Help>Depósito, agua, luz u otro pago aparte de la renta. No cuenta para el puntaje de tu inquilino.</Help>
+              )}
             </>
           ) : null}
-          <SectionTitle>Pagos</SectionTitle>
+          <SectionTitle>Por mes</SectionTitle>
           {rentCharges.length === 0 ? <Help>Todavía no hay cobros.</Help> : rows(rentCharges, true)}
-          <Help>{paying ? "Toca un mes pagado con CoDi para ver su recibo." : "Toca un mes para ver su cobro."}</Help>
+          {paying && rentCharges.some((c) => c.status === "paid" && c.paidVia !== "declared") ? <Help>Toca un mes pagado con CoDi para ver su recibo.</Help> : null}
         </>
       ) : paying ? (
         <Rows>
@@ -267,12 +277,13 @@ export function NewUnitScreen() {
   const { api, pop } = useApp();
   const [label, setLabel] = useState("");
   const [address, setAddress] = useState("");
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   return (
     <QuestionFlow
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (await run(() => api("units:create", { label: label.trim(), ...(address.trim() ? { address: address.trim() } : {}) }))) pop();
       }}
@@ -288,18 +299,19 @@ export function NewTenantScreen() {
   const { api, pop } = useApp();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   return (
     <QuestionFlow
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (await run(() => api("tenants:create", { name: name.trim(), phone: normalizePhone(phone) }))) pop();
       }}
       questions={[
         { id: "name", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: name.trim().length >= 2, field: <Input label="Nombre y apellidos" value={name} onChange={setName} maxLength={80} placeholder="Nombre y apellidos" autoFocus /> },
-        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
+        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
       ]}
     />
   );
@@ -308,15 +320,7 @@ export function NewTenantScreen() {
 const DAYS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `Día ${i + 1}` }));
 
 function DaySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <select className="field-input" aria-label="Día de pago" value={value} onChange={(e) => onChange(e.target.value)}>
-      {DAYS.map((d) => (
-        <option key={d.value} value={d.value}>
-          {d.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <Wheel label="Día de pago" value={value} onChange={onChange} options={DAYS} />;
 }
 
 /** The rental starts today, unless this month's pay day has passed: then on the 1st of next month. */
@@ -347,7 +351,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   const [made, setMade] = useState<{ unit?: { label: string; id: string }; tenant?: { key: string; id: string } }>({});
   // Fixed once loaded, so the questions don't change while saving.
   const [first, setFirst] = useState<{ units: UnitItem[]; tenants: TenantItem[] } | null>(null);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   if (!first && units && tenants) setFirst({ units: units.filter((u) => !u.archivedAt && !u.activeLeaseId), tenants });
   if (!first || !accounts) {
     return (
@@ -379,7 +383,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
 
   const questions: Question[] = [];
   if (first.units.length > 0) {
-    questions.push({ id: "unit", title: "¿Qué propiedad?", valid: !!unitId, field: <Options value={unitId} onChange={setUnitId} options={[...first.units.map((u) => ({ value: u._id, label: u.label })), { value: "new", label: "Otra propiedad" }]} /> });
+    questions.push({ id: "unit", title: "¿Qué propiedad?", errors: ["UNIDAD_OCUPADA"], valid: !!unitId, field: <Options value={unitId} onChange={setUnitId} options={[...first.units.map((u) => ({ value: u._id, label: u.label })), { value: "new", label: "Otra propiedad" }]} /> });
   }
   if (newUnit) {
     questions.push({ id: "unitLabel", title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", valid: unitLabel.trim().length > 0, field: <Input label="Propiedad" value={unitLabel} onChange={setUnitLabel} maxLength={60} placeholder="Nombre de la propiedad" autoFocus /> });
@@ -389,9 +393,9 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   }
   if (newTenant) {
     questions.push({ id: "tenantName", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: tenantName.trim().length >= 2, field: <Input label="Nombre y apellidos" value={tenantName} onChange={setTenantName} maxLength={80} placeholder="Nombre y apellidos" autoFocus /> });
-    questions.push({ id: "tenantPhone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", valid: isValidPhone(tenantPhone), field: <Input label="Celular" value={tenantPhone} onChange={setTenantPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> });
+    questions.push({ id: "tenantPhone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(tenantPhone), field: <Input label="Celular" value={tenantPhone} onChange={setTenantPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> });
   }
-  questions.push({ id: "rent", title: "¿Cuánto paga al mes?", message: "En pesos.", valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" placeholder="12500" autoFocus />, footer: centavos !== null ? <Help>Cobrarás {formatMoney(centavos)} cada mes.</Help> : null });
+  questions.push({ id: "rent", title: "¿Cuánto paga al mes?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" placeholder="12500" autoFocus />, footer: centavos !== null ? <Help>Cobrarás {formatMoney(centavos)} cada mes.</Help> : null });
   questions.push({
     id: "dueDay",
     title: "¿Qué día paga?",
@@ -405,7 +409,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
     ),
   });
   if (good.length > 1) {
-    questions.push({ id: "account", title: "¿A qué cuenta llega la renta?", valid: !!account, field: <Options value={bankAccountId} onChange={setBankAccountId} options={good.map((a) => ({ value: a._id, label: accountLabel(a) }))} /> });
+    questions.push({ id: "account", title: "¿A qué cuenta llega la renta?", errors: ["CUENTA_NO_VALIDA"], valid: !!account, field: <Options value={bankAccountId} onChange={setBankAccountId} options={good.map((a) => ({ value: a._id, label: accountLabel(a) }))} /> });
   }
 
   async function save() {
@@ -434,7 +438,8 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
     if (ok) pop();
   }
 
-  return <QuestionFlow questions={questions} action="Crear renta" working={working} error={error} onFinish={save} />;
+  return <QuestionFlow questions={questions} action="Crear renta" working={working} error={error}
+      errorCode={code} onFinish={save} />;
 }
 
 export function EditLeaseScreen({ leaseId }: { leaseId: string }) {
@@ -456,15 +461,15 @@ function EditLeaseForm({ lease, accounts, onDone, api }: { lease: LeaseItem; acc
   const [rent, setRent] = useState(String(lease.rentCentavos / 100));
   const [dueDay, setDueDay] = useState(String(lease.dueDay));
   const [bankAccountId, setBankAccountId] = useState(lease.bankAccountId);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   const centavos = pesosToCentavos(rent);
   const day = Number(dueDay);
   const questions: Question[] = [
-    { id: "rent", title: "¿Cuánto paga al mes?", message: "En pesos.", valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" autoFocus />, footer: centavos !== null ? <Help>Cobrarás {formatMoney(centavos)} cada mes.</Help> : null },
+    { id: "rent", title: "¿Cuánto paga al mes?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" autoFocus />, footer: centavos !== null ? <Help>Cobrarás {formatMoney(centavos)} cada mes.</Help> : null },
     { id: "dueDay", title: "¿Qué día paga?", message: "Tiene 3 días de tolerancia. Si el mes es más corto, vence el último día.", valid: true, field: <DaySelect value={dueDay} onChange={setDueDay} />, footer: <Help>El cobro de este mes se ajusta mientras siga sin pagar.</Help> },
   ];
   if (accounts.length > 1) {
-    questions.push({ id: "account", title: "¿A qué cuenta llega la renta?", valid: true, field: <Options value={bankAccountId} onChange={setBankAccountId} options={accounts.map((a) => ({ value: a._id, label: accountLabel(a) }))} /> });
+    questions.push({ id: "account", title: "¿A qué cuenta llega la renta?", errors: ["CUENTA_NO_VALIDA"], valid: true, field: <Options value={bankAccountId} onChange={setBankAccountId} options={accounts.map((a) => ({ value: a._id, label: accountLabel(a) }))} /> });
   }
   return (
     <QuestionFlow
@@ -472,6 +477,7 @@ function EditLeaseForm({ lease, accounts, onDone, api }: { lease: LeaseItem; acc
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (centavos === null) return;
         const changes: Record<string, unknown> = {};
@@ -490,7 +496,7 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
   const tenant = tenants?.find((t) => t._id === tenantId);
   const [name, setName] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   if (!tenant) {
     return (
       <Sheet onClose={pop}>
@@ -505,6 +511,7 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
       action="Guardar"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         const changes: Record<string, unknown> = {};
         if (nameValue.trim() !== tenant.name) changes.name = nameValue.trim();
@@ -513,7 +520,7 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
       }}
       questions={[
         { id: "name", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: nameValue.trim().length >= 2, field: <Input label="Nombre y apellidos" value={nameValue} onChange={setName} maxLength={80} autoFocus /> },
-        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", valid: isValidPhone(phoneValue), field: <Input label="Celular" value={phoneValue} onChange={setPhone} inputMode="tel" autoFocus />, footer: tenant.hasAccount ? <Help>Ya tiene cuenta: cambiar el celular no cambia su cuenta.</Help> : null },
+        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phoneValue), field: <Input label="Celular" value={phoneValue} onChange={setPhone} inputMode="tel" autoFocus />, footer: tenant.hasAccount ? <Help>Ya tiene cuenta: cambiar el celular no cambia su cuenta.</Help> : null },
       ]}
     />
   );
@@ -523,12 +530,13 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
 export function EndLeaseScreen({ leaseId }: { leaseId: string }) {
   const { api, home, today } = useApp();
   const [endDate, setEndDate] = useState(today);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   return (
     <QuestionFlow
       action="Terminar renta"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={async () => {
         if (await run(() => api("leases:end", { leaseId, endDate }))) home();
       }}
@@ -556,7 +564,7 @@ export function InviteLandlordScreen() {
   const [dueDay, setDueDay] = useState("1");
   const [startDate, setStartDate] = useState(today);
   const [created, setCreated] = useState<{ url: string } | null>(null);
-  const { working, error, run } = useAction();
+  const { working, error, code, run } = useAction();
   const centavos = pesosToCentavos(rent);
   const day = Number(dueDay);
   if (created) {
@@ -581,6 +589,7 @@ export function InviteLandlordScreen() {
       action="Crear invitación"
       working={working}
       error={error}
+      errorCode={code}
       onFinish={() => {
         if (centavos === null) return;
         void run(async () => {
@@ -597,10 +606,10 @@ export function InviteLandlordScreen() {
         });
       }}
       questions={[
-        { id: "phone", title: "¿Cuál es el celular de tu arrendador?", message: "Con este celular tu arrendador entra y acepta tu invitación.", valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
+        { id: "phone", title: "¿Cuál es el celular de tu arrendador?", message: "Con este celular tu arrendador entra y acepta tu invitación.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
         { id: "name", title: "¿Cómo se llama tu arrendador?", message: "Opcional.", valid: true, field: <Input label="Nombre" value={name} onChange={setName} maxLength={80} placeholder="Nombre y apellidos" autoFocus /> },
         { id: "unit", title: "¿Cómo se llama la propiedad?", message: "Por ejemplo, Depto 3 o Casa Coyoacán.", valid: unitLabel.trim().length > 0, field: <Input label="Propiedad" value={unitLabel} onChange={setUnitLabel} maxLength={60} placeholder="Nombre de la propiedad" autoFocus /> },
-        { id: "rent", title: "¿Cuánto pagas al mes?", message: "En pesos.", valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" placeholder="12500" autoFocus />, footer: centavos !== null ? <Help>Pagarás {formatMoney(centavos)} cada mes.</Help> : null },
+        { id: "rent", title: "¿Cuánto pagas al mes?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" placeholder="12500" autoFocus />, footer: centavos !== null ? <Help>Pagarás {formatMoney(centavos)} cada mes.</Help> : null },
         { id: "dueDay", title: "¿Qué día pagas?", message: "Tienes 3 días de tolerancia.", valid: true, field: <DaySelect value={dueDay} onChange={setDueDay} /> },
         { id: "startDate", title: "¿Desde cuándo corre tu renta?", valid: isDate(startDate), field: <Input label="Fecha de inicio" type="date" value={startDate} onChange={setStartDate} /> },
       ]}
@@ -617,12 +626,28 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
   const accept = useAction();
   const decline = useAction();
   const invite = invites?.find((i) => i._id === inviteId);
-  if (!invites || !accounts) return <Screen title="Invitación" back>{error ? <LoadError error={error} /> : <Loading />}</Screen>;
-  if (!invite) return <Screen title="Invitación" lead="Esta invitación ya no está disponible." back>{null}</Screen>;
+  if (!invites || !accounts) {
+    return (
+      <Sheet title="Invitación" onClose={pop}>
+        {error ? <LoadError error={error} /> : <Loading />}
+      </Sheet>
+    );
+  }
+  if (!invite) {
+    return (
+      <Sheet title="Invitación" onClose={pop}>
+        <LeadingHeader title="Invitación no disponible" message="Esta invitación ya no está disponible." />
+      </Sheet>
+    );
+  }
   const good = accounts.filter(usable);
   const bankAccountId = chosen || (good.length === 1 ? good[0]._id : "");
   return (
-    <Screen title={invite.fromName} lead="Quiere pagarte con CoDi" back>
+    <Sheet title="Invitación" onClose={pop}>
+      <div className="question-head">
+        <h1>{invite.fromName}</h1>
+        <p>Quiere pagarte la renta con CoDi.</p>
+      </div>
       <Rows>
         <ValueRow label="Propiedad" value={invite.unitLabel} />
         <ValueRow label="Renta" value={formatMoney(invite.rentCentavos)} />
@@ -662,6 +687,6 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
           Rechazar
         </Secondary>
       </BottomBar>
-    </Screen>
+    </Sheet>
   );
 }
