@@ -68,7 +68,9 @@ describe("HeroBackdrop", () => {
 
 describe("hero backdrop and header", () => {
   it("has no scrim: nothing blurs or covers the backdrop behind the copy or the sample", () => {
-    expect(css).not.toMatch(/backdrop-filter/);
+    // The one blur is the landing's sticky header, which sits above the copy and the sample.
+    const blurred = [...css.matchAll(/([^{}]+)\{[^{}]*backdrop-filter[^{}]*\}/g)].map(([, selector]) => selector.split("*/").pop()?.trim());
+    expect(blurred).toEqual([".topbar.sticky"]);
     expect(css).not.toMatch(/\.hero \.column::before|\.ledger::before/);
     expect(tokens).not.toMatch(/--scrim-/);
   });

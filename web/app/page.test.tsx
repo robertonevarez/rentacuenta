@@ -25,10 +25,10 @@ describe("landing page", () => {
     expect(html).not.toMatch(/href="\/t\//);
   });
 
-  it("has one primary button, in the hero, with Cómo funciona as a secondary button beside it, centered", () => {
+  it("has one primary button, in the hero, with Cómo funciona as a secondary button beside it", () => {
     expect(html.match(/class="button primary"/g)).toHaveLength(1);
     expect(html).toContain(
-      '<div class="actions centered"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
+      '<div class="actions"><a class="button primary" href="/r/ejemplo">Ver el reporte de ejemplo</a>' +
         '<a class="button secondary" href="#como-funciona">Cómo funciona</a></div>',
     );
     expect(html).not.toMatch(/text-link|link-button/);
@@ -47,18 +47,40 @@ describe("landing page", () => {
   it("has no eyebrows: the hero opens with the pitch line", () => {
     expect(html).not.toContain("eyebrow");
     expect(html).not.toContain("Renta con CoDi · Hackatón");
-    expect(html).toContain('<div class="hero-copy centered"><h1>');
+    expect(html).toContain('<div class="hero-copy"><h1>');
   });
 
-  it("lays out the two Cómo funciona topics as flat blocks, not cards", () => {
-    expect(html.match(/<article class="block">/g)).toHaveLength(2);
+  it("lays out the two Cómo funciona topics as flat blocks, not cards, each step numbered", () => {
+    expect(html.match(/<article class="block" id="(inquilinos|arrendadores)">/g)).toHaveLength(2);
     expect(html).not.toMatch(/class="cards?"/);
+    expect(html.match(/<span class="step-index" aria-hidden="true">0[1-4]<\/span>/g)).toHaveLength(8);
   });
 
-  it("centers each landing section's header and its calls to action, marketing-style", () => {
-    expect(html.match(/<div class="section-head centered">/g)).toHaveLength(5);
-    expect(html.match(/<div class="actions centered">/g)).toHaveLength(3);
-    expect(html).not.toMatch(/<div class="actions">/);
+  it("opens each landing section with a split, left-aligned header, editorial-style", () => {
+    expect(html.match(/<div class="section-head split">/g)).toHaveLength(4);
+    expect(html).not.toContain("centered");
+  });
+
+  it("links the landing's sections from the header, with a quiet capsule to the sample", () => {
+    const header = html.slice(0, html.indexOf("</header>"));
+    for (const id of ["inquilinos", "arrendadores", "puntaje", "preguntas"]) {
+      expect(header).toContain(`href="/#${id}"`);
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(header).toContain('<a class="button secondary compact" href="/r/ejemplo">Ver ejemplo</a>');
+  });
+
+  it("states the four promises under the hero and answers the common questions in native disclosures", () => {
+    expect(html.match(/<ul class="proof"[^>]*>(.*?)<\/ul>/)?.[1].match(/<li>/g)).toHaveLength(4);
+    expect(html.match(/<details><summary>/g)).toHaveLength(5);
+    expect(html).toContain("CoDi deposita cada pago directo en la cuenta del arrendador.");
+  });
+
+  it("sets the score in the dark band and closes with the tagline", () => {
+    const band = html.slice(html.indexOf('<section class="section band" aria-labelledby="puntaje"'));
+    expect(band.indexOf("Vista previa del reporte de ejemplo")).toBeGreaterThan(0);
+    expect(band.indexOf("Vista previa del reporte de ejemplo")).toBeLessThan(band.indexOf("</section>"));
+    expect(html).toContain('<h2 id="demo" class="closing-title">Tu renta cuenta.</h2>');
   });
 
   it("shows the preview's score as 83.0/100, as on iOS", () => {
@@ -90,7 +112,7 @@ describe("landing page", () => {
   });
 
   it("puts the drifting data backdrop behind the hero, hidden from assistive technology", () => {
-    const hero = html.slice(html.indexOf('<section class="hero">'), html.indexOf('<section class="section"'));
+    const hero = html.slice(html.indexOf('<section class="hero">'), html.indexOf('<ul class="proof"'));
     expect(hero.indexOf('<div class="hero-backdrop" aria-hidden="true">')).toBeGreaterThan(0);
     expect(hero.indexOf("hero-backdrop")).toBeLessThan(hero.indexOf('<div class="wrap">'));
     expect(hero.match(/class="hero-backdrop-row"/g)).toHaveLength(16);

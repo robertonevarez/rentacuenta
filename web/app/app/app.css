@@ -1,0 +1,219 @@
+/* The signed-in app. Spacing, radius, type and color come only from tokens.css (design-tokens.test.ts checks every stylesheet). */
+
+.app-main {
+  padding-bottom: var(--space-20);
+}
+
+.app-auth {
+  padding-top: var(--space-12);
+  padding-bottom: var(--space-20);
+}
+
+/* The four tabs: a bar along the bottom on phones, a row under the header from 720 px. */
+.app-tabs {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(var(--header-blur));
+  backdrop-filter: blur(var(--header-blur));
+}
+
+.app-tabs ul {
+  display: flex;
+  justify-content: space-around;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--screen-margin);
+}
+
+.app-tab {
+  position: relative;
+  min-height: var(--min-tap-target);
+  padding: 0 var(--space-3);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.app-tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: var(--type-headline-weight);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
+}
+
+.app-tab:focus-visible,
+.row-link:focus-visible,
+.app-back:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.app-tab-count {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--type-footnote-size);
+}
+
+@media (min-width: 720px) {
+  .app-tabs {
+    position: static;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app-tabs ul {
+    justify-content: flex-start;
+    gap: var(--space-4);
+    max-width: var(--content-max-width);
+    margin: 0 auto;
+    padding: 0 var(--screen-margin);
+  }
+}
+
+.app-screen {
+  padding-top: var(--space-6);
+}
+
+.app-back {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.app-section-title {
+  margin-top: var(--section-break);
+  font-size: var(--type-headline-size);
+  font-weight: var(--type-headline-weight);
+  font-family: var(--font-body);
+  letter-spacing: 0;
+}
+
+.app-empty {
+  margin-top: var(--section-break);
+}
+
+.app-actions-start {
+  align-items: stretch;
+}
+
+.app-actions-start .button {
+  max-width: none;
+}
+
+.app-total {
+  margin: var(--stack-regular) 0 var(--section-gap);
+}
+
+.app-wrap {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.app-link {
+  overflow-wrap: anywhere;
+  font-size: var(--type-footnote-size);
+  color: var(--ink-secondary);
+}
+
+/* A row that opens something: the ledger row as a button, with no box of its own. */
+.row-link {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.row-static {
+  display: block;
+}
+
+.app-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-row-title + .amount {
+  flex-shrink: 0;
+}
+
+/* Fields: capsules on the fill color, a label above, a hint below. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-regular);
+  margin: 0 0 var(--field-gap);
+}
+
+.field-label {
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+}
+
+.field-input {
+  width: 100%;
+  min-height: var(--input-height);
+  padding: 0 var(--space-4);
+  background: var(--fill);
+  border: 0;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.field-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.app-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--inline-gap);
+  margin: 0 0 var(--field-gap);
+  font-size: var(--type-subheadline-size);
+  color: var(--ink-secondary);
+}
+
+.app-check input {
+  flex-shrink: 0;
+  margin-top: var(--space-1);
+}
+
+.app-pay .qr-code {
+  margin: var(--stack-regular) 0;
+}
+
+@media print {
+  .app-tabs,
+  .app-back,
+  .topbar {
+    display: none;
+  }
+}

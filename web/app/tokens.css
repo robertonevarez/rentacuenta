@@ -49,7 +49,9 @@
   --icon-size-lg: 64px;
   /* The header row; the hero backdrop reaches up by this much to run under it. */
   --topbar-height: 56px;
-  --content-max-width: 960px;
+  /* The frost behind the landing's sticky header. */
+  --header-blur: 4px;
+  --content-max-width: 72rem;
   --text-max-width: 40rem;
   /* The centered reading column every section sits in. */
   --column-max-width: 38rem;
@@ -58,6 +60,10 @@
   /* The landing's calls to action: the smallest width of a side-by-side button from 720 px. */
   --cta-min-width: 14rem;
   --landing-max-width: 48rem;
+  /* The landing's hero copy beside the sample Cobros from 960 px. */
+  --hero-copy-max-width: 36rem;
+  /* The header's quiet capsule to the sample report. */
+  --compact-button-height: 36px;
   /* The CoDi QR on the tenant page, as wide as the column allows up to this. */
   --qr-code-size: 280px;
   /* The paid mark on the tenant page and its check, as iOS paymentMarkSize and paymentMarkIcon. */
@@ -85,6 +91,10 @@
   --type-hero-size: var(--type-display-size);
   --type-section-size: var(--type-title-size);
   --type-statement-size: 1.5rem;
+  /* Landing only: the market figures, and the closing line. */
+  --type-figure-size: 2.5rem;
+  --type-closing-size: 3rem;
+  --letter-spacing-mega: -0.045em;
   --type-hero-number-size: 3rem;
   --type-hero-number-weight: var(--type-heading-weight);
   /* The score on the report and the landing preview, as iOS scoreHero: Lora 64, proportional
@@ -136,6 +146,9 @@
   --status-late-text: #9b2318;
   --status-neutral-text: #404040;
 
+  /* Landing color: shades of the primary blue. --on-primary-ink labels the white button on the blue close. */
+  --on-primary-ink: #005bb5;
+
   /* 7. Hero decoration, as on iOS. Neither carries meaning; both sit behind the hero's content. */
   /* The drifting data backdrop (WelcomeBackdrop): ink at 7%, 14% in dark mode, where light ink on
      near-black reads much weaker. Tilted, lifted so the tilted edges never show, and faded out by
@@ -156,7 +169,16 @@
     --type-title-size: 1.75rem;
     --type-hero-size: 4rem;
     --type-section-size: 2.5rem;
-    --type-statement-size: 2.25rem;
+    --type-statement-size: 1.75rem;
+    --type-figure-size: 3.5rem;
+    --type-closing-size: 5rem;
+  }
+}
+
+@media (min-width: 960px) {
+  :root {
+    --type-hero-size: 4.5rem;
+    --type-closing-size: 6.5rem;
   }
 }
 
@@ -177,6 +199,31 @@
     --status-late-text: #f5a8a0;
     --status-neutral-text: #c7c7c7;
     --backdrop-ink: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+}
+
+/* x: the dark palette, in light and dark mode alike.
+   Everything inside it (the report preview's rows and bars) reads its colors from here. */
+.band {
+  --bg: #0a1f3d;
+  --ink: #f5f5f5;
+  --ink-secondary: #b4c6e0;
+  --ink-tertiary: #7f94b3;
+  --on-ink: #0a1f3d;
+  --border: #24406a;
+  --fill: #17335c;
+  --status-paid-text: #9fd8ae;
+  --status-pending-text: #f0cb7a;
+  --status-late-text: #f5a8a0;
+  --status-neutral-text: #c7c7c7;
+}
+
+/* In dark mode the band lifts a step off the near-black page, so it still reads as a band. */
+@media (prefers-color-scheme: dark) {
+  .band {
+    --bg: #102a4f;
+    --border: #2d4b78;
+    --fill: #1d3d69;
   }
 }
 

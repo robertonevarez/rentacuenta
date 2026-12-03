@@ -181,6 +181,15 @@ describe("design tokens", () => {
     expect(boxed).toEqual([]);
   });
 
+  it("gives the landing's band its own dark palette, navy and lifted a step in dark mode", () => {
+    const bands = [...tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.band\s*\{([^{}]*)\}/g)].map(([, body]) => body);
+    expect(bands).toHaveLength(2);
+    expect(bands[0]).toMatch(/--bg:\s*#0a1f3d;/);
+    expect(bands[0]).toMatch(/--ink:\s*#f5f5f5;/);
+    const css = readFileSync(join(appDir, "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(/\.section\.band\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/background:\s*var\(--bg\)/);
+  });
+
   // Each :root block that sets the palette (light, dark, print) is checked on its own.
   const colorBlocks = [...tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/:root\s*\{([^{}]*)\}/g)]
     .map(([, body]) => body)
@@ -193,7 +202,7 @@ describe("design tokens", () => {
         .filter(([, , hex]) => !(hex.slice(0, 2) === hex.slice(2, 4) && hex.slice(2, 4) === hex.slice(4, 6)))
         .map(([, name]) => name),
     );
-    const allowed = /^--(?:status-[\w-]+|danger|primary)$/;
+    const allowed = /^--(?:status-[\w-]+|danger|primary|on-primary-ink)$/;
     expect(hued.filter((name) => !allowed.test(name))).toEqual([]);
   });
 
@@ -276,6 +285,7 @@ describe("design tokens", () => {
       }));
     const serif = new Set(rules.filter((r) => /font-family:\s*var\(--font-display\)/.test(r.body)).flatMap((r) => r.selectors));
     expect([...serif].sort()).toEqual([
+      ".closing-title",
       ".footer-wordmark",
       ".hero-backdrop-name",
       ".hero-backdrop-score",
@@ -284,6 +294,7 @@ describe("design tokens", () => {
       ".report-score",
       ".stat-figure",
       ".statement",
+      ".step-index",
       ".wordmark",
       "h1",
       "h2",

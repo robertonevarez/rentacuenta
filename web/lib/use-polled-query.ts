@@ -20,7 +20,7 @@ type State<T> = { key: string; data: T | undefined; error: RpcError | null };
  * not at all after NO_AUTORIZADO. `"skip"` makes no call. `data` is undefined until the first
  * answer; a failed poll keeps the last data and sets `error`, and the next poll retries.
  */
-export function usePolledQuery<T>(path: string, args: Record<string, unknown> | "skip") {
+export function usePolledQuery<T>(path: string, args: Record<string, unknown> | "skip", base?: string) {
   const key = args === "skip" ? "skip" : `${path}\u0000${JSON.stringify(args)}`;
   const [state, setState] = useState<State<T>>({ key, data: undefined, error: null });
 
@@ -45,7 +45,7 @@ export function usePolledQuery<T>(path: string, args: Record<string, unknown> | 
       if (document.visibilityState === "hidden") return; // resumed by visibilitychange
       inFlight = true;
       try {
-        const value = await call<T>(path, callArgs, { signal: controller.signal });
+        const value = await call<T>(path, callArgs, { signal: controller.signal, base });
         const json = JSON.stringify(value) ?? "null";
         if (json !== lastJson) {
           lastJson = json;
@@ -83,7 +83,7 @@ export function usePolledQuery<T>(path: string, args: Record<string, unknown> | 
       controller.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [key, path]);
+  }, [key, path, base]);
 
   if (key === "skip") return { data: undefined, error: null };
   // A state from the previous arguments is not an answer to these.

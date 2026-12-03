@@ -110,3 +110,9 @@ export function formatPoints(points: number): string {
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/** "2026-11" -> "noviembre 2026" */
+export function formatLongPeriod(period: string): string {
+  const { year, month } = dateParts(`${period}-01`);
+  return `${MONTHS[month - 1] ?? ""} ${year}`.trim();
+}
