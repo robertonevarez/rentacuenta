@@ -13,7 +13,7 @@ Done on this branch since the notes below:
 - Rental detail, charge detail, Historial month, receipt and payment sheet wording and order follow iOS ("Por mes", month titles, "Renta de noviembre", receipt lines, grouped payment lines centered in the room left).
 - Late dot stays on the first line when the detail wraps; 24 between lists, 8 above a list footer.
 
-Still open: the tab bar question (kept as iOS: hidden on payment and question sheets, visible everywhere else), the welcome copy for uninvited visitors, and a check of every screen against real demo data once the sign-in code limit is lifted.
+Decided 2026-12-03: the tab bar stays as on iOS (hidden on payment and question sheets, visible everywhere else), and the welcome copy for uninvited visitors stays word for word as on iOS ("Por ahora, solo con invitación." and the phone step's pointer to the demo). Every screen was checked against real demo data (commit 87ce11f).
 
 Written 2026-12-03 for the next agent. Read this whole file before editing.
 
