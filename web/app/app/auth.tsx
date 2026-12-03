@@ -112,7 +112,7 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
             Explorar como demo
           </button>
         </div>
-        <Link className="welcome-home" href="/">Volver al sitio</Link>
+        <Link className="welcome-home" href="/#top">Volver al sitio</Link>
       </main>
     );
   }
