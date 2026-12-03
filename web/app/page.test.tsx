@@ -58,7 +58,7 @@ describe("landing page", () => {
   });
 
   it("opens each landing section with a split, left-aligned header, editorial-style", () => {
-    expect(html.match(/<div class="section-head split">/g)).toHaveLength(2);
+    expect(html.match(/<div class="section-head split">/g)).toHaveLength(4);
     expect(html).not.toContain("centered");
   });
 
@@ -86,6 +86,11 @@ describe("landing page", () => {
 
   it("shows the preview's score as 83.0/100, as on iOS", () => {
     expect(html).toContain('83.0<span class="report-score-max">/100</span>');
+  });
+
+  it("names the Banxico date with its source", () => {
+    expect(html).toContain("14 de diciembre de 2026");
+    expect(html).toContain("Circulares 9/2026 y 10/2026");
   });
 
   it("explains the score parts once, in the report preview, with the backend labels", () => {
@@ -144,5 +149,17 @@ describe("landing page", () => {
     expect(html).toContain("puedes invitarlo desde la app");
     expect(html).toContain("Agregas tu CLABE, la propiedad y los datos de tu inquilino");
     expect(html).toContain("Consulta el recibo cuando el banco confirme el pago");
+  });
+
+  it("states market figures only with their source from docs/competition.md", () => {
+    for (const [figure, source] of [
+      ["6.1 millones", "CONAVI con datos de la ENIGH 2024"],
+      ["51.4%", "INEGI, ENVI 2020"],
+      ["37.3%", "INEGI, ENIF 2024"],
+    ]) {
+      expect(html).toContain(figure);
+      expect(html).toContain(source);
+    }
+    expect(html.replace(/href="[^"]*"/g, "").match(/\d+(\.\d+)?\s?%/g)).toEqual(["51.4%", "37.3%"]);
   });
 });

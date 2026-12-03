@@ -8,6 +8,28 @@ import { SketchIcon } from "./_components/sketch-icon";
 import { StatusText } from "./_components/status-text";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
+/** Figures and sources from docs/competition.md ("Market numbers"). */
+const problemStats = [
+  {
+    figure: "6.1 millones",
+    text: "de hogares en México rentan su vivienda.",
+    source: "CONAVI con datos de la ENIGH 2024",
+    href: "https://siesco.conavi.gob.mx/doc/analisis/2025/Principales_caracter%C3%ADsticas_de_las_viviendas_en_M%C3%A9xico.pdf",
+  },
+  {
+    figure: "51.4%",
+    text: "de quienes rentan lo hacen sobre todo porque no tienen acceso a crédito o dinero.",
+    source: "INEGI, ENVI 2020",
+    href: "https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2021/envi/ENVI2020.pdf",
+  },
+  {
+    figure: "37.3%",
+    text: "de los adultos de 18 a 70 años tiene algún crédito formal.",
+    source: "INEGI, ENIF 2024",
+    href: "https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2025/enif/ENIF2024_CP.pdf",
+  },
+];
+
 /** The promises under the hero, each one a fact the product keeps. */
 const proofPoints = [
   { title: "Confirmado por el banco", text: "Cada pago CoDi queda con su rastro bancario." },
@@ -86,6 +108,29 @@ export default function Home() {
             ))}
           </ul>
         </div>
+
+        <section className="section" aria-labelledby="problema">
+          <div className="wrap">
+            <div className="section-head split">
+              <h2 id="problema">El problema</h2>
+              <p className="section-intro">
+                Pagar la renta a tiempo por años no cuenta para un crédito: no queda una prueba que un banco pueda
+                verificar. Y el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
+              </p>
+            </div>
+            <ul className="stats">
+              {problemStats.map((stat) => (
+                <li key={stat.figure}>
+                  <p className="stat-figure">{stat.figure}</p>
+                  <p>{stat.text}</p>
+                  <p className="stat-source">
+                    Fuente: <a href={stat.href}>{stat.source}</a>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <section className="section band" id="como-funciona" aria-labelledby="como-funciona-title">
           <div className="wrap">
@@ -183,6 +228,25 @@ export default function Home() {
                 </div>
               </div>
               <ReportPreview report={SAMPLE_REPORT} />
+            </div>
+          </div>
+        </section>
+
+        <section className="section" aria-labelledby="por-que-ahora">
+          <div className="wrap">
+            <div className="section-head split">
+              <h2 id="por-que-ahora">¿Por qué ahora?</h2>
+              <div>
+                <p className="statement">
+                  El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico: todos los bancos
+                  mostrarán igual los pagos desde el celular, con un código QR para recibir. Cada pago con CoDi deja un
+                  rastro bancario verificable.
+                </p>
+                <p className="stat-source">
+                  Fuente: Banxico, Circulares 9/2026 y 10/2026, según{" "}
+                  <a href="https://www.informabtl.com/pagos-qr-mexico-14-diciembre-2026-pey-codi/">InformaBTL</a>
+                </p>
+              </div>
             </div>
           </div>
         </section>
