@@ -232,7 +232,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section" aria-labelledby="por-que-ahora">
+        <section className="section inverse" aria-labelledby="por-que-ahora">
           <div className="wrap">
             <div className="section-head split">
               <h2 id="por-que-ahora">¿Por qué ahora?</h2>
@@ -251,7 +251,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section" id="preguntas" aria-labelledby="preguntas-title">
+        <section className="section inverse" id="preguntas" aria-labelledby="preguntas-title">
           <div className="wrap">
             <div className="section-head split">
               <h2 id="preguntas-title">Preguntas frecuentes</h2>

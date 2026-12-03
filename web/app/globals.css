@@ -1027,6 +1027,31 @@ html:has(.topbar.sticky) {
   padding-top: 0;
 }
 
+.section.inverse {
+  --border: color-mix(in srgb, var(--on-ink) 22%, var(--ink));
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.section.inverse + .section.inverse {
+  padding-top: 0;
+}
+
+.section.inverse :is(.section-intro, .stat-source, .faq details p, .faq summary::after) {
+  color: color-mix(in srgb, var(--on-ink) 80%, var(--ink));
+}
+
+.section.inverse :is(a, summary):focus-visible {
+  outline: 2px solid var(--on-ink);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .section.inverse .faq summary:hover {
+    background-color: color-mix(in srgb, var(--on-ink) 6%, var(--ink));
+  }
+}
+
 .score-grid {
   display: grid;
   gap: var(--section-break);
