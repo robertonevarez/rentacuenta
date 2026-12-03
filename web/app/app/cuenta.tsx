@@ -33,9 +33,9 @@ export function Cuenta() {
   if (!me) return null;
   return (
     <Screen title="Cuenta" lead={`${me.user.name} · ${displayPhone(me.user.phone)}`}>
-      <SectionTitle>Cuenta para cobrar</SectionTitle>
+      {me.isLandlord || (accounts?.length ?? 0) > 0 ? <SectionTitle>Cuenta para cobrar</SectionTitle> : null}
       {!accounts ? error ? <LoadError error={error} /> : <Loading /> : accounts.length === 0 ? (
-        <p className="note">Agrega la CLABE donde quieres recibir la renta, directo de tu inquilino.</p>
+        me.isLandlord ? <p className="note">Agrega la CLABE donde quieres recibir la renta, directo de tu inquilino.</p> : null
       ) : (
         <ul className="ledger-rows">
           {accounts.map((a) => (
@@ -48,9 +48,11 @@ export function Cuenta() {
           ))}
         </ul>
       )}
-      <ul className="ledger-rows">
-        <Row title={accounts && accounts.length > 0 ? "Agregar otra CLABE" : "Agregar CLABE"} onClick={() => push({ kind: "newBank" })} />
-      </ul>
+      {accounts && (me.isLandlord || accounts.length > 0) ? (
+        <ul className="ledger-rows">
+          <Row title={accounts.length > 0 ? "Agregar otra CLABE" : "Agregar CLABE"} onClick={() => push({ kind: "newBank" })} />
+        </ul>
+      ) : null}
       <SectionTitle>Invitaciones</SectionTitle>
       <ul className="ledger-rows">
         <Row title="Invitar a mi arrendador" onClick={() => push({ kind: "inviteLandlord" })} />
@@ -81,7 +83,7 @@ export function NewBankScreen() {
   const { working, error, run } = useAction();
   const problem = clabe ? clabeProblem(clabe) : "x";
   return (
-    <Screen title="Agregar CLABE" lead="La cuenta donde quieres recibir la renta. Debe ser tuya y tener CoDi activo en tu banco." back>
+    <Screen question title="Agregar CLABE" lead="La cuenta donde quieres recibir la renta. Debe ser tuya y tener CoDi activo en tu banco." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();

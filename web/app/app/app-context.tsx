@@ -9,7 +9,7 @@ import type { Mode } from "@/lib/app-session";
 /** Where a screen leads. The shell keeps a stack of these over the four tabs. */
 export type Route =
   | { kind: "charge"; chargeId: string }
-  | { kind: "pay"; by: "landlord" | "tenant"; chargeId: string; payKind: "push" | "qr"; title: string }
+  | { kind: "pay"; by: "landlord" | "tenant"; chargeId: string; title: string; amountCentavos: number; who: string }
   | { kind: "receipt"; chargeId: string }
   | { kind: "rental"; leaseId: string; paying: boolean }
   | { kind: "newUnit" }
@@ -24,8 +24,8 @@ export type Route =
   | { kind: "inviteLandlord" }
   | { kind: "sentInvites" }
   | { kind: "received"; inviteId: string }
-  | { kind: "history" }
   | { kind: "month"; period: string }
+  | { kind: "calc" }
   | { kind: "share" };
 
 export type Tab = "inicio" | "rentas" | "puntaje" | "cuenta";

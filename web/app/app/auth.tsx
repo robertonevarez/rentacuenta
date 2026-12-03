@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { HeroBackdrop } from "../_components/hero-backdrop";
 import { SiteFooter, SiteHeader } from "../site-chrome";
+import { PITCH } from "@/lib/site";
 import { type Mode, baseFor } from "@/lib/app-session";
 import type { AuthSuccess, CodeRequest, DemoAccount, VerifyOutcome } from "@/lib/app-types";
 import { displayPhone, isValidPhone, normalizePhone } from "@/lib/app-validation";
@@ -23,6 +24,7 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [inviteOnly, setInviteOnly] = useState(false);
   const base = baseFor(mode);
 
   async function run<T>(work: () => Promise<T>): Promise<T | undefined> {
@@ -42,6 +44,7 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
     e?.preventDefault();
     if (!isValidPhone(phone)) return setError("El celular lleva 10 dígitos.");
     const result = await run(() => call<CodeRequest>("auth:requestCode", { phone: normalizePhone(phone) }, { base }));
+    if (!result) setInviteOnly(true);
     if (result) {
       setIsNew(result.isNewUser);
       setCode("");
@@ -79,36 +82,53 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
     if (result) onSignedIn(mode, result.sessionToken);
   }
 
+  if (step === "welcome") {
+    return (
+      <>
+        <SiteHeader />
+        <main className="landing">
+          <section className="hero app-welcome">
+            <HeroBackdrop />
+            <div className="wrap">
+              <div className="column centered">
+                <h1>{PITCH}.</h1>
+                <p className="lead">Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.</p>
+                <div className="actions">
+                  <button type="button" className="button primary" onClick={() => setStep("phone")}>
+                    Empezar
+                  </button>
+                  <button type="button" className="button secondary" onClick={() => setStep("phone")}>
+                    Iniciar sesión
+                  </button>
+                </div>
+                <p className="note app-welcome-note">Por ahora, solo con invitación.</p>
+                <div className="actions app-demo">
+                  <button type="button" className="button ink" onClick={() => { onMode("demo"); setStep("demo"); }}>
+                    Explorar como demo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
   return (
     <>
       <SiteHeader />
       <main className="wrap app-auth">
-        <div className="column">
-          {step === "welcome" ? (
-            <>
-              <h1>Tu renta cuenta.</h1>
-              <p className="lead">Paga o cobra la renta con CoDi, directo a la cuenta, y arma un historial confirmado por el banco.</p>
-              <div className="actions app-actions-start">
-                <button type="button" className="button primary" onClick={() => setStep("phone")}>
-                  Empezar
-                </button>
-                <button type="button" className="button secondary" onClick={() => { onMode("demo"); setStep("demo"); }}>
-                  Explorar como demo
-                </button>
-              </div>
-              <p className="note">
-                Solo con invitación. Al continuar aceptas el <Link href="/privacidad">aviso de privacidad</Link>.
-              </p>
-            </>
-          ) : null}
-
+        <div className="column centered">
           {step === "phone" ? (
             <form onSubmit={requestCode}>
               <h1>¿Cuál es tu celular?</h1>
               <p className="lead">Solo con invitación. Usa el celular que registramos.</p>
               <Field label="Celular" value={phone} onChange={setPhone} inputMode="tel" autoComplete="tel" placeholder="55 1234 5678" autoFocus />
               {error ? <p className="error-text" role="alert">{error}</p> : null}
-              <div className="actions app-actions-start">
+              {inviteOnly ? <p className="note">Por ahora rentacuenta es solo con invitación. Explora la demo para conocerla.</p> : null}
+              <div className="actions">
                 <button type="submit" className="button primary" disabled={working || !isValidPhone(phone)}>
                   {working ? "Enviando…" : "Continuar"}
                 </button>
@@ -128,7 +148,7 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
               </p>
               <Field label="Código" value={code} onChange={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" autoFocus />
               {error ? <p className="error-text" role="alert">{error}</p> : null}
-              <div className="actions app-actions-start">
+              <div className="actions">
                 <button type="submit" className="button primary" disabled={working || code.length !== 6}>
                   {working ? "Verificando…" : "Entrar"}
                 </button>
@@ -145,7 +165,7 @@ export function Auth({ mode, onSignedIn, onMode }: Props) {
               <p className="lead">Tu nombre y apellidos, como aparecerán en tus recibos.</p>
               <Field label="Nombre y apellidos" value={name} onChange={setName} autoComplete="name" autoFocus />
               {error ? <p className="error-text" role="alert">{error}</p> : null}
-              <div className="actions app-actions-start">
+              <div className="actions">
                 <button type="submit" className="button primary" disabled={working || name.trim().length < 2}>
                   {working ? "Creando…" : "Crear cuenta"}
                 </button>
@@ -223,7 +243,7 @@ function DemoAccounts({ base, onSignedIn, onBack }: { base: string; onSignedIn: 
         ))}
       </ul>
       {error ? <p className="error-text" role="alert">{error}</p> : null}
-      <div className="actions app-actions-start">
+      <div className="actions">
         <button type="button" className="button secondary" onClick={onBack}>
           Volver
         </button>

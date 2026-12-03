@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SketchIcon } from "../_components/sketch-icon";
 import { SiteHeader } from "../site-chrome";
 import type { MeInfo } from "@/lib/app-types";
 import { baseFor, type Mode } from "@/lib/app-session";
@@ -8,19 +9,19 @@ import { mexicoToday } from "@/lib/format";
 import { RpcError, call } from "@/lib/rpc";
 import { usePolledQuery } from "@/lib/use-polled-query";
 import { AppContext, type AppCtx, type Route, type Tab } from "./app-context";
-import { ChargeScreen, DeclareScreen, ExtraScreen, HistoryScreen, MonthScreen } from "./screens-charges";
+import { ChargeScreen, DeclareScreen, ExtraScreen, MonthScreen } from "./screens-charges";
 import { Inicio } from "./inicio";
 import { PayScreen, ReceiptScreen } from "./screens-pay";
 import { Cuenta, NewBankScreen, SentInvitesScreen } from "./cuenta";
-import { Puntaje, ShareScreen } from "./puntaje";
+import { CalcScreen, Puntaje, ShareScreen } from "./puntaje";
 import { EditLeaseScreen, EditTenantScreen, EndLeaseScreen, InviteLandlordScreen, NewLeaseScreen, NewTenantScreen, NewUnitScreen, ReceivedInviteScreen, RentalScreen, Rentas } from "./rentas";
 import { Loading } from "./ui";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "inicio", label: "Inicio" },
-  { id: "rentas", label: "Rentas" },
-  { id: "puntaje", label: "Puntaje" },
-  { id: "cuenta", label: "Cuenta" },
+const TABS: { id: Tab; label: string; icon: "house" | "building-2" | "chart-line" | "circle-user" }[] = [
+  { id: "inicio", label: "Inicio", icon: "house" },
+  { id: "rentas", label: "Rentas", icon: "building-2" },
+  { id: "puntaje", label: "Puntaje", icon: "chart-line" },
+  { id: "cuenta", label: "Cuenta", icon: "circle-user" },
 ];
 
 /** The signed-in app: four tabs for everyone (what each shows follows what the person collects or pays), and a stack of detail screens over them. */
@@ -69,26 +70,26 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   const route = stack[stack.length - 1];
   return (
     <AppContext.Provider value={ctx}>
-      <SiteHeader>
-      <nav className="app-tabs" aria-label="Secciones de la app">
-          <ul>
-            {TABS.map((t) => (
-              <li key={t.id}>
-                <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-                  {t.label}
-                  {t.id === "inicio" && me && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </SiteHeader>
+      <SiteHeader />
       <main className="wrap app-main">
         <div className="column">
           {!me && !meError ? <Loading /> : null}
           {me ? (route ? <RouteView key={stack.length} route={route} /> : <TabView tab={tab} />) : null}
         </div>
       </main>
+      <nav className="app-tabs" aria-label="Secciones de la app">
+        <ul>
+          {TABS.map((t) => (
+            <li key={t.id}>
+              <button type="button" className="app-tab" aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                <SketchIcon name={t.icon} />
+                <span>{t.label}</span>
+                {t.id === "inicio" && me && me.pendingInvites.length > 0 ? <span className="app-tab-count">{me.pendingInvites.length}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </AppContext.Provider>
   );
 }
@@ -111,7 +112,7 @@ function RouteView({ route }: { route: Route }) {
     case "charge":
       return <ChargeScreen chargeId={route.chargeId} />;
     case "pay":
-      return <PayScreen by={route.by} chargeId={route.chargeId} payKind={route.payKind} title={route.title} />;
+      return <PayScreen by={route.by} chargeId={route.chargeId} title={route.title} amountCentavos={route.amountCentavos} who={route.who} />;
     case "receipt":
       return <ReceiptScreen chargeId={route.chargeId} />;
     case "rental":
@@ -140,8 +141,8 @@ function RouteView({ route }: { route: Route }) {
       return <SentInvitesScreen />;
     case "received":
       return <ReceivedInviteScreen inviteId={route.inviteId} />;
-    case "history":
-      return <HistoryScreen />;
+    case "calc":
+      return <CalcScreen />;
     case "month":
       return <MonthScreen period={route.period} />;
     case "share":

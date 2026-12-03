@@ -1,27 +1,28 @@
 "use client";
 
-import type { ChargesPage, TenantRental } from "@/lib/app-types";
-import { formatLongPeriod, formatMoney, formatShortDate } from "@/lib/format";
+import { useState } from "react";
+import type { ChargesPage, SentInvite, TenantRental } from "@/lib/app-types";
+import { formatLongPeriod, formatMoney } from "@/lib/format";
+import { ledgerLine } from "@/lib/app-ledger";
 import { useApp, useQuery } from "./app-context";
-import { ChargeList } from "./screens-charges";
-import { Badge, Empty, LoadError, Loading, Row, Screen, SectionTitle } from "./ui";
+import { HistorialSections, MonthLedger } from "./screens-charges";
+import { Empty, LoadError, Loading, Row, Screen, SectionTitle, TextTabs } from "./ui";
 
-/** Inicio: what you collect this month, what you owe, and the invitations waiting for an answer. */
+/** Inicio: one home. "Tu renta" (rents you pay) first, then "Cobros" (rents you collect), each only when it applies. */
 export function Inicio() {
-  const { me, push, setTab } = useApp();
+  const { me, push } = useApp();
   const landlord = !!me?.isLandlord;
   const tenant = !!me?.isTenant;
+  const [tab, setTab] = useState<"month" | "history">("month");
   const { data: page, error: pageError } = useQuery<ChargesPage>("charges:listForLandlord", landlord ? {} : "skip");
   const { data: rentals, error: rentalsError } = useQuery<TenantRental[]>("charges:listForTenant", tenant ? {} : "skip");
   const invites = me?.pendingInvites ?? [];
-  const firstName = me?.user.name.split(" ")[0] ?? "";
-
-  const collected = page ? page.rows.filter((r) => r.status === "paid").reduce((sum, r) => sum + r.amountCentavos, 0) : 0;
-  const due = page ? page.rows.reduce((sum, r) => sum + r.amountCentavos, 0) : 0;
-  const nothing = !landlord && !tenant;
+  const activeRentals = (rentals ?? []).filter((r) => r.status === "active");
+  const showTenant = tenant && activeRentals.length > 0;
+  const nothing = !showTenant && !landlord;
 
   return (
-    <Screen title={firstName ? `Hola, ${firstName}` : "Inicio"}>
+    <Screen title="Inicio">
       {invites.length > 0 ? (
         <>
           <SectionTitle>Te invitan a cobrar</SectionTitle>
@@ -39,91 +40,100 @@ export function Inicio() {
         </>
       ) : null}
 
+      {tenant && !rentals ? (rentalsError ? <LoadError error={rentalsError} /> : <Loading />) : null}
+      {showTenant ? <TenantRentals rentals={activeRentals} primary={!landlord} /> : null}
+
       {landlord ? (
         <>
+          {showTenant ? <SectionTitle>Cobros</SectionTitle> : null}
           {!page ? (
             pageError ? <LoadError error={pageError} /> : <Loading />
           ) : (
             <>
-              <p className="ledger-total-value app-total" aria-label={`${formatMoney(collected)} cobrado de ${formatMoney(due)}`}>
-                {formatMoney(collected)} <span className="note">cobrado de {formatMoney(due)} · {formatLongPeriod(page.period)}</span>
-              </p>
-              {page.overdue.length > 0 ? (
-                <>
-                  <SectionTitle>Atrasados</SectionTitle>
-                  <ChargeList rows={page.overdue} />
-                </>
-              ) : null}
-              {page.rows.length > 0 ? (
-                <>
-                  <SectionTitle>Este mes</SectionTitle>
-                  <ChargeList rows={page.rows} />
-                </>
-              ) : (
-                <p className="note">Cuando agregues una renta, aquí verás lo que cobras cada mes.</p>
-              )}
               {page.hasHistory ? (
-                <div className="actions app-actions-start">
-                  <button type="button" className="button secondary" onClick={() => push({ kind: "history" })}>Historial</button>
-                </div>
+                <TextTabs
+                  tabs={[
+                    { id: "month", label: "Este mes" },
+                    { id: "history", label: "Historial" },
+                  ]}
+                  value={tab}
+                  onChange={setTab}
+                />
               ) : null}
+              {tab === "history" && page.hasHistory ? (
+                <HistorialSections />
+              ) : page.rows.length === 0 && page.overdue.length === 0 ? (
+                <p className="note">Cuando agregues una renta, aquí verás lo que cobras cada mes.</p>
+              ) : (
+                <MonthLedger rows={page.rows} overdue={page.overdue} label={formatLongPeriod(page.period)} />
+              )}
             </>
           )}
         </>
       ) : null}
 
-      {tenant ? (
-        <>
-          {landlord ? <SectionTitle>Tu renta</SectionTitle> : null}
-          {!rentals ? rentalsError ? <LoadError error={rentalsError} /> : <Loading /> : <TenantRentals rentals={rentals} />}
-        </>
-      ) : null}
+      {me && me.sentInvitesPending > 0 ? <SentInviteRows /> : null}
 
-      {nothing && invites.length === 0 ? (
+      {nothing && invites.length === 0 && me && me.sentInvitesPending === 0 ? (
         <Empty title="¿Cobras o pagas una renta?" message="Con la misma cuenta puedes hacer las dos cosas.">
-          <div className="actions app-actions-start">
-            <button type="button" className="button primary" onClick={() => setTab("rentas")}>
-              Cobro una renta
-            </button>
-            <button type="button" className="button secondary" onClick={() => push({ kind: "inviteLandlord" })}>
-              Pago una renta
-            </button>
-          </div>
-          <p className="note">Tu inquilino te paga con CoDi, directo a tu cuenta. Si pagas renta, invita a tu arrendador y arma tu historial de buen inquilino.</p>
+          <ul className="ledger-rows">
+            <Row title="Cobro una renta" detail="Tu inquilino te paga con CoDi, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
+            <Row title="Pago una renta" detail="Paga con CoDi y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
+          </ul>
         </Empty>
       ) : null}
     </Screen>
   );
 }
 
-function TenantRentals({ rentals }: { rentals: TenantRental[] }) {
+function SentInviteRows() {
+  const { push } = useApp();
+  const { data } = useQuery<SentInvite[]>("invites:listMine");
+  const pending = (data ?? []).filter((i) => i.status === "pending");
+  if (pending.length === 0) return null;
+  return (
+    <ul className="ledger-rows">
+      {pending.map((i) => (
+        <Row key={i._id} title={`Invitación enviada a ${i.landlordName || "tu arrendador"}`} detail={`${i.unitLabel} · Pendiente`} onClick={() => push({ kind: "sentInvites" })} />
+      ))}
+    </ul>
+  );
+}
+
+/** "Tu renta": RentDueSummary per rental you pay: the amount, one status line, "unit · landlord", and Pagar. */
+function TenantRentals({ rentals, primary }: { rentals: TenantRental[]; primary: boolean }) {
   const { push, today } = useApp();
-  const active = rentals.filter((r) => r.status === "active");
-  if (active.length === 0) return <p className="note">No tienes rentas activas.</p>;
   return (
     <>
-      {active.map((rental) => {
-        const unpaid = rental.charges.filter((c) => c.status !== "paid" && c.payable);
+      {rentals.map((rental) => {
+        const unpaid = rental.charges.filter((c) => c.status !== "paid" && c.payable).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        const next = unpaid[0];
+        const label = rentals.length > 1 ? rental.unitLabel : "Tu renta";
+        const line = next ? ledgerLine({ ...next, paidDate: next.paidDate }, today) : null;
+        const subtitle = `${rental.unitLabel} · ${rental.landlordName}`;
         return (
-          <div key={rental.leaseId}>
-            <h3>{rental.unitLabel} · {rental.landlordName}</h3>
-            {unpaid.length === 0 ? <p className="note">Estás al corriente. Paga con CoDi y arma tu historial de buen inquilino.</p> : <p className="note">Toca un cobro para pagarlo con CoDi.</p>}
-            <ul className="ledger-rows app-rows-open">
-              {unpaid.map((c) => (
-                <Row
-                  key={c._id}
-                  title={c.kind === "extra" ? (c.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(c.period)}`}
-                  trailing={formatMoney(c.amountCentavos)}
-                  status={<Badge badge={c.status === "late" ? "Atrasado" : "Pendiente"} />}
-                  detail={c.dueDate === today ? "Vence hoy" : c.dueDate < today ? `Venció el ${formatShortDate(c.dueDate)}` : `Vence el ${formatShortDate(c.dueDate)}`}
-                  onClick={() => push({ kind: "pay", by: "tenant", chargeId: c._id, payKind: "push", title: `${rental.unitLabel} · ${rental.landlordName}` })}
-                />
-              ))}
-            </ul>
-            <ul className="ledger-rows">
-              <Row title="Ver renta" onClick={() => push({ kind: "rental", leaseId: rental.leaseId, paying: true })} />
-            </ul>
-          </div>
+          <section key={rental.leaseId} className="app-due">
+            <p className="ledger-month">{label}</p>
+            <button type="button" className="row-link" onClick={() => push({ kind: "rental", leaseId: rental.leaseId, paying: true })}>
+              <span className="ledger-total">{formatMoney(next ? next.amountCentavos : rental.rentCentavos)}</span>
+              <span className={line?.late ? "ledger-detail app-late" : "ledger-detail"}>
+                {line?.late ? <span className="app-dot" aria-hidden="true" /> : null}
+                {line ? (next?.kind === "extra" ? `${next.label ?? "Otro cobro"} · ${line.text}` : line.text) : "Estás al corriente"}
+              </span>
+              <span className="ledger-detail">{subtitle}</span>
+            </button>
+            {next ? (
+              <div className="actions app-actions-start">
+                <button
+                  type="button"
+                  className={primary && rentals.length === 1 ? "button primary" : "button secondary"}
+                  onClick={() => push({ kind: "pay", by: "tenant", chargeId: next._id, title: `${next.kind === "extra" ? (next.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(next.period)}`} · ${rental.unitLabel}`, amountCentavos: next.amountCentavos, who: `Para ${rental.landlordName}` })}
+                >
+                  Pagar
+                </button>
+              </div>
+            ) : null}
+          </section>
         );
       })}
     </>

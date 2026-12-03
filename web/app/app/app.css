@@ -1,7 +1,10 @@
-/* The signed-in app. Spacing, radius, type and color come only from tokens.css (design-tokens.test.ts checks every stylesheet). */
+/* The signed-in app. Spacing, radius, type and color come only from tokens.css (design-tokens.test.ts checks every stylesheet).
+   It follows docs/design-system.md, "Main app: a calm ledger": one flat canvas in the centered column, everything
+   left-aligned, rows between hairlines, color only where something needs attention. Sign-in, the question
+   flows and the payment moment are centered. */
 
 .app-main {
-  padding-bottom: var(--space-20);
+  padding-bottom: calc(var(--space-20) + var(--space-12));
 }
 
 .app-auth {
@@ -9,7 +12,30 @@
   padding-bottom: var(--space-20);
 }
 
-/* The four tabs: a bar along the bottom on phones, a row under the header from 720 px. */
+.app-welcome .lead {
+  margin-bottom: var(--content-gap);
+}
+
+.app-welcome-note {
+  margin: var(--section-gap) 0 0;
+}
+
+.app-demo {
+  margin-top: var(--section-gap);
+}
+
+/* The ink button of the welcome screen ("Explorar como demo"), as iOS inkActionStyle. */
+.button.ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.button.ink:hover {
+  opacity: 0.86;
+}
+
+/* The tab bar: the same four tabs as iOS, along the bottom, as wide as the column. */
 .app-tabs {
   position: fixed;
   inset: auto 0 0 0;
@@ -22,63 +48,56 @@
 .app-tabs ul {
   display: flex;
   justify-content: space-around;
-  list-style: none;
-  margin: 0;
+  max-width: var(--column-max-width);
+  margin: 0 auto;
   padding: var(--space-2) var(--screen-margin);
+  list-style: none;
 }
 
 .app-tab {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--min-tap-target);
   min-height: var(--min-tap-target);
   padding: 0 var(--space-3);
   background: none;
   border: 0;
   font: inherit;
-  font-size: var(--type-subheadline-size);
+  font-size: var(--type-footnote-size);
   color: var(--ink-secondary);
   cursor: pointer;
+}
+
+.app-tab .sketch-icon {
+  color: inherit;
 }
 
 .app-tab[aria-current="page"] {
   color: var(--ink);
   font-weight: var(--type-headline-weight);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.5em;
 }
 
 .app-tab:focus-visible,
 .row-link:focus-visible,
-.app-back:focus-visible {
+.app-back:focus-visible,
+.app-texttab:focus-visible,
+.app-text-button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
 .app-tab-count {
-  display: inline-block;
-  margin-left: var(--space-1);
+  position: absolute;
+  top: 0;
+  left: 55%;
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--primary);
   color: var(--on-primary);
   font-size: var(--type-footnote-size);
-}
-
-@media (min-width: 720px) {
-  .app-tabs {
-    position: static;
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .app-tabs ul {
-    justify-content: flex-start;
-    gap: var(--space-4);
-    max-width: var(--content-max-width);
-    margin: 0 auto;
-    padding: 0 var(--screen-margin);
-  }
 }
 
 .app-screen {
@@ -96,31 +115,103 @@
   cursor: pointer;
 }
 
+/* A section's label: quiet, secondary ink, 32 above it and 8 under it (sectionLabelLead and sectionLabelGap, scaled for the web). */
 .app-section-title {
-  margin-top: var(--section-break);
-  font-size: var(--type-headline-size);
-  font-weight: var(--type-headline-weight);
+  margin: var(--content-gap) 0 var(--space-2);
   font-family: var(--font-body);
+  font-size: var(--type-subheadline-size);
+  font-weight: var(--type-headline-weight);
   letter-spacing: 0;
+  color: var(--ink-secondary);
+}
+
+.app-screen > h1 + .app-section-title,
+.app-screen > .lead + .app-section-title {
+  margin-top: 0;
+}
+
+.app-screen > .lead,
+.app-auth .lead {
+  margin-bottom: var(--content-gap);
+}
+
+.app-screen > h1:not(:has(+ .lead)) {
+  margin-bottom: var(--content-gap);
 }
 
 .app-empty {
-  margin-top: var(--section-break);
+  margin-top: var(--section-gap);
 }
 
-.app-total {
-  margin: var(--stack-regular) 0 var(--section-gap);
+.app-empty .lead {
+  margin-bottom: var(--section-gap);
 }
 
-.app-wrap {
-  overflow-wrap: anywhere;
-  text-align: right;
+/* Buttons under a screen's content: the column's width, left-aligned like the ledger. */
+.app-actions-start {
+  align-items: stretch;
+  margin-top: var(--content-gap);
 }
 
-.app-link {
-  overflow-wrap: anywhere;
-  font-size: var(--type-footnote-size);
-  color: var(--ink-secondary);
+.app-actions-start .button {
+  max-width: none;
+  width: 100%;
+}
+
+.ledger-rows + .app-actions-start,
+.note + .app-actions-start {
+  margin-top: var(--content-gap);
+}
+
+.ledger-rows + .ledger-rows,
+.ledger-rows + .note,
+.note + .ledger-rows {
+  margin-top: var(--content-gap);
+}
+
+/* Every list closes with a hairline, so a single row reads as a row. */
+.app-main .ledger-rows > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.app-main .app-rows-open > li:last-child {
+  border-bottom: 0;
+}
+
+.app-summary {
+  margin-bottom: var(--content-gap);
+}
+
+.app-summary .ledger-sub {
+  margin-bottom: var(--space-3);
+}
+
+.app-due {
+  margin-bottom: var(--content-gap);
+}
+
+.app-due .row-link {
+  display: block;
+}
+
+.app-due .ledger-total {
+  display: block;
+}
+
+/* Late is the only color in the ledger: a dot and the detail line. */
+.ledger-detail.app-late {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-late-text);
+}
+
+.app-dot {
+  flex-shrink: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--status-late-text);
 }
 
 /* A row that opens something: the ledger row as a button, with no box of its own. */
@@ -150,8 +241,83 @@
   overflow-wrap: anywhere;
 }
 
-.app-row-title + .amount {
-  flex-shrink: 0;
+.app-wrap {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.app-link {
+  overflow-wrap: anywhere;
+  font-size: var(--type-footnote-size);
+  color: var(--ink-secondary);
+}
+
+/* TextTabs: words, the chosen one in ink and underlined. */
+.app-texttabs {
+  display: flex;
+  gap: var(--space-6);
+  margin-bottom: var(--content-gap);
+}
+
+.app-texttab {
+  padding: 0 0 var(--space-1);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-headline-size);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.app-texttab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: var(--type-headline-weight);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+}
+
+/* MonthStrip: twelve dots. Ink paid, late color unpaid past grace, ink ring due, quiet fill no charge. */
+.month-strip {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.month-dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--fill);
+}
+
+.month-dot.paid {
+  background: var(--ink);
+}
+
+.month-dot.late {
+  background: var(--status-late-text);
+}
+
+.month-dot.due {
+  background: transparent;
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Puntaje */
+.app-score {
+  margin-bottom: var(--content-gap);
+}
+
+.app-score .report-score {
+  margin-bottom: var(--space-2);
+}
+
+.app-tier {
+  margin: 0;
+  font-size: var(--type-headline-size);
+  font-weight: var(--type-headline-weight);
 }
 
 /* Fields: capsules on the fill color, a label above, a hint below. */
@@ -160,6 +326,7 @@
   flex-direction: column;
   gap: var(--stack-regular);
   margin: 0 0 var(--field-gap);
+  text-align: left;
 }
 
 .field-label {
@@ -198,8 +365,84 @@
   margin-top: var(--space-1);
 }
 
+/* Question flows and the payment moment are centered: the header and the one action; fields and choices stay leading. */
+.app-question {
+  text-align: center;
+}
+
+.app-question .lead {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.app-question form,
+.app-auth form {
+  max-width: var(--sample-max-width);
+  margin: 0 auto;
+}
+
+.app-question .actions,
+.app-auth .actions {
+  align-items: center;
+}
+
+.app-question .actions .button,
+.app-auth .actions .button {
+  max-width: var(--sample-max-width);
+  width: 100%;
+}
+
+.app-question .ledger-rows,
+.app-question .app-choices,
+.app-question .note {
+  text-align: left;
+}
+
+.pay-who {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+/* PaymentMark: a quiet circle that gently pulses while the request waits. */
+.pay-mark {
+  width: var(--payment-mark-size);
+  height: var(--payment-mark-size);
+  margin: 0;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  animation: pay-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pay-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-mark {
+    animation: none;
+  }
+}
+
 .app-pay .qr-code {
   margin: var(--stack-regular) 0;
+}
+
+.app-pay .app-choices {
+  width: 100%;
+}
+
+/* "Simular pago (prueba)": a small plain text button, never a bottom button. */
+.app-text-button {
+  margin-top: var(--space-4);
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--type-eyebrow-size);
+  color: var(--ink-secondary);
+  cursor: pointer;
 }
 
 @media print {
@@ -210,75 +453,18 @@
   }
 }
 
-/* Rhythm: one gap between the parts of a screen (the 32 content gap), the 48 break only between
-   sections, and the same width for every stack of buttons. */
-.app-main .column,
-.app-auth .column {
-  margin-left: 0;
+/* Welcome: the buttons stack, centered, at every width (overrides the landing's row of two). */
+.landing .app-welcome .actions {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
 }
 
-.app-screen > .lead,
-.app-auth .lead {
-  margin-bottom: var(--content-gap);
-}
-
-.app-screen > h1 + .app-section-title,
-.app-screen > .app-total + .app-section-title {
-  margin-top: 0;
-}
-
-.app-screen > h1:not(:has(+ .lead)) {
-  margin-bottom: var(--content-gap);
-}
-
-.app-actions-start {
-  align-items: flex-start;
-}
-
-.app-actions-start .button {
+.landing .app-welcome .actions .button {
   width: 100%;
   max-width: var(--sample-max-width);
 }
 
-.app-actions-start + .note,
-.app-auth .actions + .note {
-  margin-top: var(--section-gap);
-}
-
-.ledger-rows + .actions,
-.ledger-rows + .note,
-.note + .actions {
-  margin-top: var(--content-gap);
-}
-
-.app-auth h1 {
-  margin-bottom: var(--section-header-gap);
-}
-
-@media (min-width: 720px) {
-  .app-tabs ul {
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    gap: var(--space-6);
-  }
-
-  .app-tab {
-    padding: 0;
-  }
-}
-
-/* Every list closes with a hairline, so a single row reads as a row. */
-.app-main .ledger-rows > li:last-child {
-  border-bottom: 1px solid var(--border);
-}
-
-.app-main .app-rows-open > li:last-child {
-  border-bottom: 0;
-}
-
-/* Forms are as wide as their buttons. */
-.app-screen form,
-.app-auth form {
-  max-width: var(--sample-max-width);
+.row-link .ledger-detail {
+  display: block;
 }

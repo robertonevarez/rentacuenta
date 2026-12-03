@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import type { BankAccount, LeaseCharge, LeaseItem, ReceivedInvite, TenantItem, TenantLink, TenantRental, UnitItem } from "@/lib/app-types";
+import { ledgerLine } from "@/lib/app-ledger";
 import { isDate, isValidPhone, maskClabe, normalizePhone, pesosToCentavos, displayPhone } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney, formatShortDate } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
-import { Badge, CopyButton, Empty, Field, LoadError, Loading, Row, Screen, SectionTitle, Select, SubmitBar, useAction } from "./ui";
+import { CopyButton, Empty, Field, LedgerRow, LoadError, Loading, MonthStrip, Row, Screen, SectionTitle, Select, SubmitBar, TextTabs, useAction } from "./ui";
 
 const usable = (a: BankAccount) => a.status !== "REGISTER_FAILED" && a.status !== "ERROR";
 
-/** Rentas: the rentals you collect and the ones you pay. */
+/** Rentas: the rentals you collect and the ones you pay as ledger rows, then free properties and the ways to add. */
 export function Rentas() {
   const { me, push } = useApp();
-  const landlord = !!me?.isLandlord;
   const tenant = !!me?.isTenant;
   const { data: leases, error: leasesError } = useQuery<LeaseItem[]>("leases:list");
   const { data: units } = useQuery<UnitItem[]>("units:list");
@@ -23,15 +23,17 @@ export function Rentas() {
   const ended = leases.filter((l) => l.status !== "active");
   const free = (units ?? []).filter((u) => !u.archivedAt && !u.activeLeaseId);
   const paying = (rentals ?? []).filter((r) => r.status === "active");
+  const endedPaying = (rentals ?? []).filter((r) => r.status !== "active");
+  const both = active.length > 0 && paying.length > 0;
 
-  if (!landlord && !tenant && leases.length === 0 && (units ?? []).length === 0) {
+  if (active.length === 0 && paying.length === 0 && ended.length === 0 && endedPaying.length === 0 && free.length === 0) {
     return (
       <Screen title="Rentas">
         <Empty title="Todavía no tienes rentas" message="Aquí verás las rentas que cobras y las que pagas.">
-          <div className="actions app-actions-start">
-            <button type="button" className="button primary" onClick={() => push({ kind: "newUnit" })}>Cobro una renta</button>
-            <button type="button" className="button secondary" onClick={() => push({ kind: "inviteLandlord" })}>Pago una renta</button>
-          </div>
+          <ul className="ledger-rows">
+            <Row title="Cobro una renta" detail="Tu inquilino te paga con CoDi, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
+            <Row title="Pago una renta" detail="Paga con CoDi y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
+          </ul>
         </Empty>
       </Screen>
     );
@@ -41,32 +43,20 @@ export function Rentas() {
     <Screen title="Rentas">
       {active.length > 0 ? (
         <>
-          <SectionTitle>Cobras</SectionTitle>
+          {both ? <SectionTitle>Cobras</SectionTitle> : null}
           <ul className="ledger-rows">
             {active.map((l) => (
-              <Row
-                key={l._id}
-                title={`${l.unitLabel} · ${l.tenantName}`}
-                trailing={formatMoney(l.rentCentavos)}
-                detail={`Día ${l.dueDay} · llega a ${l.bankAccountAlias}`}
-                onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })}
-              />
+              <LedgerRow key={l._id} name={l.tenantName} detail={`${l.unitLabel} · día ${l.dueDay}`} amount={formatMoney(l.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
             ))}
           </ul>
         </>
       ) : null}
       {paying.length > 0 ? (
         <>
-          <SectionTitle>Pagas</SectionTitle>
+          {both ? <SectionTitle>Pagas</SectionTitle> : null}
           <ul className="ledger-rows">
             {paying.map((r) => (
-              <Row
-                key={r.leaseId}
-                title={`${r.unitLabel} · ${r.landlordName}`}
-                trailing={formatMoney(r.rentCentavos)}
-                detail={`Día ${r.dueDay}`}
-                onClick={() => push({ kind: "rental", leaseId: r.leaseId, paying: true })}
-              />
+              <LedgerRow key={r.leaseId} name={r.landlordName} detail={`${r.unitLabel} · día ${r.dueDay}`} amount={formatMoney(r.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: r.leaseId, paying: true })} />
             ))}
           </ul>
         </>
@@ -76,98 +66,155 @@ export function Rentas() {
           <SectionTitle>Propiedades libres</SectionTitle>
           <ul className="ledger-rows">
             {free.map((u) => (
-              <Row key={u._id} title={u.label} detail={u.address ?? "Agrega una renta en esta propiedad"} onClick={() => push({ kind: "newLease", unitId: u._id })} />
+              <LedgerRow key={u._id} name={u.label} detail={u.address ?? "Agrega una renta en esta propiedad"} onClick={() => push({ kind: "newLease", unitId: u._id })} />
             ))}
           </ul>
         </>
       ) : null}
-      {ended.length > 0 ? (
+      {ended.length + endedPaying.length > 0 ? (
         <>
           <SectionTitle>Rentas que terminaron</SectionTitle>
           <ul className="ledger-rows">
             {ended.map((l) => (
-              <Row key={l._id} title={`${l.unitLabel} · ${l.tenantName}`} detail={l.endDate ? `Terminó el ${formatShortDate(l.endDate)}` : "Terminó"} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
+              <LedgerRow key={l._id} name={l.tenantName} detail={`${l.unitLabel} · ${l.endDate ? `terminó el ${formatShortDate(l.endDate)}` : "terminó"}`} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
+            ))}
+            {endedPaying.map((r) => (
+              <LedgerRow key={r.leaseId} name={r.landlordName} detail={`${r.unitLabel} · ${r.endDate ? `terminó el ${formatShortDate(r.endDate)}` : "terminó"}`} onClick={() => push({ kind: "rental", leaseId: r.leaseId, paying: true })} />
             ))}
           </ul>
         </>
       ) : null}
-      {active.length === 0 && paying.length === 0 ? <p className="note">Tu inquilino te paga con CoDi, directo a tu cuenta.</p> : null}
-      <div className="actions app-actions-start">
-        <button type="button" className="button primary" onClick={() => push({ kind: "newLease" })}>Nueva renta</button>
-      </div>
       <SectionTitle>Agregar</SectionTitle>
       <ul className="ledger-rows">
+        <Row title="Cobro una renta" onClick={() => push({ kind: "newLease" })} />
+        <Row title="Pago una renta" onClick={() => push({ kind: "inviteLandlord" })} />
         <Row title="Propiedad" onClick={() => push({ kind: "newUnit" })} />
         <Row title="Inquilino" onClick={() => push({ kind: "newTenant" })} />
-        <Row title="Invitar a mi arrendador" onClick={() => push({ kind: "inviteLandlord" })} />
       </ul>
     </Screen>
   );
 }
 
-/** A rental's detail: its charges, and as the landlord the link for the tenant and the actions on the lease. */
+function stripStates(charges: LeaseCharge[]): ("paid" | "late" | "due" | "none")[] {
+  const rent = charges.filter((c) => c.kind === "rent").slice(0, 12).reverse();
+  const states = rent.map((c) => (c.status === "paid" ? "paid" : c.status === "late" ? "late" : c.status === "scheduled" ? "none" : "due") as "paid" | "late" | "due" | "none");
+  return [...Array<"none">(Math.max(0, 12 - states.length)).fill("none"), ...states];
+}
+
+/** A rental's detail: tabs "Pagos" | "Renta"; Pagos holds what is due, the last twelve months, other charges and the months. */
 export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boolean }) {
   const { push, today } = useApp();
+  const [tab, setTab] = useState<"pagos" | "renta">("pagos");
   const { data: leases } = useQuery<LeaseItem[]>("leases:list", paying ? "skip" : {});
   const { data: rentals } = useQuery<TenantRental[]>("charges:listForTenant", paying ? {} : "skip");
   const { data: leaseCharges, error } = useQuery<LeaseCharge[]>("charges:listForLease", paying ? "skip" : { leaseId });
   const lease = leases?.find((l) => l._id === leaseId);
   const rental = rentals?.find((r) => r.leaseId === leaseId);
+  const charges = paying ? rental?.charges : leaseCharges;
+  const isActive = paying ? rental?.status === "active" : lease?.status === "active";
+  const title = paying ? rental?.unitLabel : lease?.tenantName;
+  const subtitle = paying ? rental?.landlordName : lease?.unitLabel;
+  if ((paying ? !rental : !lease) || !charges || !title) return <Screen title="Renta" back>{error ? <LoadError error={error} /> : <Loading />}</Screen>;
 
-  if (paying) {
-    if (!rental) return <Screen title="Renta" back><Loading /></Screen>;
-    return (
-      <Screen title={rental.unitLabel} lead={`${rental.landlordName} · ${formatMoney(rental.rentCentavos)} al mes, día ${rental.dueDay}`} back>
-        <SectionTitle>Cobros</SectionTitle>
-        <LeaseChargeList charges={rental.charges} today={today} title={`${rental.unitLabel} · ${rental.landlordName}`} by="tenant" />
-      </Screen>
-    );
-  }
-  if (!lease) return <Screen title="Renta" back>{error ? <LoadError error={error} /> : <Loading />}</Screen>;
-  const isActive = lease.status === "active";
-  return (
-    <Screen title={lease.unitLabel} lead={`${lease.tenantName} · ${formatMoney(lease.rentCentavos)} al mes, día ${lease.dueDay}`} back>
-      {!isActive ? <p className="note">Esta renta ya no está activa.</p> : null}
-      <ul className="ledger-rows">
-        <Row title="Inquilino" trailing={lease.tenantName} detail={displayPhone(lease.tenantPhone)} />
-        <Row title="Llega a" trailing={lease.bankAccountAlias} />
-        <Row title="Desde" trailing={formatShortDate(lease.startDate)} detail={lease.endDate ? `Termina el ${formatShortDate(lease.endDate)}` : undefined} />
-      </ul>
-      {isActive ? <TenantLinkSection leaseId={leaseId} /> : null}
-      <SectionTitle>Cobros</SectionTitle>
-      {leaseCharges ? <LeaseChargeList charges={leaseCharges} today={today} title={lease.unitLabel} by="landlord" /> : <Loading />}
-      {isActive ? (
-        <div className="actions app-actions-start">
-          <button type="button" className="button primary" onClick={() => push({ kind: "extra", leaseId })}>Nuevo cobro</button>
-          <button type="button" className="button secondary" onClick={() => push({ kind: "editLease", leaseId })}>Editar renta</button>
-          <button type="button" className="button secondary" onClick={() => push({ kind: "editTenant", tenantId: lease.tenantId })}>Editar inquilino</button>
-          <button type="button" className="button secondary" onClick={() => push({ kind: "endLease", leaseId })}>Terminar renta</button>
-        </div>
-      ) : null}
-    </Screen>
-  );
-}
-
-function LeaseChargeList({ charges, today, title, by }: { charges: LeaseCharge[]; today: string; title: string; by: "landlord" | "tenant" }) {
-  const { push } = useApp();
-  if (charges.length === 0) return <p className="note">Todavía no hay cobros.</p>;
-  return (
+  const rentCharges = charges.filter((c) => c.kind === "rent");
+  const extras = charges.filter((c) => c.kind === "extra");
+  const unpaid = rentCharges.filter((c) => c.status !== "paid" && c.payable).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const next = unpaid[0];
+  const recent = rentCharges.slice(0, 12);
+  const paidCount = recent.filter((c) => c.status === "paid").length;
+  const nextLine = next ? ledgerLine(next, today) : null;
+  const unitLabel = paying ? rental!.unitLabel : lease!.unitLabel;
+  const personName = paying ? rental!.landlordName : lease!.tenantName;
+  const sheet = (c: LeaseCharge) =>
+    ({ kind: "pay", by: paying ? "tenant" : "landlord", chargeId: c._id, title: `${c.kind === "extra" ? (c.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(c.period)}`} · ${unitLabel}`, amountCentavos: c.amountCentavos, who: paying ? `Para ${personName}` : `De ${personName}` }) as const;
+  const open = (c: LeaseCharge) => (paying ? (c.status === "paid" ? () => push({ kind: "receipt", chargeId: c._id }) : c.payable ? () => push(sheet(c)) : undefined) : () => push({ kind: "charge", chargeId: c._id }));
+  const rows = (list: LeaseCharge[], withMonth: boolean) => (
     <ul className="ledger-rows">
-      {charges.map((c) => {
-        const badge = c.status === "paid" ? (c.paidVia === "declared" ? "Pagado · sin CoDi" : "Pagado") : c.status === "late" ? "Atrasado" : "Pendiente";
+      {list.map((c) => {
+        const line = ledgerLine({ ...c, kind: "rent" }, today, undefined, false);
         const name = c.kind === "extra" ? (c.label ?? "Otro cobro") : formatLongPeriod(c.period);
-        const detail = c.status === "paid" ? (c.paidDate ? `Pagado el ${formatShortDate(c.paidDate)}` : "") : c.dueDate < today ? `Venció el ${formatShortDate(c.dueDate)}` : `Vence el ${formatShortDate(c.dueDate)}`;
-        const onClick =
-          by === "landlord"
-            ? () => push({ kind: "charge", chargeId: c._id })
-            : c.status === "paid"
-              ? () => push({ kind: "receipt", chargeId: c._id })
-              : c.payable
-                ? () => push({ kind: "pay", by: "tenant", chargeId: c._id, payKind: "push", title })
-                : undefined;
-        return <Row key={c._id} title={name} trailing={formatMoney(c.amountCentavos)} status={<Badge badge={badge} />} detail={detail} onClick={onClick} />;
+        return <LedgerRow key={c._id} name={withMonth ? name.charAt(0).toUpperCase() + name.slice(1) : name} detail={line.text} late={line.late} paid={c.status === "paid"} amount={formatMoney(c.amountCentavos)} onClick={open(c)} />;
       })}
     </ul>
+  );
+
+  return (
+    <Screen title={title} lead={subtitle} back>
+      {!isActive ? <p className="note">Esta renta ya no está activa.</p> : null}
+      <TextTabs
+        tabs={[
+          { id: "pagos", label: "Pagos" },
+          { id: "renta", label: "Renta" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "pagos" ? (
+        <>
+          {isActive && next ? (
+            <div className="app-due">
+              <p className="ledger-month">{paying ? "Por pagar" : "Por cobrar"}</p>
+              <p className="ledger-total">{formatMoney(next.amountCentavos)}</p>
+              <p className={nextLine?.late ? "ledger-detail app-late" : "ledger-detail"}>
+                {nextLine?.late ? <span className="app-dot" aria-hidden="true" /> : null}
+                {nextLine?.text}
+              </p>
+              <div className="actions app-actions-start">
+                <button type="button" className="button primary" onClick={() => push(sheet(next))}>{paying ? "Pagar" : "Cobrar ahora"}</button>
+              </div>
+            </div>
+          ) : null}
+          {recent.length > 0 ? (
+            <>
+              <SectionTitle>Últimos 12 meses</SectionTitle>
+              <MonthStrip states={stripStates(charges)} />
+              <p className="ledger-sub">{paidCount} de {recent.length} meses pagados</p>
+            </>
+          ) : null}
+          {extras.length > 0 ? (
+            <>
+              <SectionTitle>Otros cobros</SectionTitle>
+              {rows(extras, false)}
+            </>
+          ) : null}
+          <SectionTitle>Pagos</SectionTitle>
+          {rentCharges.length === 0 ? <p className="note">Todavía no hay cobros.</p> : rows(rentCharges, true)}
+          <p className="note">{paying ? "Toca un mes pagado con CoDi para ver su recibo." : "Toca un mes para ver su cobro."}</p>
+        </>
+      ) : paying ? (
+        <ul className="ledger-rows">
+          <Row title="Arrendador" trailing={rental!.landlordName} />
+          <Row title="Renta" trailing={formatMoney(rental!.rentCentavos)} />
+          <Row title="Día de pago" trailing={String(rental!.dueDay)} />
+          <Row title="Desde" trailing={formatShortDate(rental!.startDate)} />
+          {rental!.endDate ? <Row title="Termina" trailing={formatShortDate(rental!.endDate)} /> : null}
+        </ul>
+      ) : (
+        <>
+          <ul className="ledger-rows">
+            <Row title="Renta" trailing={formatMoney(lease!.rentCentavos)} />
+            <Row title="Día de pago" trailing={String(lease!.dueDay)} />
+            <Row title="Celular" trailing={displayPhone(lease!.tenantPhone)} />
+            <Row title="Llega a" trailing={lease!.bankAccountAlias} />
+            <Row title="Desde" trailing={formatShortDate(lease!.startDate)} />
+            {lease!.endDate ? <Row title={isActive ? "Termina" : "Terminó"} trailing={formatShortDate(lease!.endDate)} /> : null}
+          </ul>
+          {isActive ? (
+            <>
+              <ul className="ledger-rows">
+                <Row title="Nuevo cobro" onClick={() => push({ kind: "extra", leaseId })} />
+                <Row title="Editar renta" onClick={() => push({ kind: "editLease", leaseId })} />
+                <Row title="Editar inquilino" onClick={() => push({ kind: "editTenant", tenantId: lease!.tenantId })} />
+              </ul>
+              <TenantLinkSection leaseId={leaseId} />
+              <ul className="ledger-rows">
+                <Row title="Terminar renta" onClick={() => push({ kind: "endLease", leaseId })} />
+              </ul>
+            </>
+          ) : null}
+        </>
+      )}
+    </Screen>
   );
 }
 
@@ -201,7 +248,7 @@ export function NewUnitScreen() {
   const [address, setAddress] = useState("");
   const { working, error, run } = useAction();
   return (
-    <Screen title="Agregar propiedad" lead="El nombre con el que la reconoces: Depto 3, Casa Colima." back>
+    <Screen question title="Agregar propiedad" lead="El nombre con el que la reconoces: Depto 3, Casa Colima." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -222,7 +269,7 @@ export function NewTenantScreen() {
   const [phone, setPhone] = useState("");
   const { working, error, run } = useAction();
   return (
-    <Screen title="Agregar inquilino" back>
+    <Screen question title="Agregar inquilino" back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -276,7 +323,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   }
 
   return (
-    <Screen title="Nueva renta" lead="Dos pasos y tu inquilino te paga con CoDi, directo a tu cuenta." back>
+    <Screen question title="Nueva renta" lead="Dos pasos y tu inquilino te paga con CoDi, directo a tu cuenta." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -301,7 +348,7 @@ export function EditLeaseScreen({ leaseId }: { leaseId: string }) {
   const { data: leases } = useQuery<LeaseItem[]>("leases:list");
   const { data: accounts } = useQuery<BankAccount[]>("bankAccounts:listMine");
   const lease = leases?.find((l) => l._id === leaseId);
-  if (!lease || !accounts) return <Screen title="Editar renta" back><Loading /></Screen>;
+  if (!lease || !accounts) return <Screen question title="Editar renta" back><Loading /></Screen>;
   return <EditLeaseForm lease={lease} accounts={accounts.filter(usable)} onDone={pop} api={api} />;
 }
 
@@ -314,7 +361,7 @@ function EditLeaseForm({ lease, accounts, onDone, api }: { lease: LeaseItem; acc
   const day = Number(dueDay);
   const valid = centavos !== null && Number.isInteger(day) && day >= 1 && day <= 31;
   return (
-    <Screen title="Editar renta" lead="El cobro de este mes se ajusta mientras siga sin pagar." back>
+    <Screen question title="Editar renta" lead="El cobro de este mes se ajusta mientras siga sin pagar." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -342,11 +389,11 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
   const [name, setName] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const { working, error, run } = useAction();
-  if (!tenant) return <Screen title="Editar inquilino" back><Loading /></Screen>;
+  if (!tenant) return <Screen question title="Editar inquilino" back><Loading /></Screen>;
   const nameValue = name ?? tenant.name;
   const phoneValue = phone ?? displayPhone(tenant.phone);
   return (
-    <Screen title="Editar inquilino" back>
+    <Screen question title="Editar inquilino" back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -370,7 +417,7 @@ export function EndLeaseScreen({ leaseId }: { leaseId: string }) {
   const [endDate, setEndDate] = useState(today);
   const { working, error, run } = useAction();
   return (
-    <Screen title="Terminar renta" lead="Tu inquilino ya no verá cobros después de esa fecha. Lo ya cobrado se queda en tu historial." back>
+    <Screen question title="Terminar renta" lead="Tu inquilino ya no verá cobros después de esa fecha. Lo ya cobrado se queda en tu historial." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -410,7 +457,7 @@ export function InviteLandlordScreen() {
     );
   }
   return (
-    <Screen title="Invitar a mi arrendador" lead="Paga con CoDi y arma tu historial de buen inquilino. Tu arrendador cobra directo a su cuenta." back>
+    <Screen question title="Invitar a mi arrendador" lead="Paga con CoDi y arma tu historial de buen inquilino. Tu arrendador cobra directo a su cuenta." back>
       <form
         onSubmit={async (e) => {
           e.preventDefault();

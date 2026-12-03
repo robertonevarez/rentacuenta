@@ -58,10 +58,10 @@ export function Select({
 }
 
 /** A screen of the signed-in app: an optional back button, a title and a lead. */
-export function Screen({ title, lead, back = false, children }: { title: string; lead?: string; back?: boolean; children: ReactNode }) {
+export function Screen({ title, lead, back = false, question = false, children }: { title: string; lead?: string; back?: boolean; question?: boolean; children: ReactNode }) {
   const { pop } = useApp();
   return (
-    <section className="app-screen">
+    <section className={question ? "app-screen app-question" : "app-screen"}>
       {back ? (
         <button type="button" className="app-back" onClick={pop}>
           ← Atrás
@@ -219,5 +219,103 @@ export function CopyButton({ text, label = "Copiar enlace" }: { text: string; la
     >
       {state === "copied" ? "Enlace copiado" : state === "failed" ? "No se pudo copiar" : label}
     </button>
+  );
+}
+
+/** The ledger row: name and amount, then one quiet detail line. Late is the only color (a dot and the line); paid dims the amount and adds a check. */
+export function LedgerRow({
+  name,
+  detail,
+  amount,
+  late = false,
+  paid = false,
+  onClick,
+}: {
+  name: ReactNode;
+  detail?: ReactNode;
+  amount?: ReactNode;
+  late?: boolean;
+  paid?: boolean;
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      <span className="ledger-head">
+        <strong className="app-row-title">{name}</strong>
+        {amount !== undefined ? (
+          <span className={paid ? "ledger-amount paid" : "ledger-amount"}>
+            {paid ? (
+              <span className="ledger-check" aria-hidden="true">
+                ✓
+              </span>
+            ) : null}
+            <span className="amount">{amount}</span>
+          </span>
+        ) : null}
+      </span>
+      {detail ? (
+        <span className={late ? "ledger-detail app-late" : "ledger-detail"}>
+          {late ? <span className="app-dot" aria-hidden="true" /> : null}
+          {detail}
+        </span>
+      ) : null}
+    </>
+  );
+  return <li>{onClick ? <button type="button" className="row-link" onClick={onClick}>{body}</button> : <div className="row-static">{body}</div>}</li>;
+}
+
+/** CollectedSummary: the month, what has come in, "cobrado de", and one capsule per rent, paid first. */
+export function CollectedSummary({
+  label,
+  paid,
+  total,
+  segments,
+  prefix = "cobrado de",
+}: {
+  label?: string;
+  paid: string;
+  total: string;
+  segments?: boolean[];
+  prefix?: string;
+}) {
+  return (
+    <div className="app-summary">
+      {label ? <p className="ledger-month">{label}</p> : null}
+      <p className="ledger-total">{paid}</p>
+      <p className="ledger-sub">
+        {prefix} {total}
+      </p>
+      {segments ? (
+        <div className="ledger-bar" aria-hidden="true">
+          {segments.map((isPaid, i) => (
+            <span key={i} className={isPaid ? "ledger-segment paid" : "ledger-segment"} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Text tabs ("Este mes" | "Historial", "Pagos" | "Renta"): words, the chosen one in ink with an underline. */
+export function TextTabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
+  return (
+    <div className="app-texttabs" role="tablist">
+      {tabs.map((t) => (
+        <button key={t.id} type="button" role="tab" aria-selected={value === t.id} className="app-texttab" onClick={() => onChange(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** MonthStrip: the last twelve months as dots. Ink paid, late color unpaid past grace, ink ring due, quiet fill no charge. */
+export function MonthStrip({ states }: { states: ("paid" | "late" | "due" | "none")[] }) {
+  return (
+    <div className="month-strip" aria-hidden="true">
+      {states.map((s, i) => (
+        <span key={i} className={`month-dot ${s}`} />
+      ))}
+    </div>
   );
 }

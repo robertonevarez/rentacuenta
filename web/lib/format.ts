@@ -116,3 +116,13 @@ export function formatLongPeriod(period: string): string {
   const { year, month } = dateParts(`${period}-01`);
   return `${MONTHS[month - 1] ?? ""} ${year}`.trim();
 }
+
+/** Whole days from `from` to `to` (both "YYYY-MM-DD"); negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "2026-11" -> "noviembre" */
+export function monthName(period: string): string {
+  return formatLongPeriod(period).split(" ")[0] ?? "";
+}
