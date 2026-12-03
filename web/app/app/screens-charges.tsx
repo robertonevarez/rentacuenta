@@ -66,7 +66,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
   const paid = charge.status === "paid";
   const open = openAttempt(charge);
   const canCollect = !paid && charge.leaseActive && !charge.leaseEnded;
-  const line = ledgerLine(charge, today);
+  const line = ledgerLine({ ...charge, kind: "rent" }, today, undefined, false);
   const sheet = { kind: "pay", by: "landlord", chargeId, title: `${title} · ${charge.unitLabel}`, amountCentavos: charge.amountCentavos, who: `De ${charge.tenantName}` } as const;
 
   return (
@@ -211,14 +211,14 @@ export function MonthScreen({ period }: { period: string }) {
       {!data ? error ? <LoadError error={error} /> : <Loading /> : data.rows.length === 0 ? (
         <LeadingHeader title="Sin cobros" message="Ese mes no tuvo cobros." />
       ) : (
-        <MonthLedger rows={data.rows} />
+        <MonthLedger rows={data.rows} past={period < data.today.slice(0, 7)} />
       )}
     </Screen>
   );
 }
 
-/** The total and the sections of one month's charges: Por cobrar, Pagado and Próximas. */
-export function MonthLedger({ rows, overdue = [], label }: { rows: ChargeRow[]; overdue?: ChargeRow[]; label?: string }) {
+/** The total and the sections of one month's charges: Por cobrar (Sin pagar once the month is over) and Pagado. */
+export function MonthLedger({ rows, overdue = [], label, past = false }: { rows: ChargeRow[]; overdue?: ChargeRow[]; label?: string; past?: boolean }) {
   const sections = splitCobros({ rows, overdue });
   const paid = rows.filter((r) => r.status === "paid").reduce((sum, r) => sum + r.amountCentavos, 0);
   const total = rows.reduce((sum, r) => sum + r.amountCentavos, 0);
@@ -227,7 +227,7 @@ export function MonthLedger({ rows, overdue = [], label }: { rows: ChargeRow[]; 
       <CollectedSummary label={label} paid={formatMoney(paid)} total={formatMoney(total)} segments={segmentsOf(rows)} />
       {sections.due.length > 0 ? (
         <>
-          <SectionTitle>{label === undefined ? "Sin pagar" : "Por cobrar"}</SectionTitle>
+          <SectionTitle>{past ? "Sin pagar" : "Por cobrar"}</SectionTitle>
           <ChargeList rows={sections.due} showMonth={label !== undefined} />
         </>
       ) : null}
@@ -235,12 +235,6 @@ export function MonthLedger({ rows, overdue = [], label }: { rows: ChargeRow[]; 
         <>
           <SectionTitle>Pagado</SectionTitle>
           <ChargeList rows={sections.paid} showMonth={label !== undefined} />
-        </>
-      ) : null}
-      {sections.upcoming.length > 0 ? (
-        <>
-          <SectionTitle>Próximas</SectionTitle>
-          <ChargeList rows={sections.upcoming} showMonth={label !== undefined} />
         </>
       ) : null}
     </>

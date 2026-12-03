@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { BankAccount, LeaseCharge, LeaseItem, ReceivedInvite, TenantItem, TenantLink, TenantRental, UnitItem } from "@/lib/app-types";
-import { ledgerLine } from "@/lib/app-ledger";
+import { leaseLine, ledgerLine } from "@/lib/app-ledger";
 import { isDate, isValidPhone, maskClabe, normalizePhone, pesosToCentavos, displayPhone } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney, formatShortDate, monthName } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
@@ -43,7 +43,7 @@ function AddMenu() {
 
 /** Rentas: the rentals you collect and the ones you pay as ledger rows, then free properties and the ways to add. */
 export function Rentas() {
-  const { me, push } = useApp();
+  const { me, push, today } = useApp();
   const tenant = !!me?.isTenant;
   const { data: leases, error: leasesError } = useQuery<LeaseItem[]>("leases:list");
   const { data: units } = useQuery<UnitItem[]>("units:list");
@@ -76,7 +76,7 @@ export function Rentas() {
           {both ? <SectionTitle>Cobras</SectionTitle> : null}
           <Rows>
             {active.map((l) => (
-              <LedgerRow key={l._id} name={l.tenantName} detail={`${l.unitLabel} · día ${l.dueDay}`} amount={formatMoney(l.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
+              <LedgerRow key={l._id} name={l.tenantName} detail={leaseLine(l, today)} amount={formatMoney(l.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
             ))}
           </Rows>
         </>
@@ -86,7 +86,7 @@ export function Rentas() {
           {both ? <SectionTitle>Pagas</SectionTitle> : null}
           <Rows>
             {paying.map((r) => (
-              <LedgerRow key={r.leaseId} name={r.landlordName} detail={`${r.unitLabel} · día ${r.dueDay}`} amount={formatMoney(r.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: r.leaseId, paying: true })} />
+              <LedgerRow key={r.leaseId} name={r.landlordName} detail={leaseLine(r, today)} amount={formatMoney(r.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: r.leaseId, paying: true })} />
             ))}
           </Rows>
         </>

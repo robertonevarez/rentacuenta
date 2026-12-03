@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ledgerLine, segmentsOf, splitCobros } from "./app-ledger";
+import { leaseLine, ledgerLine, rentStatus, segmentsOf, splitCobros, upcomingLeases } from "./app-ledger";
 import type { ChargeRow } from "./app-types";
 
 const row = (over: Partial<ChargeRow>): ChargeRow => ({
@@ -41,19 +41,53 @@ describe("ledgerLine", () => {
 });
 
 describe("cobros sections", () => {
-  it("puts earlier months first in Por cobrar, then Pagado, then Próximas", () => {
+  it("puts earlier months first in Por cobrar, every unpaid charge of the month after them, then Pagado", () => {
     const page = {
       overdue: [row({ _id: "old", status: "late", dueDate: "2026-11-01", period: "2026-11" })],
       rows: [
         row({ _id: "paid1", status: "paid", paidDate: "2026-12-01" }),
         row({ _id: "due1", dueDate: "2026-12-06" }),
-        row({ _id: "next", status: "scheduled", dueDate: "2027-01-05" }),
+        row({ _id: "sched", status: "scheduled", dueDate: "2026-12-01" }),
       ],
     };
     const s = splitCobros(page);
-    expect(s.due.map((r) => r._id)).toEqual(["old", "due1"]);
+    expect(s.due.map((r) => r._id)).toEqual(["old", "sched", "due1"]);
     expect(s.paid.map((r) => r._id)).toEqual(["paid1"]);
-    expect(s.upcoming.map((r) => r._id)).toEqual(["next"]);
     expect(segmentsOf(page.rows)).toEqual([true, false, false]);
+  });
+
+  it("lists as Próximas the active rentals with no rent charge this month", () => {
+    const leases = [
+      { _id: "l", status: "active" },
+      { _id: "new", status: "active" },
+      { _id: "old", status: "ended" },
+    ];
+    const rows = [row({ leaseId: "l" }), row({ leaseId: "new", kind: "extra" })];
+    expect(upcomingLeases(leases, rows).map((l) => l._id)).toEqual(["new"]);
+    expect(leaseLine({ unitLabel: "Casa", dueDay: 5, startDate: "2027-01-01" }, "2026-12-03")).toBe("Casa · empieza el 1 ene");
+    expect(leaseLine({ unitLabel: "Casa", dueDay: 5, startDate: "2026-01-01" }, "2026-12-03")).toBe("Casa · día 5");
+  });
+});
+
+describe("rentStatus (TenantRental.status)", () => {
+  const charge = (period: string, status: "paid" | "sent" | "late", extra = {}) => ({
+    _id: period, period, dueDate: `${period}-01`, amountCentavos: 980000, status, paidDate: status === "paid" ? `${period}-02` : undefined,
+    latestAttempt: null, payable: status !== "paid", kind: "rent" as const, ...extra,
+  });
+  const rental = (charges: ReturnType<typeof charge>[], extra = {}) => ({ rentCentavos: 980000, dueDay: 1, startDate: "2026-01-01", status: "active", charges, ...extra });
+
+  it("says when it was paid and when the next one is due", () => {
+    expect(rentStatus(rental([charge("2026-12", "paid"), charge("2026-11", "paid")]), "2026-12-03")).toEqual({
+      amountCentavos: 980000, text: "Pagada el 2 dic · la próxima vence el 1 ene", late: false, paid: true,
+    });
+  });
+
+  it("adds up every unpaid month behind the earliest", () => {
+    const s = rentStatus(rental([charge("2026-12", "sent"), charge("2026-11", "late")]), "2026-12-03");
+    expect(s).toEqual({ amountCentavos: 1960000, text: "32 días tarde · 2 meses por pagar", late: true, paid: false });
+  });
+
+  it("names the first payment before any charge", () => {
+    expect(rentStatus(rental([], { startDate: "2027-01-01" }), "2026-12-03").text).toBe("Tu primer pago vence el 1 ene");
   });
 });

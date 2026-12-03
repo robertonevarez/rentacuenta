@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { ChargesPage, SentInvite, TenantRental } from "@/lib/app-types";
+import type { ChargesPage, LeaseItem, SentInvite, TenantRental } from "@/lib/app-types";
 import { formatLongPeriod, formatMoney, monthName } from "@/lib/format";
-import { ledgerLine } from "@/lib/app-ledger";
+import { dueRent, leaseLine, ledgerLine, rentStatus, upcomingLeases } from "@/lib/app-ledger";
 import { useApp, useQuery } from "./app-context";
 import { HistorialSections, MonthLedger } from "./screens-charges";
 import { BottomBar, ChoiceRow, LeadingHeader, LedgerRow, LoadError, Loading, Primary, RentDueSummary, Rows, Screen, Secondary, SectionTitle, TextTabs } from "./ui";
@@ -16,11 +16,13 @@ export function Inicio() {
   const [tab, setTab] = useState<"month" | "history">("month");
   const { data: page, error: pageError } = useQuery<ChargesPage>("charges:listForLandlord", landlord ? {} : "skip");
   const { data: rentals, error: rentalsError } = useQuery<TenantRental[]>("charges:listForTenant", tenant ? {} : "skip");
+  const { data: leases } = useQuery<LeaseItem[]>("leases:list", landlord ? {} : "skip");
   const invites = me?.pendingInvites ?? [];
   const activeRentals = (rentals ?? []).filter((r) => r.status === "active");
   const showTenant = tenant && activeRentals.length > 0;
   const nothing = !showTenant && !landlord;
-  const nothingToCollect = !!page && page.rows.length === 0 && page.overdue.length === 0;
+  const upcoming = page && leases ? upcomingLeases(leases, page.rows) : [];
+  const nothingToCollect = !!page && !!leases && page.rows.length === 0 && page.overdue.length === 0 && upcoming.length === 0;
   const history = tab === "history" && !!page?.hasHistory;
 
   return (
@@ -73,7 +75,19 @@ export function Inicio() {
                   </BottomBar>
                 </>
               ) : (
-                <MonthLedger rows={page.rows} overdue={page.overdue} label={formatLongPeriod(page.period)} />
+                <>
+                  <MonthLedger rows={page.rows} overdue={page.overdue} label={formatLongPeriod(page.period)} />
+                  {upcoming.length > 0 ? (
+                    <>
+                      <SectionTitle>Próximas</SectionTitle>
+                      <Rows>
+                        {upcoming.map((l) => (
+                          <LedgerRow key={l._id} name={l.tenantName} detail={leaseLine(l, page.today)} amount={formatMoney(l.rentCentavos)} onClick={() => push({ kind: "rental", leaseId: l._id, paying: false })} />
+                        ))}
+                      </Rows>
+                    </>
+                  ) : null}
+                </>
               )}
             </>
           ) : null}
@@ -113,10 +127,13 @@ function TenantRentals({ rentals, pinned }: { rentals: TenantRental[]; pinned: b
   return (
     <>
       {rentals.map((rental) => {
-        const unpaid = rental.charges.filter((c) => c.status !== "paid" && c.payable).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-        const next = unpaid[0];
-        const line = next ? ledgerLine({ ...next, paidDate: next.paidDate }, today) : null;
-        const status = line ? (next?.kind === "extra" ? `${next.label ?? "Otro cobro"} · ${line.text}` : line.text) : "Estás al corriente";
+        // The rent leads (TenantRental.status); an extra speaks only when no rent is due.
+        const rent = dueRent(rental);
+        const extra = rent ? undefined : rental.charges.filter((c) => c.kind === "extra" && c.status !== "paid" && c.payable).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+        const next = rent ?? extra;
+        const extraLine = extra ? ledgerLine(extra, today) : null;
+        const summary = extra && extraLine ? { amountCentavos: extra.amountCentavos, text: extraLine.text, late: extraLine.late, paid: false } : rentStatus(rental, today);
+        const status = summary.text;
         const pay = next
           ? () => push({ kind: "pay", by: "tenant", chargeId: next._id, title: `${next.kind === "extra" ? (next.label ?? "Otro cobro") : `Renta de ${monthName(next.period)}`} · ${rental.unitLabel}`, amountCentavos: next.amountCentavos, who: `Para ${rental.landlordName}` })
           : null;
@@ -124,11 +141,11 @@ function TenantRentals({ rentals, pinned }: { rentals: TenantRental[]; pinned: b
           <section key={rental.leaseId} className="due-block">
             <RentDueSummary
               title={rentals.length > 1 ? rental.unitLabel : "Tu renta"}
-              amount={formatMoney(next ? next.amountCentavos : rental.rentCentavos)}
+              amount={formatMoney(summary.amountCentavos)}
               status={status.charAt(0).toUpperCase() + status.slice(1)}
               detail={`${rental.unitLabel} · ${rental.landlordName}`}
-              late={line?.late}
-              paid={!next}
+              late={summary.late}
+              paid={summary.paid}
               onClick={() => push({ kind: "rental", leaseId: rental.leaseId, paying: true })}
             />
             {pay ? (
