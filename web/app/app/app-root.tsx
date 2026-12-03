@@ -43,6 +43,13 @@ export function AppRoot() {
   }, []);
 
   if (!state) return <PageLoading />;
-  if (!state.token) return <Auth mode={state.mode} onSignedIn={signedIn} onMode={chooseMode} />;
-  return <Shell key={`${state.mode}:${state.token}`} mode={state.mode} token={state.token} onSignOut={signOut} />;
+  return (
+    <div className="ios">
+      {state.token ? (
+        <Shell key={`${state.mode}:${state.token}`} mode={state.mode} token={state.token} onSignOut={signOut} />
+      ) : (
+        <Auth mode={state.mode} onSignedIn={signedIn} onMode={chooseMode} />
+      )}
+    </div>
+  );
 }

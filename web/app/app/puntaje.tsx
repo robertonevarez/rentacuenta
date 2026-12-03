@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { ScoreComponents } from "../_components/report";
-import { StatusText } from "../_components/status-text";
 import type { MyScore, ShareLinkItem } from "@/lib/app-types";
 import type { Report } from "@/lib/types";
 import { formatPoints, formatShortDate, plural } from "@/lib/format";
 import { usePolledQuery } from "@/lib/use-polled-query";
 import { useApp, useQuery } from "./app-context";
-import { CopyButton, Field, LoadError, Loading, Row, Screen, SectionTitle, useAction } from "./ui";
+import { ActionRow, BottomBar, CopyRow, ErrorLine, Help, Input, LeadingHeader, LoadError, Loading, NavRow, Primary, Rows, Screen, SectionTitle, StatusRow, useAction } from "./ui";
 
 /** ScoreHero: the score and its scale on one line, then the tier. */
 function ScoreHero({ score, tier, eyebrow, footnote }: { score: number; tier: string; eyebrow?: string; footnote?: string }) {
@@ -37,20 +36,24 @@ export function Puntaje() {
   if (!data) return <Screen title="Puntaje">{error ? <LoadError error={error} /> : <Loading />}</Screen>;
   const activeLinks = (links ?? []).filter((l) => l.status === "active").length;
 
+  const calc = <NavRow label="Cómo se calcula" onClick={() => push({ kind: "calc" })} />;
+  const bank = <NavRow label="Lo que ve el banco" onClick={() => window.open("/r/ejemplo/", "_blank")} />;
+
   // Someone who pays no rent: the sample, so they can see what a score is.
   if (!data.hasRentals) {
     return (
-      <Screen title="Puntaje" lead="Tu renta puede ser tu historial. Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera.">
+      <Screen title="Puntaje">
+        <LeadingHeader title="Tu renta puede ser tu historial" message="Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera." />
         {sample && sample.status === "ok" && sample.score !== null ? (
           <ScoreHero eyebrow="Ejemplo" score={sample.score} tier={sample.tier} footnote={`${sample.tenantName} · ${sample.monthsCounted} meses verificados con CoDi`} />
         ) : null}
-        <ul className="ledger-rows">
-          <Row title="Cómo se calcula" onClick={() => push({ kind: "calc" })} />
-          <Row title="Lo que ve el banco" onClick={() => window.open("/r/ejemplo/", "_blank")} />
-        </ul>
-        <div className="actions app-actions-start">
-          <button type="button" className="button primary" onClick={() => push({ kind: "inviteLandlord" })}>Pago una renta</button>
-        </div>
+        <Rows>
+          {bank}
+          {calc}
+        </Rows>
+        <BottomBar>
+          <Primary onClick={() => push({ kind: "inviteLandlord" })}>Pago una renta</Primary>
+        </BottomBar>
       </Screen>
     );
   }
@@ -59,14 +62,11 @@ export function Puntaje() {
   if (data.score === null) {
     return (
       <Screen title="Puntaje">
-        <div className="app-score">
-          <h2>En construcción</h2>
-          <p className="lead">Tu primer pago a tiempo abre tu puntaje.</p>
-        </div>
-        <ul className="ledger-rows">
-          <Row title="Cómo se calcula" onClick={() => push({ kind: "calc" })} />
-          <Row title="Lo que ve el banco" onClick={() => window.open("/r/ejemplo/", "_blank")} />
-        </ul>
+        <LeadingHeader title="En construcción" message="Tu primer pago a tiempo abre tu puntaje." />
+        <Rows>
+          {calc}
+          {bank}
+        </Rows>
       </Screen>
     );
   }
@@ -74,14 +74,14 @@ export function Puntaje() {
   return (
     <Screen title="Puntaje">
       <ScoreHero score={data.score} tier={data.tier} />
-      <ul className="ledger-rows">
-        <Row title="Cómo se calcula" onClick={() => push({ kind: "calc" })} />
-        <Row title="Pagos verificados" trailing={plural(data.monthsCounted, "mes", "meses")} onClick={() => push({ kind: "calc" })} />
-        <Row title="Enlaces" trailing={activeLinks > 0 ? `${activeLinks} ${activeLinks === 1 ? "activo" : "activos"}` : undefined} onClick={() => push({ kind: "share" })} />
-      </ul>
-      <div className="actions app-actions-start">
-        <button type="button" className="button primary" onClick={() => push({ kind: "share" })}>Compartir mi puntaje</button>
-      </div>
+      <Rows>
+        {bank}
+        {calc}
+        <NavRow label="Enlaces" value={activeLinks > 0 ? `${activeLinks} ${activeLinks === 1 ? "activo" : "activos"}` : undefined} onClick={() => push({ kind: "share" })} />
+      </Rows>
+      <BottomBar>
+        <Primary onClick={() => push({ kind: "share" })}>Compartir mi puntaje</Primary>
+      </BottomBar>
     </Screen>
   );
 }
@@ -93,25 +93,21 @@ export function CalcScreen() {
   return (
     <Screen title="Cómo se calcula" lead="Cuatro partes suman un puntaje de 0 a 100." back>
       {data.components.length > 0 ? <ScoreComponents components={data.components} /> : null}
-      <p className="note">80 o más es Excelente y de 60 a 79 es Bueno. Debajo de 60 es En construcción.</p>
+      <p className="help">80 o más es Excelente y de 60 a 79 es Bueno. Debajo de 60 es En construcción.</p>
       {data.months.length > 0 ? (
         <>
           <SectionTitle>Pagos verificados</SectionTitle>
-          <ul className="ledger-rows">
+          <Rows>
             {data.months.map((m) => (
-              <li key={m.period}>
-                <div className="ledger-head">
-                  <strong>{m.periodLabel.charAt(0).toUpperCase() + m.periodLabel.slice(1)}</strong>
-                </div>
-                <p className="ledger-detail">
-                  {!m.paid ? <StatusText tone="late">Sin pagar</StatusText> : m.onTime ? <StatusText tone="paid">A tiempo</StatusText> : <StatusText tone="pending">Con atraso</StatusText>}
-                  {" · "}
-                  {m.paidDate ? `Pagó el ${formatShortDate(m.paidDate)}` : `Vencía el ${formatShortDate(m.dueDate)}`}
-                  {m.daysLate > 0 ? ` (${plural(m.daysLate, "día", "días")} después)` : ""}
-                </p>
-              </li>
+              <StatusRow
+                key={m.period}
+                title={m.periodLabel.charAt(0).toUpperCase() + m.periodLabel.slice(1)}
+                status={!m.paid ? "Sin pagar" : m.onTime ? "A tiempo" : "Con atraso"}
+                tone={!m.paid ? "late" : m.onTime ? "paid" : "pending"}
+                detail={`${m.paidDate ? `Pagó el ${formatShortDate(m.paidDate)}` : `Vencía el ${formatShortDate(m.dueDate)}`}${m.daysLate > 0 ? ` (${plural(m.daysLate, "día", "días")} después)` : ""}`}
+              />
             ))}
-          </ul>
+          </Rows>
         </>
       ) : null}
     </Screen>
@@ -139,46 +135,39 @@ export function ShareScreen() {
             }
           }}
         >
-          <Field label="¿Para quién es? (opcional)" value={label} onChange={setLabel} maxLength={40} placeholder="Banco, arrendador nuevo…" />
+          <Input label="¿Para quién es? (opcional)" value={label} onChange={setLabel} maxLength={40} placeholder="¿Para quién es? (opcional)" />
           <label className="app-check">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>{consent.text}</span>
           </label>
-          {create.error ? <p className="error-text" role="alert">{create.error}</p> : null}
-          <div className="actions app-actions-start">
-            <button type="submit" className="button primary" disabled={!agreed || create.working}>{create.working ? "Creando…" : "Crear enlace"}</button>
-          </div>
+          <ErrorLine message={create.error} />
+          <Primary type="submit" disabled={!agreed || create.working}>{create.working ? "Creando…" : "Crear enlace"}</Primary>
         </form>
       ) : (
         <Loading />
       )}
       <SectionTitle>Tus enlaces</SectionTitle>
       {!links ? error ? <LoadError error={error} /> : <Loading /> : links.length === 0 ? (
-        <p className="note">Todavía no has compartido tu puntaje.</p>
+        <Help>Todavía no has compartido tu puntaje.</Help>
       ) : (
-        <ul className="ledger-rows">
-          {links.map((l) => (
-            <li key={l._id}>
-              <div className="ledger-head">
-                <strong>{l.label || "Enlace"}</strong>
-                <StatusText tone={l.status === "active" ? "paid" : "neutral"}>{l.status === "active" ? "Activo" : l.status === "expired" ? "Vencido" : "Desactivado"}</StatusText>
-              </div>
-              <p className="ledger-detail">
-                {l.status === "revoked" ? "Desactivado" : `${l.status === "expired" ? "Venció" : "Vence"} el ${formatShortDate(new Date(l.expiresAt).toISOString().slice(0, 10))}`} · {l.viewCount === 0 ? "Sin vistas" : plural(l.viewCount, "vista", "vistas")}
-              </p>
-              {l.status === "active" ? (
-                <div className="actions app-actions-start">
-                  <CopyButton text={l.url} />
-                  <button type="button" className="button secondary" disabled={revoke.working} onClick={() => revoke.run(() => api("shareLinks:revoke", { shareLinkId: l._id }))}>
-                    Desactivar
-                  </button>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        links.map((l) => (
+          <Rows key={l._id}>
+            <StatusRow
+              title={l.label || "Enlace"}
+              status={l.status === "active" ? "Activo" : l.status === "expired" ? "Vencido" : "Desactivado"}
+              tone={l.status === "active" ? "paid" : "neutral"}
+              detail={`${l.status === "revoked" ? "" : `${l.status === "expired" ? "Venció" : "Vence"} el ${formatShortDate(new Date(l.expiresAt).toISOString().slice(0, 10))} · `}${l.viewCount === 0 ? "Sin vistas" : plural(l.viewCount, "vista", "vistas")}`}
+            />
+            {l.status === "active" ? (
+              <>
+                <CopyRow text={l.url} />
+                <ActionRow destructive label="Desactivar" disabled={revoke.working} onClick={() => revoke.run(() => api("shareLinks:revoke", { shareLinkId: l._id }))} />
+              </>
+            ) : null}
+          </Rows>
+        ))
       )}
-      {revoke.error ? <p className="error-text" role="alert">{revoke.error}</p> : null}
+      <ErrorLine message={revoke.error} />
     </Screen>
   );
 }

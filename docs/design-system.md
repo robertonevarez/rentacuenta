@@ -261,6 +261,8 @@ Each component owns its internal spacing, so screens only place components.
 
 ### Web
 
+The signed-in app at `/app` (`web/app/app/`) does not use the web page style below: it mirrors the iOS app (canvas and bottom glow, glass nav buttons and floating tab bar, ledger rows, one question per screen, pinned primary action). Its tokens are the `.ios` block in `tokens.css`, its styles `app/app/app.css`, its components `app/app/ui.tsx`.
+
 | Component | Spec |
 | --- | --- |
 | Block (`.block`, `.blocks`) | No cards (version 27). A topic within a section ("Si eres inquilino", "Si eres arrendador", the invite's "Cómo aceptarla") is a flat block on the page: its heading and `space.8` between blocks, stacked in the column, with no rule between them (version 28). No fill, border box, radius or shadow anywhere; rows inside keep their hairline dividers. |

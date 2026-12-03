@@ -247,3 +247,33 @@
     --status-neutral-text: #404040;
   }
 }
+
+/* The /app route mirrors the iOS app: its Canvas (white, near-black in dark mode) with the blue glow at
+   the bottom, the action blue of text buttons, and the iOS sizes of its own marks (Spacing.swift). */
+body:has(.ios),
+.ios {
+  --bg: #ffffff;
+  --action: #0066cc;
+  --app-glow: rgb(0 113 227 / 0.12);
+  --avatar-size: 40px;
+  --tabbar-height: 64px;
+  --bar-height: 8px;
+  --nav-button-size: 44px;
+  --radius-field: 26px;
+  --type-tab-size: 1.375rem;
+  --type-caption-size: 0.6875rem;
+  --glass: color-mix(in srgb, var(--bg) 72%, transparent);
+  --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.12);
+  --type-display-size: 2.125rem;
+  --type-title-size: 1.375rem;
+  --screen-margin: var(--space-4);
+}
+
+@media (prefers-color-scheme: dark) {
+  body:has(.ios),
+  .ios {
+    --bg: #0a0a0a;
+    --action: #2997ff;
+    --glass: color-mix(in srgb, var(--fill) 72%, transparent);
+  }
+}

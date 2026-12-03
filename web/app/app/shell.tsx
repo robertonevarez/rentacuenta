@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SketchIcon } from "../_components/sketch-icon";
-import { SiteHeader } from "../site-chrome";
 import type { MeInfo } from "@/lib/app-types";
 import { baseFor, type Mode } from "@/lib/app-session";
 import { mexicoToday } from "@/lib/format";
@@ -23,6 +22,9 @@ const TABS: { id: Tab; label: string; icon: "house" | "building-2" | "chart-line
   { id: "puntaje", label: "Puntaje", icon: "chart-line" },
   { id: "cuenta", label: "Cuenta", icon: "circle-user" },
 ];
+
+/** The routes iOS presents as sheets: they cover the tab bar and close with an X. */
+const SHEETS: Route["kind"][] = ["pay", "newUnit", "newTenant", "newLease", "newBank", "editLease", "editTenant", "endLease", "extra", "declare", "inviteLandlord"];
 
 /** The signed-in app: four tabs for everyone (what each shows follows what the person collects or pays), and a stack of detail screens over them. */
 export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; onSignOut: () => void }) {
@@ -68,15 +70,14 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
   );
 
   const route = stack[stack.length - 1];
+  const sheet = !!route && SHEETS.includes(route.kind);
   return (
     <AppContext.Provider value={ctx}>
-      <SiteHeader />
-      <main className="wrap app-main">
-        <div className="column">
-          {!me && !meError ? <Loading /> : null}
-          {me ? (route ? <RouteView key={stack.length} route={route} /> : <TabView tab={tab} />) : null}
-        </div>
+      <main className={sheet ? "ios-page" : "ios-page has-tabs"}>
+        {!me && !meError ? <Loading /> : null}
+        {me ? (route ? <RouteView key={stack.length} route={route} /> : <TabView tab={tab} />) : null}
       </main>
+      {sheet ? null : (
       <nav className="app-tabs" aria-label="Secciones de la app">
         <ul>
           {TABS.map((t) => (
@@ -90,6 +91,7 @@ export function Shell({ mode, token, onSignOut }: { mode: Mode; token: string; o
           ))}
         </ul>
       </nav>
+      )}
     </AppContext.Provider>
   );
 }

@@ -6,7 +6,7 @@ import { ledgerLine, segmentsOf, splitCobros } from "@/lib/app-ledger";
 import { isDate, pesosToCentavos } from "@/lib/app-validation";
 import { formatLongPeriod, formatMoney } from "@/lib/format";
 import { useApp, useQuery } from "./app-context";
-import { CollectedSummary, Empty, Field, LedgerRow, LoadError, Loading, Row, Screen, SectionTitle, Select, SubmitBar, useAction } from "./ui";
+import { ActionRow, BottomBar, CollectedSummary, ErrorLine, Help, Input, LeadingHeader, LedgerRow, LoadError, Loading, NavRow, Options, Primary, QuestionFlow, RentDueSummary, Rows, Screen, SectionTitle, useAction } from "./ui";
 
 export function chargeTitle(row: Pick<ChargeRow, "kind" | "label" | "period">): string {
   return row.kind === "extra" ? (row.label ?? "Otro cobro") : `Renta de ${formatLongPeriod(row.period)}`;
@@ -16,7 +16,7 @@ export function chargeTitle(row: Pick<ChargeRow, "kind" | "label" | "period">): 
 export function ChargeList({ rows }: { rows: ChargeRow[] }) {
   const { push, today } = useApp();
   return (
-    <ul className="ledger-rows">
+    <Rows>
       {rows.map((row) => {
         const line = ledgerLine(row, today, row.unitLabel);
         return (
@@ -31,7 +31,7 @@ export function ChargeList({ rows }: { rows: ChargeRow[] }) {
           />
         );
       })}
-    </ul>
+    </Rows>
   );
 }
 
@@ -64,37 +64,35 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
 
   return (
     <Screen title={title} lead={`${charge.tenantName} · ${charge.unitLabel}`} back>
-      <CollectedSummary paid={formatMoney(charge.amountCentavos)} total="" prefix={line.text} />
-      {canCollect ? (
-        <div className="actions app-actions-start">
-          <button type="button" className="button primary" disabled={open} onClick={() => push(sheet)}>
-            Cobrar ahora
-          </button>
-        </div>
-      ) : null}
-      {canCollect && open ? <p className="note">Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza.</p> : null}
-      {!canCollect && !paid ? <p className="note">Esta renta ya no está activa.</p> : null}
-
-      <ul className="ledger-rows">
-        {paid ? <Row title="Ver recibo" onClick={() => push({ kind: "receipt", chargeId })} /> : null}
-        {canCollect && !open ? <Row title="Marcar como pagado sin CoDi" onClick={() => push({ kind: "declare", chargeId })} /> : null}
-        {paid && charge.declared ? <Row title="Deshacer pago sin CoDi" onClick={() => undo.run(async () => { await api("declared:undo", { chargeId }); })} /> : null}
+      <RentDueSummary title={charge.kind === "extra" ? (charge.label ?? "Otro cobro") : "Renta"} amount={formatMoney(charge.amountCentavos)} status={line.text.charAt(0).toUpperCase() + line.text.slice(1)} late={line.late} paid={paid} />
+      {!canCollect && !paid ? <Help>Esta renta ya no está activa.</Help> : null}
+      <Rows>
+        {paid ? <NavRow label="Recibo" onClick={() => push({ kind: "receipt", chargeId })} /> : null}
+        {canCollect && !open ? <ActionRow label="Marcar como pagado sin CoDi" onClick={() => push({ kind: "declare", chargeId })} /> : null}
+        {paid && charge.declared ? <ActionRow destructive label="Deshacer" onClick={() => undo.run(async () => { await api("declared:undo", { chargeId }); })} /> : null}
         {!paid && !open && charge.kind === "extra" ? (
-          confirmDelete ? (
-            <Row
-              title="Sí, eliminar cobro"
-              detail="Tu inquilino ya no lo verá ni podrá pagarlo."
-              onClick={async () => {
-                if (await remove.run(() => api("charges:deleteExtra", { chargeId }))) pop();
-              }}
-            />
-          ) : (
-            <Row title="Eliminar cobro" onClick={() => setConfirmDelete(true)} />
-          )
+          <ActionRow
+            destructive
+            label={confirmDelete ? "Sí, eliminar cobro" : "Eliminar cobro"}
+            onClick={async () => {
+              if (!confirmDelete) return setConfirmDelete(true);
+              if (await remove.run(() => api("charges:deleteExtra", { chargeId }))) pop();
+            }}
+          />
         ) : null}
-      </ul>
-      {paid && charge.declared ? <p className="note">Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.</p> : null}
-      {undo.error || remove.error ? <p className="error-text" role="alert">{undo.error ?? remove.error}</p> : null}
+      </Rows>
+      {canCollect && !open ? <Help>Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi.</Help> : null}
+      {canCollect && open ? <Help>Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza.</Help> : null}
+      {confirmDelete ? <Help>Tu inquilino ya no lo verá ni podrá pagarlo.</Help> : null}
+      {paid && charge.declared ? <Help>Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.</Help> : null}
+      <ErrorLine message={undo.error ?? remove.error} />
+      {canCollect ? (
+        <BottomBar>
+          <Primary disabled={open} onClick={() => push(sheet)}>
+            Cobrar ahora
+          </Primary>
+        </BottomBar>
+      ) : null}
     </Screen>
   );
 }
@@ -108,28 +106,19 @@ export function DeclareScreen({ chargeId }: { chargeId: string }) {
   const { working, error, run } = useAction();
   const valid = isDate(date) && date <= today;
   return (
-    <Screen question title="Pagado sin CoDi" lead="Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi." back>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (await run(() => api("declared:declare", { chargeId, paidDate: date, method, ...(note.trim() ? { note: note.trim() } : {}) }))) pop();
-        }}
-      >
-        <Field label="¿Qué día te pagó?" type="date" value={date} onChange={setDate} max={today} />
-        <Select
-          label="¿Cómo te pagó?"
-          value={method}
-          onChange={setMethod}
-          options={[
-            { value: "efectivo", label: "Efectivo" },
-            { value: "transferencia", label: "Transferencia" },
-            { value: "otro", label: "Otro" },
-          ]}
-        />
-        <Field label="Nota (opcional)" value={note} onChange={setNote} hint="Solo tú la ves." maxLength={200} />
-        <SubmitBar label="Guardar" working={working} disabled={!valid} error={error} onCancel={pop} />
-      </form>
-    </Screen>
+    <QuestionFlow
+      action="Guardar"
+      working={working}
+      error={error}
+      onFinish={async () => {
+        if (await run(() => api("declared:declare", { chargeId, paidDate: date, method, ...(note.trim() ? { note: note.trim() } : {}) }))) pop();
+      }}
+      questions={[
+        { id: "date", title: "¿Qué día te pagó?", message: "Fuera de CoDi, en efectivo o por transferencia.", valid, field: <Input label="Fecha de pago" type="date" value={date} onChange={setDate} max={today} /> },
+        { id: "method", title: "¿Cómo te pagó?", valid: true, field: <Options value={method} onChange={setMethod} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }, { value: "otro", label: "Otro" }]} /> },
+        { id: "note", title: "¿Quieres agregar una nota?", message: "Opcional. Solo tú la ves.", valid: true, field: <Input label="Nota" value={note} onChange={setNote} maxLength={200} autoFocus /> },
+      ]}
+    />
   );
 }
 
@@ -151,26 +140,22 @@ export function ExtraScreen({ leaseId }: { leaseId: string }) {
   const [dueDate, setDueDate] = useState(today);
   const { working, error, run } = useAction();
   const centavos = pesosToCentavos(amount);
-  const valid = centavos !== null && isDate(dueDate) && (category !== "other" || label.trim().length > 0);
   return (
-    <Screen question title="Nuevo cobro" lead="Depósito, agua, luz u otro pago aparte de la renta. No cuenta para el puntaje de tu inquilino." back>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (centavos === null) return;
-          const ok = await run(() =>
-            api("charges:createExtra", { leaseId, category, amountCentavos: centavos, dueDate, ...(category === "other" ? { label: label.trim() } : {}) }),
-          );
-          if (ok) pop();
-        }}
-      >
-        <Select label="Concepto" value={category} onChange={setCategory} options={CATEGORIES} />
-        {category === "other" ? <Field label="¿De qué es?" value={label} onChange={setLabel} maxLength={40} /> : null}
-        <Field label="Monto en pesos" value={amount} onChange={setAmount} inputMode="decimal" placeholder="500" />
-        <Field label="Vence el" type="date" value={dueDate} onChange={setDueDate} />
-        <SubmitBar label="Agregar cobro" working={working} disabled={!valid} error={error} onCancel={pop} />
-      </form>
-    </Screen>
+    <QuestionFlow
+      action="Crear cobro"
+      working={working}
+      error={error}
+      onFinish={async () => {
+        if (centavos === null) return;
+        if (await run(() => api("charges:createExtra", { leaseId, category, amountCentavos: centavos, dueDate, ...(category === "other" ? { label: label.trim() } : {}) }))) pop();
+      }}
+      questions={[
+        { id: "category", title: "¿Qué vas a cobrar?", message: "Es aparte de la renta y no cuenta para el puntaje.", valid: true, field: <Options value={category} onChange={setCategory} options={CATEGORIES} /> },
+        ...(category === "other" ? [{ id: "label", title: "¿Cómo se llama el cobro?", message: "Por ejemplo, Pintura o Llaves.", valid: label.trim().length > 0, field: <Input label="Nombre del cobro" value={label} onChange={setLabel} maxLength={40} autoFocus /> }] : []),
+        { id: "amount", title: "¿Cuánto es?", message: "En pesos.", valid: centavos !== null, field: <Input label="Monto" value={amount} onChange={setAmount} inputMode="decimal" placeholder="1500" autoFocus /> },
+        { id: "due", title: "¿Para cuándo?", message: "Tiene 3 días de tolerancia, como la renta.", valid: isDate(dueDate), field: <Input label="Fecha límite" type="date" value={dueDate} onChange={setDueDate} /> },
+      ]}
+    />
   );
 }
 
@@ -179,7 +164,7 @@ export function HistorialSections() {
   const { push } = useApp();
   const { data, error } = useQuery<ChargeHistory>("charges:historyForLandlord");
   if (!data) return error ? <LoadError error={error} /> : <Loading />;
-  if (data.months.length === 0) return <p className="note">Todavía no hay meses con cobros.</p>;
+  if (data.months.length === 0) return <p className="help">Todavía no hay meses con cobros.</p>;
   const year = data.period.slice(0, 4);
   const months = data.months.filter((m) => m.period.startsWith(year));
   const collected = months.reduce((sum, m) => sum + m.collectedCentavos, 0);
@@ -187,13 +172,14 @@ export function HistorialSections() {
   return (
     <>
       <CollectedSummary label={`Cobrado en ${year}`} paid={formatMoney(collected)} total={formatMoney(due)} prefix="de" />
-      <ul className="ledger-rows">
+      <Rows>
         {data.months.map((m) => {
           const name = formatLongPeriod(m.period);
           const detail = `${m.paidCount} de ${m.chargeCount} ${m.chargeCount === 1 ? "pagada" : "pagadas"}${m.lateCount ? ` · ${m.lateCount} ${m.lateCount === 1 ? "atrasada" : "atrasadas"}` : ""}`;
           return (
             <LedgerRow
               key={m.period}
+              avatar={false}
               name={name.charAt(0).toUpperCase() + name.slice(1)}
               amount={formatMoney(m.collectedCentavos)}
               detail={detail}
@@ -203,7 +189,7 @@ export function HistorialSections() {
             />
           );
         })}
-      </ul>
+      </Rows>
     </>
   );
 }
@@ -215,7 +201,7 @@ export function MonthScreen({ period }: { period: string }) {
   return (
     <Screen title={name.charAt(0).toUpperCase() + name.slice(1)} back>
       {!data ? error ? <LoadError error={error} /> : <Loading /> : data.rows.length === 0 ? (
-        <Empty title="Sin cobros" message="Ese mes no tuvo cobros." />
+        <LeadingHeader title="Sin cobros" message="Ese mes no tuvo cobros." />
       ) : (
         <MonthLedger rows={data.rows} />
       )}

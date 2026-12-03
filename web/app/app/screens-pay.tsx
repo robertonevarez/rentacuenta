@@ -7,7 +7,8 @@ import type { PaymentAttempt, Receipt } from "@/lib/app-types";
 import { formatCountdown, formatDateTime, formatLongDate, formatMoney } from "@/lib/format";
 import { appErrorMessage, attemptFailureMessage } from "@/lib/messages";
 import { useApp, useQuery } from "./app-context";
-import { LoadError, Loading, Row, Screen, SectionTitle, useAction } from "./ui";
+import { SketchIcon } from "../_components/sketch-icon";
+import { BottomBar, ChoiceRow, LoadError, Loading, Primary, Rows, Screen, Secondary, SectionTitle, Sheet, ValueRow, useAction } from "./ui";
 
 function useNow(): number | null {
   const [now, setNow] = useState<number | null>(null);
@@ -64,10 +65,12 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
   }
 
   return (
-    <Screen question title={by === "landlord" ? "Cobrar ahora" : "Pagar renta"} back={!paid}>
-      <p className="pay-period">{title}</p>
-      <p className="pay-amount">{formatMoney(attempt?.amountCentavos ?? amountCentavos)}</p>
-      <p className="pay-who">{who}</p>
+    <Sheet title={by === "landlord" ? "Cobrar ahora" : "Pagar renta"} onClose={pop}>
+      <div className="app-pay-head">
+        <p className="pay-period">{title}</p>
+        <p className="pay-amount">{formatMoney(attempt?.amountCentavos ?? amountCentavos)}</p>
+        <p>{who}</p>
+      </div>
 
       <div className="pay-panel app-pay">
         {paid ? (
@@ -75,27 +78,27 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
             <p className="pay-done" aria-hidden="true">✓</p>
             <p className="pay-message" role="status">Pagado</p>
             <p className="pay-help">{by === "landlord" ? `${firstName} pagó` : "Pagaste"}{attempt.paidAt ? ` · ${formatDateTime(attempt.paidAt)}` : ""}</p>
-            <div className="actions">
-              <button type="button" className="button primary" onClick={pop}>Listo</button>
-              <button type="button" className="button secondary" onClick={() => { pop(); push({ kind: "receipt", chargeId }); }}>Ver recibo</button>
-            </div>
+            <BottomBar>
+              <Primary onClick={pop}>Listo</Primary>
+              <Secondary onClick={() => { pop(); push({ kind: "receipt", chargeId }); }}>Ver recibo</Secondary>
+            </BottomBar>
           </>
         ) : failed ? (
           <>
             <p className="error-text" role="alert">{attemptFailureMessage(attempt.failureCode)}</p>
-            <div className="actions">
-              <button type="button" className="button primary" onClick={() => again(attempt.kind)}>Intentar de nuevo</button>
-              {by === "landlord" ? <button type="button" className="button secondary" onClick={() => again(attempt.kind === "qr" ? "push" : "qr")}>{attempt.kind === "qr" ? "Enviar a su celular" : "Mostrar código QR"}</button> : null}
-            </div>
+            <BottomBar>
+              <Primary onClick={() => again(attempt.kind)}>Intentar de nuevo</Primary>
+              {by === "landlord" ? <Secondary onClick={() => again(attempt.kind === "qr" ? "push" : "qr")}>{attempt.kind === "qr" ? "Enviar a su celular" : "Mostrar código QR"}</Secondary> : null}
+            </BottomBar>
           </>
         ) : expired ? (
           <>
             <p className="pay-message">{attempt.kind === "qr" ? "El código venció." : "La solicitud venció."}</p>
             {attempt.kind === "push" ? <p className="pay-help">{by === "landlord" ? `${firstName} no la aprobó a tiempo.` : "No la aprobaste a tiempo."}</p> : null}
-            <div className="actions">
-              <button type="button" className="button primary" onClick={() => again(attempt.kind)}>{attempt.kind === "qr" ? "Mostrar otro código" : "Enviar de nuevo"}</button>
-              {by === "landlord" ? <button type="button" className="button secondary" onClick={() => again(attempt.kind === "qr" ? "push" : "qr")}>{attempt.kind === "qr" ? "Enviar a su celular" : "Mostrar código QR"}</button> : null}
-            </div>
+            <BottomBar>
+              <Primary onClick={() => again(attempt.kind)}>{attempt.kind === "qr" ? "Mostrar otro código" : "Enviar de nuevo"}</Primary>
+              {by === "landlord" ? <Secondary onClick={() => again(attempt.kind === "qr" ? "push" : "qr")}>{attempt.kind === "qr" ? "Enviar a su celular" : "Mostrar código QR"}</Secondary> : null}
+            </BottomBar>
           </>
         ) : attempt && attempt.status !== "created" ? (
           <>
@@ -107,7 +110,9 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
               </>
             ) : (
               <>
-                <p className="pay-mark" aria-hidden="true" />
+                <p className="pay-mark" aria-hidden="true">
+                  <SketchIcon name="smartphone" />
+                </p>
                 <p className="pay-message" role="status">Esperando el pago…</p>
                 <p className="pay-help">{by === "landlord" ? `Pídele a ${firstName} que la apruebe en la app de su banco.` : "Abre la app de tu banco para aprobar el pago."}</p>
               </>
@@ -126,22 +131,22 @@ export function PayScreen({ by, chargeId, title, amountCentavos, who }: { by: "l
         ) : by === "landlord" ? (
           <div className="app-choices">
             <SectionTitle>¿Cómo quieres cobrar?</SectionTitle>
-            <ul className="ledger-rows">
-              <Row title="Enviar a su celular" detail="Le llega una solicitud de CoDi." onClick={() => start("push")} />
-              <Row title="Mostrar código QR" detail="Lo escanea aquí con la app de su banco." onClick={() => start("qr")} />
-            </ul>
+            <Rows>
+              <ChoiceRow icon="smartphone" title="Enviar a su celular" detail="Le llega una solicitud de CoDi." onClick={() => start("push")} />
+              <ChoiceRow icon="qr-code" title="Mostrar código QR" detail="Lo escanea aquí con la app de su banco." onClick={() => start("qr")} />
+            </Rows>
           </div>
         ) : (
           <>
             <p className="pay-help">Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco.</p>
-            <div className="actions">
-              <button type="button" className="button primary" onClick={() => start("push")}>Enviar a mi celular</button>
-            </div>
+            <BottomBar>
+              <Primary onClick={() => start("push")}>Enviar a mi celular</Primary>
+            </BottomBar>
           </>
         )}
         {error ? <p className="error-text" role="alert">{error}</p> : null}
       </div>
-    </Screen>
+    </Sheet>
   );
 }
 
@@ -170,19 +175,14 @@ export function ReceiptScreen({ chargeId }: { chargeId: string }) {
   if (receipt.codiFolio) lines.push(["Folio CoDi", receipt.codiFolio]);
   return (
     <Screen title={receipt.kind === "extra" ? "Recibo de pago" : "Recibo de renta"} lead={`${receipt.unitLabel} · ${receipt.kind === "extra" ? (receipt.concept ?? "Otro cobro") : month}`} back>
-      <ul className="ledger-rows">
+      <Rows>
         {lines.map(([label, value]) => (
-          <li key={label}>
-            <div className="ledger-head">
-              <span className="note">{label}</span>
-              <span className="amount app-wrap">{value}</span>
-            </div>
-          </li>
+          <ValueRow key={label} label={label} value={value} />
         ))}
-      </ul>
-      <div className="actions app-actions-start">
+      </Rows>
+      <BottomBar>
         <PrintButton />
-      </div>
+      </BottomBar>
     </Screen>
   );
 }
