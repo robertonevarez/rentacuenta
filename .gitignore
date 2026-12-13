@@ -35,3 +35,8 @@ xcuserdata/
 
 # Vercel CLI link (old deployment)
 .vercel/
+
+# Local agent notes and handoffs (kept on disk, not shared)
+/CLAUDE.md
+/ios/TestFlight.md
+/ios/handoff-*.md
