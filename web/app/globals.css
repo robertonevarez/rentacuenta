@@ -134,6 +134,12 @@ b {
   gap: var(--section-gap);
 }
 
+.topnav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .topnav-links {
   display: none;
   list-style: none;
@@ -796,6 +802,8 @@ html:has(.topbar.sticky) {
 
 .hero h1 {
   font-size: var(--type-hero-size);
+  line-height: var(--line-height-hero);
+  margin-bottom: var(--space-4);
   letter-spacing: var(--letter-spacing-score-hero);
   max-width: var(--hero-copy-max-width);
 }

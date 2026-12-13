@@ -32,14 +32,14 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
               ))}
             </ul>
             {appUrl ? (
-              <>
+              <div className="topnav-actions">
                 <Link className="button secondary compact" href="/app/">
                   Entrar
                 </Link>
                 <a className="button primary compact" href={appUrl}>
                   Descargar
                 </a>
-              </>
+              </div>
             ) : (
               <Link className="button primary compact" href="/app/">
                 Entrar

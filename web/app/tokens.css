@@ -120,6 +120,7 @@
   --button-weight: 500;
   --line-height-body: 1.5;
   --line-height-title: 1.15;
+  --line-height-hero: 1.2;
   --letter-spacing-display: -0.015em;
   --letter-spacing-eyebrow: 0.08em;
 
@@ -168,7 +169,7 @@
     --section-padding: var(--space-32);
     --type-display-size: 2.75rem;
     --type-title-size: 1.75rem;
-    --type-hero-size: 4rem;
+    --type-hero-size: 3rem;
     --type-section-size: 2.5rem;
     --type-statement-size: 1.75rem;
     --type-figure-size: 3.5rem;
@@ -177,7 +178,7 @@
 
 @media (min-width: 960px) {
   :root {
-    --type-hero-size: 4.5rem;
+    --type-hero-size: 3.5rem;
   }
 }
 
