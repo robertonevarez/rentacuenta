@@ -159,7 +159,8 @@ b {
   color: var(--ink);
 }
 
-@media (min-width: 720px) {
+/* From 960 px: on a tablet the section links would push "Descargar" off the screen. */
+@media (min-width: 960px) {
   .topnav-links {
     display: flex;
   }

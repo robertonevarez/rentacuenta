@@ -6,7 +6,7 @@ const html = renderToStaticMarkup(<Home />);
 
 describe("landing page", () => {
   it("leads with what it does in Spanish, the ® set as a small mark", () => {
-    expect(html).toContain('<h1>Paga la renta y construye historial crediticio.</h1>');
+    expect(html).toContain('<h1>Paga la renta y construye tu historial de pagos.</h1>');
   });
 
   it("uses no slogan: neither the old tagline nor the old pitch", () => {
