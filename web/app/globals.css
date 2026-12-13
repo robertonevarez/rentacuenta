@@ -185,6 +185,17 @@ b {
   text-decoration: none;
 }
 
+/* Narrow phones: the wordmark and both header buttons still fit on one line at 320 px. */
+@media (max-width: 374px) {
+  .topbar.sticky .wordmark {
+    font-size: var(--type-headline-size);
+  }
+
+  .topnav-actions .button.compact {
+    padding-inline: var(--space-3);
+  }
+}
+
 /* On the landing the header stays with you while you scroll. It is frosted: the hero backdrop
    still drifts behind it, blurred so the links and button read, and its page color thickens once
    content passes under it. */
