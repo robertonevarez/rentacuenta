@@ -75,11 +75,11 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(receipt.daysLate == 15 && receipt.paidAt == Date(timeIntervalSince1970: 1_795_000_000))
     #expect(receipt.lines.map(\.label) == [
       "Folio", "Pagó", "Recibió", "Propiedad", "Mes", "Monto", "Fecha de pago", "Forma de pago", "Clave de rastreo",
-      "Folio CoDi",
+      "Folio CoDi®",
     ])
     #expect(receipt.lines.map(\.value) == [
       "RC-0042", "Ana López", "Roberto Nevárez", "Depto 3", "Noviembre 2026", "$12,500.00", "20 de noviembre de 2026",
-      "Pagado con CoDi", "MBAN01002611200001", "F123",
+      "Pagado con CoDi®", "MBAN01002611200001", "F123",
     ])
     #expect(receipt.fileName == "Recibo-RC-0042.pdf")
 
@@ -87,9 +87,9 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
       Receipt.self,
       #"{"folio":"RC/7","landlordName":"R","tenantName":"A","unitLabel":"Casa","period":"2026-01","amountCentavos":980050,"paidDate":"2026-01-03","paidVia":"declared","dueDate":"2026-01-05"}"#
     )
-    #expect(declared.methodText == "Pagado sin CoDi")
+    #expect(declared.methodText == "Pagado sin CoDi®")
     #expect(declared.monthText == "Enero 2026")
-    #expect(!declared.lines.contains { $0.label == "Clave de rastreo" || $0.label == "Folio CoDi" })
+    #expect(!declared.lines.contains { $0.label == "Clave de rastreo" || $0.label == "Folio CoDi®" })
     #expect(declared.lines.first { $0.label == "Monto" }?.value == "$9,800.50")
     #expect(declared.fileName == "Recibo-RC-7.pdf")
   }
@@ -126,9 +126,9 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
   }
 
   @Test func attemptFailures() {
-    #expect(Messages.attemptFailure("GUARD_ACCOUNT_NOT_ACTIVE") == "CoDi no aceptó esta CLABE.")
-    #expect(Messages.attemptFailure("PEY_TIMEOUT") == "CoDi no está disponible. Intenta de nuevo.")
-    #expect(Messages.attemptFailure(nil) == "CoDi no está disponible. Intenta de nuevo.")
+    #expect(Messages.attemptFailure("GUARD_ACCOUNT_NOT_ACTIVE") == "CoDi® no aceptó esta CLABE.")
+    #expect(Messages.attemptFailure("PEY_TIMEOUT") == "CoDi® no está disponible. Intenta de nuevo.")
+    #expect(Messages.attemptFailure(nil) == "CoDi® no está disponible. Intenta de nuevo.")
     #expect(BankAccountStatus.error.explanation == Messages.clabeRejected)
   }
 
@@ -178,7 +178,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(vm.title == "Cobrar ahora")
     #expect(vm.question == "¿Cómo quieres cobrar?")
     #expect(vm.headline(for: .ready) == "¿Cómo quieres cobrar?")
-    #expect(vm.pushChoiceDetail == "Le llega una solicitud de CoDi al 55 9876 5432.")
+    #expect(vm.pushChoiceDetail == "Le llega una solicitud de CoDi® al 55 9876 5432.")
     #expect(vm.qrChoiceDetail == "Lo escanea aquí con la app de su banco.")
     #expect(!vm.canSimulate(at: Date()))
     let header = (vm.contextLine, vm.amountText, vm.counterpartLine, vm.headerAccessibilityLabel)
@@ -308,10 +308,10 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(await eventually { vm.phase == .pending && vm.attempt?.id != first })
     let second = try #require(vm.attempt?.id)
     api.endAttempt(id: second, status: .failed, failureCode: "GUARD_ACCOUNT_NOT_ACTIVE")
-    let failed = PaymentSheetViewModel.Phase.failed("CoDi no aceptó esta CLABE.")
+    let failed = PaymentSheetViewModel.Phase.failed("CoDi® no aceptó esta CLABE.")
     #expect(await eventually { vm.phase == failed })
     #expect(vm.retryTitle(for: failed) == "Intentar de nuevo")
-    #expect(vm.announcement(for: failed) == "CoDi no aceptó esta CLABE.")
+    #expect(vm.announcement(for: failed) == "CoDi® no aceptó esta CLABE.")
     #expect(vm.alternative(for: failed) == .qr)
 
     // After a failure the landlord switches to the QR without going back to the choices.
@@ -323,7 +323,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(vm.detail(for: .pending) == "Lo escanea con la app de su banco.")
     #expect(vm.alternative(for: .pending) == nil)
     api.endAttempt(id: try #require(vm.attempt?.id), status: .failed, failureCode: "PEY_DOWN")
-    let down = PaymentSheetViewModel.Phase.failed("CoDi no está disponible. Intenta de nuevo.")
+    let down = PaymentSheetViewModel.Phase.failed("CoDi® no está disponible. Intenta de nuevo.")
     #expect(await eventually { vm.phase == down })
     #expect(vm.retryTitle(for: .expired) == "Mostrar otro código")
     #expect(vm.alternative(for: down) == .push && vm.title(for: .push) == "Enviar a su celular")
@@ -413,7 +413,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     #expect(vm.title == "Pagar renta")
     #expect(vm.question == nil)
     #expect(vm.headline(for: .ready) == vm.payPrompt)
-    #expect(vm.payPrompt == "Te llega una solicitud de CoDi al 55 1234 5678 y la apruebas en la app de tu banco.")
+    #expect(vm.payPrompt == "Te llega una solicitud de CoDi® al 55 1234 5678 y la apruebas en la app de tu banco.")
     #expect(vm.contextLine == "Renta de \(MXDate.monthName(charge.period)) · Casa Coyoacán")
     #expect(vm.counterpartLine == "Para María Fernández")
     #expect(vm.headerAccessibilityLabel.hasSuffix(", 9,800 pesos, para María Fernández"))
@@ -473,7 +473,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     let receipt = try #require(await vm.receipt(for: paid))
     #expect(receipt.tenantName == "Ana López" && receipt.landlordName == "Roberto Nevárez")
     #expect(receipt.unitLabel == "Depto 3" && receipt.amountCentavos == 1_250_000)
-    #expect(receipt.paidDate == paid.paidDate && receipt.methodText == "Pagado con CoDi")
+    #expect(receipt.paidDate == paid.paidDate && receipt.methodText == "Pagado con CoDi®")
     #expect(vm.receiptLoadingId == nil)
 
     // An unpaid month has no receipt.

@@ -17,7 +17,7 @@ public enum InicioTab: String, CaseIterable, Sendable {
 
 /// What Inicio's list shows, top to bottom, so the screen can ask which part goes on which tab.
 public enum InicioSection: CaseIterable, Sendable {
-  /// CoDi rejected the CLABE an active rental pays into.
+  /// CoDi® rejected the CLABE an active rental pays into.
   case accountAlert
   /// "Te invitan a cobrar".
   case invites

@@ -180,9 +180,9 @@ extension MyScore {
       "Tu puntaje \(move) de \(ScoreFormat.score(first.score)) en \(first.title) a \(ScoreFormat.score(last.score)) en \(last.title). El más alto fue \(ScoreFormat.score(high))."
   }
 
-  /// "Verificado con CoDi · 12 meses", under the score.
+  /// "Verificado con CoDi® · 12 meses", under the score.
   public var verifiedText: String {
-    "Verificado con CoDi · \(monthsCounted == 1 ? "1 mes" : "\(monthsCounted) meses")"
+    "Verificado con CoDi® · \(monthsCounted == 1 ? "1 mes" : "\(monthsCounted) meses")"
   }
 
   /// The bar to the next tier under the score.
@@ -246,7 +246,7 @@ public struct LenderReport: Decodable, Sendable, Equatable {
 
   public init(
     tenantName: String, score: Double?, tier: String, monthsCounted: Int, onTimeMonths: Int, streakMonths: Int,
-    totalDaysLate: Int, components: [ScoreComponent], months: [ScoreMonth], verifiedNote: String = "Verificado con CoDi",
+    totalDaysLate: Int, components: [ScoreComponent], months: [ScoreMonth], verifiedNote: String = "Verificado con CoDi®",
     generatedDate: String, isSample: Bool = false
   ) {
     self.tenantName = tenantName
@@ -288,7 +288,7 @@ public struct LenderReport: Decodable, Sendable, Equatable {
     totalDaysLate = try c.wireIntIfPresent(.totalDaysLate) ?? 0
     components = try c.decodeIfPresent([ScoreComponent].self, forKey: .components) ?? []
     months = try c.decodeIfPresent([ScoreMonth].self, forKey: .months) ?? []
-    verifiedNote = try c.decodeIfPresent(String.self, forKey: .verifiedNote) ?? "Verificado con CoDi"
+    verifiedNote = try c.decodeIfPresent(String.self, forKey: .verifiedNote) ?? "Verificado con CoDi®"
     generatedDate = try c.decode(String.self, forKey: .generatedDate)
     isSample = true
   }
@@ -366,5 +366,5 @@ public enum ScoreExplainer {
 
   /// The tiers in one line, under the components.
   public static let tiersText =
-    "80 o más es Excelente y de 60 a 79 es Bueno. Con menos de 60, o menos de 3 meses, está En construcción. Solo cuentan los pagos con CoDi."
+    "80 o más es Excelente y de 60 a 79 es Bueno. Con menos de 60, o menos de 3 meses, está En construcción. Solo cuentan los pagos con CoDi®."
 }

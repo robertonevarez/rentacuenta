@@ -1,4 +1,4 @@
-/* RentaCuenta: draws a QR in the browser from the CoDi string. Uses the vendored qrcode-generator (MIT). */
+/* RentaCuenta: draws a QR in the browser from the CoDi® string. Uses the vendored qrcode-generator (MIT). */
 ( function ( window ) {
 	'use strict';
 	window.RentaCuentaQR = {

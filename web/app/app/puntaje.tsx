@@ -45,9 +45,9 @@ export function Puntaje() {
     return (
       <Screen title="Puntaje">
         <div className="score-section">
-          <LeadingHeader title="Tu renta puede ser tu historial" message="Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera." />
+          <LeadingHeader title="Tu renta puede ser tu historial" message="Cada mes que pagas con CoDi® suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera." />
           {sample && sample.status === "ok" && sample.score !== null ? (
-            <ScoreHero eyebrow="Ejemplo" score={sample.score} tier={sample.tier} footnote={`${sample.tenantName} · ${sample.monthsCounted} meses verificados con CoDi`} />
+            <ScoreHero eyebrow="Ejemplo" score={sample.score} tier={sample.tier} footnote={`${sample.tenantName} · ${sample.monthsCounted} meses verificados con CoDi®`} />
           ) : null}
         </div>
         <Rows>
@@ -114,7 +114,7 @@ export function ReportScreen({ sample = false }: { sample?: boolean }) {
           totalDaysLate: data.totalDaysLate,
           components: data.components,
           months: data.months,
-          verifiedNote: "Verificado con CoDi",
+          verifiedNote: "Verificado con CoDi®",
           generatedAt: 0,
           generatedDate: today,
         }

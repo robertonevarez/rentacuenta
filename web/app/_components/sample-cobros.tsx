@@ -11,7 +11,7 @@ export const SAMPLE_CHARGES = [
   { name: "Jorge Ruiz", unit: "Casa Coyoacán", centavos: 1_500_000, status: "late", label: "Atrasado" },
 ] as const;
 
-/** The row whose CoDi payment lands in the loop. */
+/** The row whose CoDi® payment lands in the loop. */
 const LANDING = 1;
 
 const startCollected = SAMPLE_CHARGES.filter((c) => c.status === "paid").reduce((sum, c) => sum + c.centavos, 0);
@@ -32,7 +32,7 @@ const pesos = (centavos: number) => formatMoney(Math.round(centavos / 100) * 100
 
 /**
  * The sample of the iOS Cobros screen under the hero. It server-renders the start state (Ana
- * pending) and then loops a CoDi payment landing: Ana's status turns Pagado, her bar segment fills,
+ * pending) and then loops a CoDi® payment landing: Ana's status turns Pagado, her bar segment fills,
  * the total counts up and her amount gets the paid check. The loop only runs on screen, in a visible
  * tab and without Reduce Motion; assistive technology always gets the start state, with no announcements.
  */

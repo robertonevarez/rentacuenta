@@ -47,7 +47,7 @@ describe("landing page", () => {
 
   it("has no eyebrows: the hero opens with the pitch line", () => {
     expect(html).not.toContain("eyebrow");
-    expect(html).not.toContain("Renta con CoDi · Hackatón");
+    expect(html).not.toContain("Renta con CoDi® · Hackatón");
     expect(html).toContain('<div class="hero-copy"><h1>');
   });
 
@@ -74,7 +74,7 @@ describe("landing page", () => {
   it("states the four promises under the hero and answers the common questions in native disclosures", () => {
     expect(html.match(/<ul class="proof"[^>]*>(.*?)<\/ul>/)?.[1].match(/<li>/g)).toHaveLength(4);
     expect(html.match(/<details><summary>/g)).toHaveLength(5);
-    expect(html).toContain("CoDi deposita cada pago directo en la cuenta del arrendador.");
+    expect(html).toContain("CoDi® deposita cada pago directo en la cuenta del arrendador.");
   });
 
   it("sets the score in the dark band and closes with the tagline", () => {

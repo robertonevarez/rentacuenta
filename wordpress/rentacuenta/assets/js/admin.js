@@ -1,4 +1,4 @@
-/* RentaCuenta admin: Cobrar por CoDi / Mostrar QR with polling, the simulated payment (test mode), and the tenant link. */
+/* RentaCuenta admin: Cobrar por CoDi® / Mostrar QR with polling, the simulated payment (test mode), and the tenant link. */
 ( function () {
 	'use strict';
 	var cfg = window.rentacuentaAdmin;

@@ -31,9 +31,9 @@ describe("ledgerLine", () => {
       late: true,
     });
   });
-  it("says when it was paid, and without CoDi", () => {
+  it("says when it was paid, and without CoDi®", () => {
     expect(ledgerLine(row({ status: "paid", paidDate: "2026-12-02" }), today).text).toBe("pagó el 2 dic");
-    expect(ledgerLine(row({ status: "paid", paidDate: "2026-12-02", paidVia: "declared" }), today).text).toBe("pagó el 2 dic · sin CoDi");
+    expect(ledgerLine(row({ status: "paid", paidDate: "2026-12-02", paidVia: "declared" }), today).text).toBe("pagó el 2 dic · sin CoDi®");
   });
   it("names an extra by its label", () => {
     expect(ledgerLine(row({ kind: "extra", label: "Agua" }), today, "Depto 3").text).toBe("Depto 3 · Agua · vence el 5 dic");

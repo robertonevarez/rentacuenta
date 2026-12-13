@@ -2,8 +2,8 @@ import QuickLook
 import RentacuentaCore
 import SwiftUI
 
-/// "Cobrar ahora" (landlord: a CoDi request to the tenant's celular, or a QR code to show) and
-/// "Pagar renta" (tenant: a CoDi request to your own celular). A full sheet with a centered layout:
+/// "Cobrar ahora" (landlord: a CoDi® request to the tenant's celular, or a QR code to show) and
+/// "Pagar renta" (tenant: a CoDi® request to your own celular). A full sheet with a centered layout:
 /// the same header in every phase (month, property, amount, the other person) and the phase's content
 /// under it. The request is watched live until it is paid, expires or fails.
 struct PaymentSheet: View {

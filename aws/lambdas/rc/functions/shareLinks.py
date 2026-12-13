@@ -16,7 +16,7 @@ SHARE_LINK_TTL_MS = 30 * 86_400_000
 # Bump the version whenever the text changes; each link stores the version the tenant agreed to.
 SHARE_CONSENT_TEXT_VERSION = "2026-11-21"
 SHARE_CONSENT_TEXT = (
-    "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi "
+    "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi® "
     "durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. "
     "Puedo desactivar el enlace cuando quiera."
 )

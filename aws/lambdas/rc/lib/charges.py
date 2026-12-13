@@ -9,7 +9,7 @@ from .time import GRACE_DAYS, add_days, due_date_for, next_period, period_of
 
 MAX_NUM_REF = 9_999_999
 
-# Keeps "Agua nov 2026 Depto 3"-style CoDi concepts within 40 characters for most unit labels.
+# Keeps "Agua nov 2026 Depto 3"-style CoDi® concepts within 40 characters for most unit labels.
 MAX_EXTRA_LABEL_LENGTH = 24
 
 CATEGORY_LABELS = {

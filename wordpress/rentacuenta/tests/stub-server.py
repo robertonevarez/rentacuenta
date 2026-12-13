@@ -60,7 +60,7 @@ REPORT = {
         {"key": "history", "label": "Antigüedad", "points": 30, "maxPoints": 30, "explanation": "13 meses de historia."},
     ],
     "months": [{"period": "2026-12", "periodLabel": "Diciembre 2026", "dueDate": "2026-12-01", "paidDate": "2026-12-01", "paid": True, "onTime": True, "daysLate": 0, "amountCentavos": 1250000}],
-    "verifiedNote": "Verificado con CoDi", "generatedAt": 0, "generatedDate": "2026-12-02",
+    "verifiedNote": "Verificado con CoDi®", "generatedAt": 0, "generatedDate": "2026-12-02",
 }
 
 

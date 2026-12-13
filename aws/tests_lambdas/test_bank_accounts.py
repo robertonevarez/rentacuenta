@@ -138,14 +138,14 @@ def test_live_client_stubbed_pey_400_poll_error_404_503(t, monkeypatch):
         rows.append(register(t, user["token"]))
         run_due_now(t)
     responses[f"GET /bank-account/{ids[0]}"] = json_response(
-        200, {"id": ids[0], "codiStatus": "ERROR", "errorMessage": "Banco sin CoDi"}
+        200, {"id": ids[0], "codiStatus": "ERROR", "errorMessage": "Banco sin CoDi®"}
     )
     responses[f"GET /bank-account/{ids[1]}"] = json_response(
         404, {"error": {"message": "Bank Account not found", "type": "BANK_ACCOUNT_NOT_FOUND"}}
     )
     responses[f"GET /bank-account/{ids[2]}"] = json_response(503, {"error": {"message": "maintenance", "type": "SERVICE_UNAVAILABLE"}})
     assert t.action("bankAccounts:pollPending", {}) == {"checked": 2, "total": 3}
-    match(account(t, rows[0]), {"status": "ERROR", "errorMessage": "Banco sin CoDi"})
+    match(account(t, rows[0]), {"status": "ERROR", "errorMessage": "Banco sin CoDi®"})
     assert "BANK_ACCOUNT_NOT_FOUND" in account(t, rows[1])["errorMessage"]
     assert account(t, rows[2])["status"] == "PENDING"
     assert all("https://api.pey.mx/" in c for c in calls)

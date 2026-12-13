@@ -10,7 +10,7 @@ from rc.lib.score import compute_score
 from rc.lib.time import GRACE_DAYS, add_days, add_months, due_date_for, mexico_date, period_of
 from rc.runtime import mutation, query
 
-VERIFIED_NOTE = "Verificado con CoDi"
+VERIFIED_NOTE = "Verificado con CoDi®"
 SAMPLE_TENANT_NAME = "Ana López"
 
 UNAVAILABLE = {"status": "unavailable"}
@@ -74,7 +74,7 @@ def record_view(ctx, args):
 
 def sample_charges(today: str) -> list[dict]:
     """Ana's history after the demo payment, built in memory relative to today: thirteen months paid
-    through CoDi, the oldest 4 days late and the rest on the due date (the 1st). 83.0 Excelente."""
+    through CoDi®, the oldest 4 days late and the rest on the due date (the 1st). 83.0 Excelente."""
     current = period_of(today)
     out = []
     for i in range(13):

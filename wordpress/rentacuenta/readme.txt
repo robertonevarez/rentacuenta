@@ -8,23 +8,23 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Cobra la renta por CoDi desde WordPress, deja que tus inquilinos paguen desde tu sitio y comparte su historial de renta con un banco o una financiera.
+Cobra la renta por CoDi® desde WordPress, deja que tus inquilinos paguen desde tu sitio y comparte su historial de renta con un banco o una financiera.
 
 == Description ==
 
-RentaCuenta cobra la renta en México por CoDi (con Pey). Cada pago confirmado por el banco construye el puntaje de renta del inquilino (0 a 100), que puede compartir con un banco o una financiera. Este plugin conecta tu sitio de WordPress con el mismo servicio que usa la app de iOS.
+RentaCuenta cobra la renta en México por CoDi® (con Pey). Cada pago confirmado por el banco construye el puntaje de renta del inquilino (0 a 100), que puede compartir con un banco o una financiera. Este plugin conecta tu sitio de WordPress con el mismo servicio que usa la app de iOS.
 
 **Para el arrendador (en el administrador de WordPress):**
 
 * Conecta tu cuenta con tu celular y un código por SMS.
 * Cobros del mes con su estado: Pagado, Pendiente o Atrasado.
-* "Cobrar por CoDi" envía la solicitud al celular del inquilino; "Mostrar QR" muestra un código para que lo escanee con la app de su banco. La pantalla se actualiza sola cuando el banco confirma el pago.
+* "Cobrar por CoDi®" envía la solicitud al celular del inquilino; "Mostrar QR" muestra un código para que lo escanee con la app de su banco. La pantalla se actualiza sola cuando el banco confirma el pago.
 * Rentas: crea propiedades, inquilinos y rentas, y copia el enlace de pago de cada renta.
-* Cuentas: registra tu CLABE (se valida el dígito verificador). Banxico puede tardar hasta 5 días hábiles en activarla para CoDi.
+* Cuentas: registra tu CLABE (se valida el dígito verificador). Banxico puede tardar hasta 5 días hábiles en activarla para CoDi®.
 
 **Para tus inquilinos (en tu sitio):**
 
-* Shortcode `[rentacuenta_pagar]` o bloque "Pagar renta (RentaCuenta)": el inquilino abre la página con su enlace (`?t=...`), ve lo que debe y paga con "Pagar con CoDi" o "Pagar con QR".
+* Shortcode `[rentacuenta_pagar]` o bloque "Pagar renta (RentaCuenta)": el inquilino abre la página con su enlace (`?t=...`), ve lo que debe y paga con "Pagar con CoDi®" o "Pagar con QR".
 * Shortcode `[rentacuenta_reporte]`: muestra un reporte de historial de renta a partir del enlace que comparte el inquilino (`?r=...`). Prueba con `?r=ejemplo`.
 
 **Seguridad y privacidad**
@@ -36,11 +36,11 @@ RentaCuenta cobra la renta en México por CoDi (con Pey). Cada pago confirmado p
 
 **Modo prueba**
 
-Cuando el servicio corre con un CoDi simulado, el plugin muestra "Modo prueba" y un botón "Simular pago (prueba)" que no mueve dinero real.
+Cuando el servicio corre con un CoDi® simulado, el plugin muestra "Modo prueba" y un botón "Simular pago (prueba)" que no mueve dinero real.
 
 **Servicio externo**
 
-Este plugin envía datos a la API de RentaCuenta (por defecto https://rentacuenta.com/api) para iniciar sesión, listar y crear rentas, solicitar pagos CoDi y mostrar reportes. Términos y privacidad: https://rentacuenta.com/privacidad
+Este plugin envía datos a la API de RentaCuenta (por defecto https://rentacuenta.com/api) para iniciar sesión, listar y crear rentas, solicitar pagos CoDi® y mostrar reportes. Términos y privacidad: https://rentacuenta.com/privacidad
 
 **Librería incluida**
 
@@ -58,7 +58,7 @@ qrcode-generator de Kazuhiko Arase, licencia MIT (assets/vendor/qrcode.js), para
 
 = ¿Cuánto tarda en activarse mi CLABE? =
 
-Después de registrarla, Banxico puede tardar hasta 5 días hábiles en activarla para CoDi. Mientras tanto aparece "En activación".
+Después de registrarla, Banxico puede tardar hasta 5 días hábiles en activarla para CoDi®. Mientras tanto aparece "En activación".
 
 = ¿Puedo probarlo sin mover dinero? =
 

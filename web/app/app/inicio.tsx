@@ -52,7 +52,7 @@ export function Inicio() {
         <>
           {rejectedAccount ? (
             <>
-              <ErrorLine message={`CoDi no aceptó la CLABE de ${rejectedAccount.alias} ${maskClabe(rejectedAccount.clabe)}.`} />
+              <ErrorLine message={`CoDi® no aceptó la CLABE de ${rejectedAccount.alias} ${maskClabe(rejectedAccount.clabe)}.`} />
               <Rows>
                 <ActionRow label="Agregar otra CLABE" onClick={() => push({ kind: "newBank" })} />
                 <ActionRow label="Ver rentas" onClick={() => navigate("rentas")} />
@@ -69,7 +69,7 @@ export function Inicio() {
                     key={invite._id}
                     name={invite.fromName}
                     amount={formatMoney(invite.rentCentavos)}
-                    detail={`Quiere pagarte la renta de ${invite.unitLabel} con CoDi`}
+                    detail={`Quiere pagarte la renta de ${invite.unitLabel} con CoDi®`}
                     onClick={() => push({ kind: "received", inviteId: invite._id })}
                   />
                 ))}
@@ -117,8 +117,8 @@ export function Inicio() {
             <>
               <LeadingHeader title="¿Cobras o pagas una renta?" message="Con la misma cuenta puedes hacer las dos cosas." />
               <Rows>
-                <ChoiceRow icon="banknote" title="Cobro una renta" detail="Tu inquilino te paga con CoDi, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
-                <ChoiceRow icon="house" title="Pago una renta" detail="Paga con CoDi y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
+                <ChoiceRow icon="banknote" title="Cobro una renta" detail="Tu inquilino te paga con CoDi®, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
+                <ChoiceRow icon="house" title="Pago una renta" detail="Paga con CoDi® y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
               </Rows>
             </>
           ) : null}
@@ -149,9 +149,9 @@ function CollectionSetup({ accounts }: { accounts: BankAccount[] }) {
   const active = accounts.some((a) => a.status === "ACTIVE");
   return (
     <>
-      <LeadingHeader title="Empieza a cobrar" message="Dos pasos y tus inquilinos te pagan con CoDi, directo a tu cuenta." />
+      <LeadingHeader title="Empieza a cobrar" message="Dos pasos y tus inquilinos te pagan con CoDi®, directo a tu cuenta." />
       <Rows>
-        <StatusRow title="Tu CLABE" status={active ? "Activa" : hasClabe ? "En validación" : accounts.length ? "No válida" : "Por agregar"} tone={active ? "paid" : accounts.length && !hasClabe ? "late" : "neutral"} detail={hasClabe && !active ? "Puedes crear tu renta mientras CoDi valida tu cuenta." : undefined} />
+        <StatusRow title="Tu CLABE" status={active ? "Activa" : hasClabe ? "En validación" : accounts.length ? "No válida" : "Por agregar"} tone={active ? "paid" : accounts.length && !hasClabe ? "late" : "neutral"} detail={hasClabe && !active ? "Puedes crear tu renta mientras CoDi® valida tu cuenta." : undefined} />
         <StatusRow title="Tu primera renta" status="Por crear" tone="neutral" />
       </Rows>
       <BottomBar>
@@ -172,7 +172,7 @@ function TenantExtras({ extras }: { extras: { rental: TenantRental; charge: Leas
           return <LedgerRow key={charge._id} avatar={false} name={charge.label ?? "Otro cobro"} detail={text} late={late} amount={formatMoney(charge.amountCentavos)} onClick={() => push(paymentRoute(charge, rental.unitLabel, rental.landlordName, "tenant"))} />;
         })}
       </Rows>
-      <Help>Elige un cobro para pagarlo con CoDi.</Help>
+      <Help>Elige un cobro para pagarlo con CoDi®.</Help>
     </section>
   );
 }

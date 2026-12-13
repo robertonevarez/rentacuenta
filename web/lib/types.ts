@@ -6,7 +6,7 @@
 export type Id<_Table extends string = string> = string;
 
 export type Tier = "Excelente" | "Bueno" | "En construcción";
-export type Badge = "Pagado" | "Pagado · sin CoDi" | "Pendiente" | "Atrasado";
+export type Badge = "Pagado" | "Pagado · sin CoDi®" | "Pendiente" | "Atrasado";
 type ChargeStatus = "scheduled" | "sent" | "paid" | "late" | "expired";
 type PaidVia = "codi" | "declared";
 type AttemptKind = "push" | "qr";

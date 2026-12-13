@@ -116,7 +116,7 @@ public final class RentalDetailViewModel {
   public internal(set) var tenantLink: TenantLink?
   public private(set) var tenantLinkLoaded = false
   public private(set) var isRegeneratingLink = false
-  /// Months and extras on screen that turned paid with CoDi while subscribed.
+  /// Months and extras on screen that turned paid with CoDi® while subscribed.
   public private(set) var paidTransition = LiveTransition()
   /// "Generar enlace" and "Generar nuevo enlace".
   public private(set) var linkOutcomes = SubmitOutcomes()
@@ -228,15 +228,15 @@ public final class RentalDetailViewModel {
     return nil
   }
 
-  /// A charge paid with CoDi has a receipt; one the landlord marked paid without CoDi has none.
+  /// A charge paid with CoDi® has a receipt; one the landlord marked paid without CoDi® has none.
   public static func hasReceipt(_ charge: LeaseCharge) -> Bool { charge.status == .paid && charge.badge == .paid }
 
-  /// The line under a month in "Pagos": "Pagado el 5 nov", "Pagado el 5 nov · sin CoDi", "Pendiente"
+  /// The line under a month in "Pagos": "Pagado el 5 nov", "Pagado el 5 nov · sin CoDi®", "Pendiente"
   /// or "Atrasado".
   public static func paymentDetail(for charge: LeaseCharge) -> String {
     guard charge.status == .paid, let paidDate = charge.paidDate else { return charge.badge.label }
     let paid = "Pagado el \(MXDate.short(paidDate))"
-    return charge.badge == .paidDeclared ? "\(paid) · sin CoDi" : paid
+    return charge.badge == .paidDeclared ? "\(paid) · sin CoDi®" : paid
   }
 
   /// The paid month whose receipt is being fetched.
@@ -478,7 +478,7 @@ public final class NewRentalViewModel {
   public var usableAccounts: [BankAccount] { accounts.filter { $0.status.isUsable } }
   public var needsAccount: Bool { isLoaded && usableAccounts.isEmpty }
 
-  /// Why "Primero, tu CLABE" shows when there were CLABEs: CoDi rejected them, maybe while this flow
+  /// Why "Primero, tu CLABE" shows when there were CLABEs: CoDi® rejected them, maybe while this flow
   /// was open. "Agregar CLABE" sits right below, so the message doesn't repeat it.
   public var needsAccountMessage: String? {
     guard needsAccount else { return nil }

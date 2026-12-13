@@ -28,6 +28,6 @@ describe("tenant pay errors", () => {
 
   it("explains failed attempts without Pey's wording", () => {
     expect(attemptFailureMessage("GUARD_ACCOUNT_NOT_ACTIVE")).toContain("cuenta de tu arrendador");
-    expect(attemptFailureMessage("SERVICE_UNAVAILABLE")).toBe("CoDi no está disponible. Intenta de nuevo.");
+    expect(attemptFailureMessage("SERVICE_UNAVAILABLE")).toBe("CoDi® no está disponible. Intenta de nuevo.");
   });
 });

@@ -122,7 +122,7 @@ struct WelcomeView: View {
       VStack(spacing: Spacing.stackRegular) {
         Text("Tu renta ya es tu historial crediticio.")
           .serifFont(Typography.display)
-        Text("Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.")
+        Text("Cobra o paga la renta con CoDi®, directo a la cuenta. El banco confirma cada pago.")
           .font(Typography.body)
           .foregroundStyle(Palette.inkSecondary)
       }

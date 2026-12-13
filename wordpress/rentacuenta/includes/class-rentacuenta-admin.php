@@ -3,7 +3,7 @@
  * Landlord admin: Cobros, Rentas, Cuentas and Ajustes (menu "RentaCuenta").
  *
  * Everything requires manage_options. Forms post to admin-post.php and the live parts (Cobrar por
- * CoDi, QR, polling, simulated payment, tenant link) go through admin-ajax.php, both with nonces.
+ * CoDi®, QR, polling, simulated payment, tenant link) go through admin-ajax.php, both with nonces.
  * The browser never sees the landlord's session token.
  *
  * @package RentaCuenta
@@ -71,8 +71,8 @@ class RentaCuenta_Admin {
 					'paid'       => __( 'Pagado', 'rentacuenta' ),
 					'paidNote'   => __( 'El banco confirmó el pago.', 'rentacuenta' ),
 					'expired'    => __( 'La solicitud venció sin pago. Puedes enviar otra.', 'rentacuenta' ),
-					'failed'     => __( 'CoDi no está disponible. Intenta de nuevo.', 'rentacuenta' ),
-					'failedAcct' => __( 'CoDi no aceptó la cuenta de cobro. Revisa la pestaña Cuentas.', 'rentacuenta' ),
+					'failed'     => __( 'CoDi® no está disponible. Intenta de nuevo.', 'rentacuenta' ),
+					'failedAcct' => __( 'CoDi® no aceptó la cuenta de cobro. Revisa la pestaña Cuentas.', 'rentacuenta' ),
 					'generic'    => __( 'Algo salió mal. Intenta de nuevo.', 'rentacuenta' ),
 					'reconnect'  => __( 'Vuelve a conectar tu cuenta.', 'rentacuenta' ),
 					'copied'     => __( 'Copiado', 'rentacuenta' ),
@@ -322,7 +322,7 @@ class RentaCuenta_Admin {
 				printf(
 					'<button type="button" class="button button-primary rentacuenta-primary rentacuenta-cobrar" data-charge="%1$s" data-kind="push" data-label="%3$s" data-amount="%4$s">%2$s</button> ',
 					esc_attr( $row['_id'] ),
-					esc_html__( 'Cobrar por CoDi', 'rentacuenta' ),
+					esc_html__( 'Cobrar por CoDi®', 'rentacuenta' ),
 					esc_attr( $label ),
 					esc_attr( rentacuenta_format_money( $row['amountCentavos'] ) )
 				);
@@ -564,7 +564,7 @@ class RentaCuenta_Admin {
 			return;
 		}
 		echo '<h2>' . esc_html__( 'Cuentas para cobrar', 'rentacuenta' ) . '</h2>';
-		echo '<p class="rentacuenta-muted">' . esc_html__( 'La renta llega directo a tu CLABE; RentaCuenta nunca guarda tu dinero. Después de registrar una CLABE, Banxico puede tardar hasta 5 días hábiles en activarla para CoDi.', 'rentacuenta' ) . '</p>';
+		echo '<p class="rentacuenta-muted">' . esc_html__( 'La renta llega directo a tu CLABE; RentaCuenta nunca guarda tu dinero. Después de registrar una CLABE, Banxico puede tardar hasta 5 días hábiles en activarla para CoDi®.', 'rentacuenta' ) . '</p>';
 		if ( ! $accounts ) {
 			echo '<p class="rentacuenta-muted">' . esc_html__( 'Todavía no registras una CLABE.', 'rentacuenta' ) . '</p>';
 		} else {
@@ -600,10 +600,10 @@ class RentaCuenta_Admin {
 	private static function account_explanation( array $account ) {
 		$status = isset( $account['status'] ) ? $account['status'] : '';
 		if ( 'ACTIVE' === $status ) {
-			return __( 'Lista para recibir pagos con CoDi.', 'rentacuenta' );
+			return __( 'Lista para recibir pagos con CoDi®.', 'rentacuenta' );
 		}
 		if ( in_array( $status, array( 'REGISTERING', 'PENDING', 'PROCESSING' ), true ) ) {
-			return __( 'Banxico está activando esta CLABE para CoDi. Puede tardar hasta 5 días hábiles.', 'rentacuenta' );
+			return __( 'Banxico está activando esta CLABE para CoDi®. Puede tardar hasta 5 días hábiles.', 'rentacuenta' );
 		}
 		$code = isset( $account['failureCode'] ) ? $account['failureCode'] : '';
 		if ( 'SIN_RESPUESTA' === $code ) {
@@ -612,7 +612,7 @@ class RentaCuenta_Admin {
 		if ( 'MODO_PRUEBA' === $code ) {
 			return __( 'Se registró en modo prueba y no llegó a ningún banco. Agrégala de nuevo.', 'rentacuenta' );
 		}
-		return __( 'CoDi no aceptó esta CLABE. Revisa que sea correcta y agrégala de nuevo.', 'rentacuenta' );
+		return __( 'CoDi® no aceptó esta CLABE. Revisa que sea correcta y agrégala de nuevo.', 'rentacuenta' );
 	}
 
 	/**
@@ -642,7 +642,7 @@ class RentaCuenta_Admin {
 		if ( is_wp_error( $result ) ) {
 			self::fail( $result, 'cuentas' );
 		}
-		self::flash( 'success', __( 'Registramos tu CLABE. Banxico puede tardar hasta 5 días hábiles en activarla para CoDi.', 'rentacuenta' ) );
+		self::flash( 'success', __( 'Registramos tu CLABE. Banxico puede tardar hasta 5 días hábiles en activarla para CoDi®.', 'rentacuenta' ) );
 		self::back( 'cuentas' );
 	}
 

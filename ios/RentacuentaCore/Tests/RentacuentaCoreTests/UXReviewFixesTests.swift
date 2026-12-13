@@ -3,7 +3,7 @@ import Testing
 
 @testable import RentacuentaCore
 
-/// Sent invites on Inicio, ended rentals with months left, CoDi-only receipts, the charge detail's
+/// Sent invites on Inicio, ended rentals with months left, CoDi®-only receipts, the charge detail's
 /// due line and date bounds, the open request expiring on screen, and loads that fail.
 @MainActor
 @Suite struct UXReviewFixesTests {

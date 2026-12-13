@@ -69,7 +69,7 @@ private enum Ana {
       "streakMonths":12,"totalDaysLate":4,"components":[],"months":[
       {"period":"2026-11","periodLabel":"noviembre 2026","dueDate":"2026-11-01","paidDate":"2026-11-01","paid":true,"onTime":true,"daysLate":0,"amountCentavos":1250000},
       {"period":"2025-11","periodLabel":"noviembre 2025","dueDate":"2025-11-01","paidDate":"2025-11-05","paid":true,"onTime":false,"daysLate":4,"amountCentavos":1250000}],
-      "verifiedNote":"Verificado con CoDi","generatedAt":1763740800000,"generatedDate":"2026-11-21"}
+      "verifiedNote":"Verificado con CoDi®","generatedAt":1763740800000,"generatedDate":"2026-11-21"}
       """#)
     #expect(report.isSample)
     #expect(report.scoreText == "83.0")
@@ -180,7 +180,7 @@ private enum Ana {
     #expect(ScoreFormat.shortMonth(points[1].date, year: true) == "mar 26")
     #expect(score.showsChart)
     #expect(score.chartSummary == "Tu puntaje subió de 52.9 en febrero 2026 a 83.0 en marzo 2026. El más alto fue 83.0.")
-    #expect(score.verifiedText == "Verificado con CoDi · 4 meses")
+    #expect(score.verifiedText == "Verificado con CoDi® · 4 meses")
   }
 
   @Test func needsTwoPointsFromTheThirdMonth() {
@@ -191,7 +191,7 @@ private enum Ana {
       #expect(!score.showsChart, "\(count) months")
     }
     let one = MyScore(today: "2026-11-21", hasRentals: true, score: 52.9, tier: "En construcción", monthsCounted: 1)
-    #expect(one.verifiedText == "Verificado con CoDi · 1 mes")
+    #expect(one.verifiedText == "Verificado con CoDi® · 1 mes")
     #expect(ScoreTier.goodMin == 60 && ScoreTier.excellentMin == 80)
   }
 

@@ -141,7 +141,7 @@ def apply_register_result(ctx, args):
 )
 def apply_status(ctx, args):
     """Applies a polled Pey status. PENDING/PROCESSING rows take any status; an ACTIVE row can only
-    fall to ERROR (CoDi stopped accepting it). ERROR is terminal."""
+    fall to ERROR (CoDi® stopped accepting it). ERROR is terminal."""
     account = ctx.db.get(args["bankAccountId"])
     if not account:
         return False
@@ -156,7 +156,7 @@ def apply_status(ctx, args):
     patch = {
         "status": codi_status,
         "lastCheckedAt": now,
-        "errorMessage": (args.get("errorMessage") or "Error de registro en CoDi") if codi_status == "ERROR" else None,
+        "errorMessage": (args.get("errorMessage") or "Error de registro en CoDi®") if codi_status == "ERROR" else None,
     }
     if codi_status == "ACTIVE":
         patch["activatedAt"] = now

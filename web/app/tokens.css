@@ -64,7 +64,7 @@
   --hero-copy-max-width: 36rem;
   /* The header's quiet capsule to the sample report. */
   --compact-button-height: 36px;
-  /* The CoDi QR on the tenant page, as wide as the column allows up to this. */
+  /* The CoDi® QR on the tenant page, as wide as the column allows up to this. */
   --qr-code-size: 280px;
   /* The paid mark on the tenant page and its check, as iOS paymentMarkSize and paymentMarkIcon. */
   --payment-mark-size: 88px;

@@ -186,7 +186,7 @@ class TestLenderReport:
         assert not re.search(r"clabe|bank|banco|BBVA", text, re.I)
         assert "Colima" not in text
         assert "Depto 3" not in text
-        assert not re.search(r"declared|efectivo|sin CoDi", text, re.I)
+        assert not re.search(r"declared|efectivo|sin CoDi®", text, re.I)
         assert not re.search(r"seeded|demo", text, re.I)
         assert not re.search(r"_id|paymentId|numRef|trackingKey|MBAN|seed_|fake_", text)
 

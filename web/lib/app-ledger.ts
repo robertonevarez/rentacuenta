@@ -7,7 +7,7 @@ import { daysBetween, dueDateFor, formatShortDate, monthName, nextPeriod, plural
 
 type LineInput = Pick<ChargeRow, "status" | "dueDate" | "paidDate" | "paidVia" | "period" | "kind" | "label">;
 
-/** "Depto 3 · vence el 5 dic", "vence hoy", "venció el 5 dic", "3 días tarde" (late), "pagó el 2 dic · sin CoDi". */
+/** "Depto 3 · vence el 5 dic", "vence hoy", "venció el 5 dic", "3 días tarde" (late), "pagó el 2 dic · sin CoDi®". */
 export function ledgerLine(row: LineInput, today: string, prefix?: string, showMonth = true): { text: string; late: boolean } {
   const parts: string[] = [];
   if (prefix) parts.push(prefix);
@@ -15,7 +15,7 @@ export function ledgerLine(row: LineInput, today: string, prefix?: string, showM
   else if (showMonth && row.period !== today.slice(0, 7)) parts.push(monthName(row.period));
   let late = false;
   if (row.status === "paid") {
-    parts.push(`${row.paidDate ? `pagó el ${formatShortDate(row.paidDate)}` : "pagó"}${row.paidVia === "declared" ? " · sin CoDi" : ""}`);
+    parts.push(`${row.paidDate ? `pagó el ${formatShortDate(row.paidDate)}` : "pagó"}${row.paidVia === "declared" ? " · sin CoDi®" : ""}`);
   } else if (row.status === "late") {
     late = true;
     parts.push(`${plural(Math.max(1, daysBetween(row.dueDate, today)), "día", "días")} tarde`);

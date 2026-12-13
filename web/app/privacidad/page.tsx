@@ -39,14 +39,14 @@ export default function Privacidad() {
             </li>
             <li>
               <strong>Cuenta bancaria para cobrar:</strong> la CLABE de 18 dígitos que registras como arrendador y su
-              estado ante CoDi (por ejemplo, Activa o No válida).
+              estado ante CoDi® (por ejemplo, Activa o No válida).
             </li>
             <li>
               <strong>Datos de tus rentas:</strong> la propiedad, el monto de la renta, el día de pago, las fechas de
               inicio y término, y los datos de quien paga o cobra la renta.
             </li>
             <li>
-              <strong>Pagos:</strong> las solicitudes de cobro CoDi, su monto, su estado, la fecha de pago y los
+              <strong>Pagos:</strong> las solicitudes de cobro CoDi®, su monto, su estado, la fecha de pago y los
               folios y claves de rastreo que devuelve el banco.
             </li>
             <li>
@@ -60,13 +60,13 @@ export default function Privacidad() {
           </ul>
           <p>
             No recabamos datos sensibles. No guardamos el dinero de las rentas: el pago llega directo a la cuenta del
-            arrendador a través de CoDi.
+            arrendador a través de CoDi®.
           </p>
 
           <h2>3. Para qué usamos tus datos</h2>
           <p>
             <strong>Finalidades necesarias para el servicio:</strong> crear y proteger tu cuenta, verificar tu celular
-            con un código por SMS, administrar tus rentas, generar solicitudes de cobro CoDi, confirmar pagos, emitir
+            con un código por SMS, administrar tus rentas, generar solicitudes de cobro CoDi®, confirmar pagos, emitir
             recibos, calcular tu puntaje, enviarte avisos sobre tus rentas y atender tus solicitudes de soporte.
           </p>
           <p>
@@ -78,7 +78,7 @@ export default function Privacidad() {
           <h2>4. Con quién compartimos tus datos</h2>
           <ul>
             <li>
-              <strong>Pey, proveedor de CoDi:</strong> recibe tu celular, la CLABE del arrendador, el monto y los datos
+              <strong>Pey, proveedor de CoDi®:</strong> recibe tu celular, la CLABE del arrendador, el monto y los datos
               necesarios para enviar y confirmar cada solicitud de cobro.
             </li>
             <li>

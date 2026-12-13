@@ -212,7 +212,7 @@ struct PaymentWaitingNote: View {
   }
 }
 
-/// A CoDi QR code, drawn module for module so it stays crisp at any size: as wide as the column
+/// A CoDi® QR code, drawn module for module so it stays crisp at any size: as wide as the column
 /// allows, up to `qrCodeSize`. The code is always dark on white with its quiet zone baked into the
 /// image: bank apps can't read it inverted, so it does not follow dark mode.
 struct QRCodeImage: View {
@@ -234,7 +234,7 @@ struct QRCodeImage: View {
     .frame(maxWidth: Spacing.qrCodeSize)
     .frame(maxWidth: .infinity)
     .accessibilityElement()
-    .accessibilityLabel("Código QR de CoDi")
+    .accessibilityLabel("Código QR de CoDi®")
     .accessibilityIdentifier("payment.qr")
     .task(id: payload) { image = Self.render(payload) }
   }

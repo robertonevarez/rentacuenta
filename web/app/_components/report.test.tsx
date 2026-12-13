@@ -6,14 +6,14 @@ import { ReportPreview, ReportUnavailable, ReportView, reportPeriod } from "./re
 describe("ReportView", () => {
   const html = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} />);
 
-  it("shows the sample as 83.0 Excelente, verified with CoDi", () => {
+  it("shows the sample as 83.0 Excelente, verified with CoDi®", () => {
     expect(html).toContain('<h1>Ana López</h1><p class="report-kind">Reporte de historial de renta</p>');
     expect(html).toContain(
       '<p class="report-score"><span aria-hidden="true">83.0<span class="report-score-max">/100</span></span>' +
         '<span class="visually-hidden">83.0 de 100</span></p><p class="report-tier">Excelente</p>',
     );
     expect(html).toContain('<p class="report-tier">Excelente</p>');
-    expect(html).toContain('<span class="status-text paid">Verificado con CoDi');
+    expect(html).toContain('<span class="status-text paid">Verificado con CoDi®');
   });
 
   it("explains the four components and the summary numbers", () => {
@@ -88,7 +88,7 @@ describe("ReportView", () => {
 
   it("says what the score means, formally, and that it is not a credit bureau score", () => {
     expect(html).toContain("Qué significa este reporte");
-    expect(html).toContain("CoDi");
+    expect(html).toContain("CoDi®");
     expect(html).toContain("No es un puntaje de Buró de Crédito");
   });
 
@@ -98,7 +98,7 @@ describe("ReportView", () => {
     const sample = renderToStaticMarkup(<ReportView report={SAMPLE_REPORT} sample />);
     expect(sample).toContain('<span class="status-text neutral">Datos de ejemplo</span>');
     expect(sample).not.toContain("Reporte de historial de renta");
-    expect(sample).not.toContain("Verificado con CoDi");
+    expect(sample).not.toContain("Verificado con CoDi®");
     const header = sample.slice(0, sample.indexOf("</header>"));
     expect(header).toContain("datos ficticios");
   });
@@ -129,7 +129,7 @@ describe("ReportPreview", () => {
     const html = renderToStaticMarkup(<ReportPreview report={SAMPLE_REPORT} />);
     expect(html).toContain('83.0<span class="report-score-max">/100</span>');
     expect(html).toContain('<p class="report-tier">Excelente</p>');
-    expect(html).toContain("Ejemplo: Ana López · 13 meses verificados con CoDi");
+    expect(html).toContain("Ejemplo: Ana López · 13 meses verificados con CoDi®");
   });
 });
 

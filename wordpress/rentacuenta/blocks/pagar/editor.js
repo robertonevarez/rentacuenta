@@ -27,8 +27,8 @@
 					'div',
 					blockProps,
 					props.attributes.titulo ? el( 'strong', null, props.attributes.titulo ) : null,
-					el( 'p', null, __( 'Pagar renta con CoDi', 'rentacuenta' ) ),
-					el( 'p', null, __( 'Tu inquilino abre esta página con el enlace que le compartiste (?t=…) y paga con CoDi o con QR.', 'rentacuenta' ) )
+					el( 'p', null, __( 'Pagar renta con CoDi®', 'rentacuenta' ) ),
+					el( 'p', null, __( 'Tu inquilino abre esta página con el enlace que le compartiste (?t=…) y paga con CoDi® o con QR.', 'rentacuenta' ) )
 				)
 			);
 		},

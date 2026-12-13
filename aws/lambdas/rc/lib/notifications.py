@@ -40,11 +40,11 @@ def late_copy(role: str, tenant_name: str, charge: dict) -> dict:
     if is_rent(charge):
         month = month_name(charge["period"])
         if role == "tenant":
-            return {"title": "Renta atrasada", "body": f"Tu renta de {month} está atrasada. Puedes pagarla con CoDi desde la app."}
+            return {"title": "Renta atrasada", "body": f"Tu renta de {month} está atrasada. Puedes pagarla con CoDi® desde la app."}
         return {"title": "Renta atrasada", "body": f"La renta de {month} de {tenant_name} está atrasada."}
     name = _extra_name(charge)
     if role == "tenant":
-        return {"title": "Cobro atrasado", "body": f"Tu cobro de {name} está atrasado. Puedes pagarlo con CoDi desde la app."}
+        return {"title": "Cobro atrasado", "body": f"Tu cobro de {name} está atrasado. Puedes pagarlo con CoDi® desde la app."}
     return {"title": "Cobro atrasado", "body": f"El cobro de {name} de {tenant_name} está atrasado."}
 
 
@@ -105,7 +105,7 @@ def _tenant_user_of(ctx, charge: dict) -> tuple[dict | None, str | None]:
 
 
 def notify_payment_received(ctx, charge: dict) -> str | None:
-    """"Pago recibido" to the landlord, for a payment that reached the charge through CoDi."""
+    """"Pago recibido" to the landlord, for a payment that reached the charge through CoDi®."""
     tenant, _ = _tenant_user_of(ctx, charge)
     return queue_notification(
         ctx,

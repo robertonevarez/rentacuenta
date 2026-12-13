@@ -5,7 +5,7 @@
 	"title": "Pagar renta (RentaCuenta)",
 	"category": "widgets",
 	"icon": "money-alt",
-	"description": "La página donde tu inquilino paga la renta por CoDi con el enlace que le compartiste.",
+	"description": "La página donde tu inquilino paga la renta por CoDi® con el enlace que le compartiste.",
 	"keywords": [ "renta", "codi", "pago", "rentacuenta" ],
 	"textdomain": "rentacuenta",
 	"attributes": {

@@ -63,7 +63,7 @@ def register_bank_account(ctx, args):
 
 
 def _pey_failure(error: dict) -> dict:
-    """A 503 is always reported as SERVICE_UNAVAILABLE so the app can say "CoDi no disponible"."""
+    """A 503 is always reported as SERVICE_UNAVAILABLE so the app can say "CoDi® no disponible"."""
     failure = {
         "failureCode": "SERVICE_UNAVAILABLE" if error["httpStatus"] == 503 else error["type"],
         "failureMessage": error["message"],

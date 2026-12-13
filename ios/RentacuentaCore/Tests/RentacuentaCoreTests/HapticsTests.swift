@@ -131,7 +131,7 @@ private func firstValue<T: Sendable>(_ stream: AsyncThrowingStream<T, Error>) as
     api.setAccountStatus(id: id, status: .active)
     #expect(await eventually { vm.activationTransition.count == 1 })
 
-    // One that CoDi rejects just stops waiting.
+    // One that CoDi® rejects just stops waiting.
     let other = try await api.registerBankAccount(
       token: session.token,
       account: NewBankAccount(alias: "Ahorro", holderName: "R", clabe: "002010077777777784", entity: .person))

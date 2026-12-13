@@ -87,8 +87,8 @@ import Testing
     #expect(detail(row(.late), "2026-11-09") == .init(text: "Depto 3 · 4 días tarde", isLate: true))
     #expect(detail(row(.late, due: "2026-11-08"), "2026-11-09") == .init(text: "Depto 3 · 1 día tarde", isLate: true))
     #expect(detail(row(.paid, paid: "2026-11-04", via: "codi"), "2026-11-09").text == "Depto 3 · pagó el 4 nov")
-    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · pagado · sin CoDi")
-    #expect(detail(row(.paid, paid: "2026-11-06", via: "declared"), "2026-11-09").text == "Depto 3 · pagó el 6 nov · sin CoDi")
+    #expect(detail(row(.paid, via: "declared"), "2026-11-09").text == "Depto 3 · pagado · sin CoDi®")
+    #expect(detail(row(.paid, paid: "2026-11-06", via: "declared"), "2026-11-09").text == "Depto 3 · pagó el 6 nov · sin CoDi®")
     #expect(
       CobrosViewModel.detail(for: row(.scheduled), today: "2026-11-02", period: "2026-12").text
         == "Depto 3 · noviembre · vence el 5 nov")
@@ -109,7 +109,7 @@ import Testing
     let oldFailed = account(.error, id: "b1", alias: "Vieja", activeLeases: 1)
     vm.accounts = [account(.active, id: "b2", alias: "Nueva"), oldFailed]
     #expect(vm.accountProblem?.id == "b1")
-    #expect(vm.accountProblemMessage == "CoDi no aceptó la CLABE Vieja •••• 5713.")
+    #expect(vm.accountProblemMessage == "CoDi® no aceptó la CLABE Vieja •••• 5713.")
 
     // Once no active rental pays into it (only ended leases), there is nothing to warn about.
     vm.leases = [lease(start: "2026-01-01", accountId: "b1", status: "ended")]
@@ -127,7 +127,7 @@ import Testing
       Issue.record("expected setup")
       return
     }
-    #expect(steps[0].detail == "CoDi no aceptó esta CLABE.")
+    #expect(steps[0].detail == "CoDi® no aceptó esta CLABE.")
     #expect(!steps[0].done)
     #expect(vm.nextStep?.actionTitle == "Agregar CLABE")
   }

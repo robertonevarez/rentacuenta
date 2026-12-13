@@ -205,7 +205,7 @@ public enum ExtraCategory: String, Decodable, Sendable, CaseIterable, Identifiab
   }
 }
 
-/// The newest CoDi request of a charge, as the charge lists carry it.
+/// The newest CoDi® request of a charge, as the charge lists carry it.
 public struct AttemptSummary: Decodable, Sendable, Equatable {
   public let id: String
   public let kind: String
@@ -514,9 +514,9 @@ public enum BankAccountStatus: String, Decodable, Sendable {
 
   public var explanation: String {
     switch self {
-    case .registering: return "Estamos registrando tu CLABE con CoDi."
+    case .registering: return "Estamos registrando tu CLABE con CoDi®."
     case .pending, .processing: return Messages.clabeValidation
-    case .active: return "Lista para recibir pagos con CoDi."
+    case .active: return "Lista para recibir pagos con CoDi®."
     case .registerFailed, .error: return Messages.clabeRejected
     }
   }
@@ -535,9 +535,9 @@ public enum BankAccountStatus: String, Decodable, Sendable {
 
 /// Why an account that can't be used failed, as `bankAccounts.listMine` reports it.
 public enum BankAccountFailure: String, Sendable {
-  /// CoDi rejected the CLABE.
+  /// CoDi® rejected the CLABE.
   case rejected = "CLABE_RECHAZADA"
-  /// CoDi never answered; adding it again may work.
+  /// CoDi® never answered; adding it again may work.
   case noAnswer = "SIN_RESPUESTA"
   /// Added while the backend ran in test mode; it has to be added again.
   case testMode = "MODO_PRUEBA"
@@ -595,13 +595,13 @@ public struct BankAccount: Decodable, Sendable, Equatable, Identifiable {
     return Messages.accountFailure(failure)
   }
 
-  /// The alert and "Primero, tu CLABE" line naming this account: "CoDi no aceptó la CLABE Rentas •••• 5713."
+  /// The alert and "Primero, tu CLABE" line naming this account: "CoDi® no aceptó la CLABE Rentas •••• 5713."
   public var problemMessage: String {
     let name = "\(alias) \(CLABE.masked(clabe))"
     switch failure {
     case .noAnswer?: return "No pudimos agregar la CLABE \(name). Agrégala de nuevo."
     case .testMode?: return "La CLABE \(name) se agregó en modo de prueba. Agrégala de nuevo."
-    case .rejected?, nil: return "CoDi no aceptó la CLABE \(name)."
+    case .rejected?, nil: return "CoDi® no aceptó la CLABE \(name)."
     }
   }
 }

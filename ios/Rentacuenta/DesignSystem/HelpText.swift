@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A quiet line under a field or a section ("Cobrarás $12,500 cada mes.", "CoDi valida tu cuenta en
+/// A quiet line under a field or a section ("Cobrarás $12,500 cada mes.", "CoDi® valida tu cuenta en
 /// hasta 5 días hábiles."): footnote, secondary ink. Errors use `ErrorText`, at the same size.
 struct HelpText: View {
   let text: String

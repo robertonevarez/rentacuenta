@@ -16,12 +16,12 @@ const BANK_LABEL: Record<string, { text: string; tone: "paid" | "pending" | "lat
   ERROR: { text: "No válida", tone: "late" },
 };
 const BANK_EXPLANATION: Record<string, string> = {
-  ACTIVE: "Lista para recibir pagos con CoDi.",
-  REGISTERING: "Estamos registrando tu CLABE con CoDi.",
-  PENDING: "CoDi está validando la CLABE. Puede tardar hasta 5 días hábiles.",
-  PROCESSING: "CoDi está validando la CLABE. Puede tardar hasta 5 días hábiles.",
-  REGISTER_FAILED: "CoDi no aceptó la CLABE. Agrégala de nuevo.",
-  ERROR: "CoDi no aceptó la CLABE. Agrégala de nuevo.",
+  ACTIVE: "Lista para recibir pagos con CoDi®.",
+  REGISTERING: "Estamos registrando tu CLABE con CoDi®.",
+  PENDING: "CoDi® está validando la CLABE. Puede tardar hasta 5 días hábiles.",
+  PROCESSING: "CoDi® está validando la CLABE. Puede tardar hasta 5 días hábiles.",
+  REGISTER_FAILED: "CoDi® no aceptó la CLABE. Agrégala de nuevo.",
+  ERROR: "CoDi® no aceptó la CLABE. Agrégala de nuevo.",
 };
 
 /** Cuenta: who you are, the accounts rent arrives in, invitations you sent, and signing out. */
@@ -72,7 +72,7 @@ export function Cuenta() {
   );
 }
 
-/** Registers a CLABE with CoDi, one question per screen; the rent goes straight to it, we never hold it. */
+/** Registers a CLABE with CoDi®, one question per screen; the rent goes straight to it, we never hold it. */
 export function NewBankScreen() {
   const { api, pop, me } = useApp();
   const [clabe, setClabe] = useState("");
@@ -119,7 +119,7 @@ export function NewBankScreen() {
           message: "Para reconocer la cuenta.",
           valid: alias.trim().length > 0,
           field: <Input label="Alias" value={alias} onChange={setAlias} maxLength={40} autoFocus />,
-          footer: <Help>CoDi valida tu cuenta en hasta 5 días hábiles.</Help>,
+          footer: <Help>CoDi® valida tu cuenta en hasta 5 días hábiles.</Help>,
         },
       ]}
     />

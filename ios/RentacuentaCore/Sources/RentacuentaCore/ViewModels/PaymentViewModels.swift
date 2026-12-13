@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// The "Cobrar ahora" sheet (landlord: CoDi request to the tenant's celular, or a QR code to show)
-/// and the "Pagar renta" sheet (tenant: CoDi request to your own celular). After sending, it watches
+/// The "Cobrar ahora" sheet (landlord: CoDi® request to the tenant's celular, or a QR code to show)
+/// and the "Pagar renta" sheet (tenant: CoDi® request to your own celular). After sending, it watches
 /// the attempt live until it is paid, expires or fails. The header (month, property, amount and the
 /// other person) stays the same in every phase; only the middle and the actions change.
 @MainActor
@@ -19,7 +19,7 @@ public final class PaymentSheetViewModel {
     case pending
     case paid
     case expired
-    /// CoDi refused the request; the message says why.
+    /// CoDi® refused the request; the message says why.
     case failed(String)
   }
 
@@ -34,7 +34,7 @@ public final class PaymentSheetViewModel {
   public private(set) var isLoadingReceipt = false
   /// A mutation or subscription error ("Esta renta ya está pagada."), shown under the middle area.
   public private(set) var errorMessage: String?
-  /// A CoDi request sent to the tenant's celular ("Cobrar ahora"), and every send or request that
+  /// A CoDi® request sent to the tenant's celular ("Cobrar ahora"), and every send or request that
   /// failed. A QR shows itself and the tenant's own bank app buzzes for theirs, so neither confirms.
   public private(set) var outcomes = SubmitOutcomes()
   /// When this sheet first saw the request paid, for backends that don't send `paidAt`.
@@ -96,7 +96,7 @@ public final class PaymentSheetViewModel {
   /// The QR to show the payer, once Pey has made it.
   public var qrString: String? { attempt?.kind == .qr ? attempt?.qrString : nil }
 
-  /// When the request was paid: CoDi's time when the backend sends it, otherwise when this sheet saw it.
+  /// When the request was paid: CoDi®'s time when the backend sends it, otherwise when this sheet saw it.
   public var paidAt: Date? { attempt?.paidAt ?? seenPaidAt }
 
   // MARK: Header (the same in every phase)
@@ -157,8 +157,8 @@ public final class PaymentSheetViewModel {
   /// Under "Enviar a su celular".
   public var pushChoiceDetail: String {
     target.phone.isEmpty
-      ? "Le llega una solicitud de CoDi a su celular."
-      : "Le llega una solicitud de CoDi al \(Phone.display(target.phone))."
+      ? "Le llega una solicitud de CoDi® a su celular."
+      : "Le llega una solicitud de CoDi® al \(Phone.display(target.phone))."
   }
 
   /// Under "Mostrar código QR".
@@ -167,8 +167,8 @@ public final class PaymentSheetViewModel {
   /// What the tenant confirms before sending.
   public var payPrompt: String {
     target.phone.isEmpty
-      ? "Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco."
-      : "Te llega una solicitud de CoDi al \(Phone.display(target.phone)) y la apruebas en la app de tu banco."
+      ? "Te llega una solicitud de CoDi® a tu celular y la apruebas en la app de tu banco."
+      : "Te llega una solicitud de CoDi® al \(Phone.display(target.phone)) y la apruebas en la app de tu banco."
   }
 
   /// The main line of each phase.

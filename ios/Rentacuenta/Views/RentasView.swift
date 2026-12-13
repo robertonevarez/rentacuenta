@@ -94,10 +94,10 @@ struct RentasView: View {
       ) {
         ChoiceButton(
           icon: .banknote, title: "Cobro una renta",
-          detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.", identifier: "rentas.empty.add"
+          detail: "Tu inquilino te paga con CoDi®, directo a tu cuenta.", identifier: "rentas.empty.add"
         ) { sheet = .rental(unitId: nil) }
         ChoiceButton(
-          icon: .house, title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
+          icon: .house, title: "Pago una renta", detail: "Paga con CoDi® y arma tu historial de buen inquilino.",
           identifier: "rentas.empty.pay"
         ) { sheet = .paying }
         if let message = vm.errorMessage {
@@ -388,7 +388,7 @@ struct RentalDetailView: View {
       } footer: {
         if vm.isPaying {
           if vm.extras.contains(where: { $0.status != .paid && vm.canRequest($0) }) {
-            HelpText("Toca un cobro para pagarlo con CoDi.")
+            HelpText("Toca un cobro para pagarlo con CoDi®.")
           }
         } else {
           HelpText("Depósito, agua, luz u otro pago aparte de la renta. No cuenta para el puntaje de tu inquilino.")
@@ -431,7 +431,7 @@ struct RentalDetailView: View {
     }
   }
 
-  /// The tenant page link: the tenant sees their rent and pays with CoDi without the app.
+  /// The tenant page link: the tenant sees their rent and pays with CoDi® without the app.
   @ViewBuilder private var tenantLinkSection: some View {
     if !vm.isPaying, vm.tenantLinkLoaded {
       CanvasSection("Enlace para tu inquilino") {
@@ -456,7 +456,7 @@ struct RentalDetailView: View {
           .accessibilityIdentifier("rental.link.regenerate")
           .canvasRows()
       } footer: {
-        HelpText("Con este enlace tu inquilino ve su renta y paga con CoDi, sin descargar la app.")
+        HelpText("Con este enlace tu inquilino ve su renta y paga con CoDi®, sin descargar la app.")
       }
     }
   }
@@ -496,7 +496,7 @@ struct RentalDetailView: View {
           ForEach(vm.payments) { charge in paymentRow(charge) }
         } footer: {
           if vm.isPaying, vm.payments.contains(where: RentalDetailViewModel.hasReceipt) {
-            HelpText("Toca un mes pagado con CoDi para ver su recibo.")
+            HelpText("Toca un mes pagado con CoDi® para ver su recibo.")
           }
         }
       }

@@ -53,8 +53,8 @@ def _computed_unpaid_status(ctx, charge: dict, attempts: list[dict], today: str)
     },
 )
 def declare(ctx, args):
-    """Landlord "Marcar como pagado" for rent received outside CoDi (cash, a transfer). The charge
-    shows "Pagado · sin CoDi" and never counts toward the score or appears on the lender report."""
+    """Landlord "Marcar como pagado" for rent received outside CoDi® (cash, a transfer). The charge
+    shows "Pagado · sin CoDi®" and never counts toward the score or appears on the lender report."""
     user = require_user_for_write(ctx, args["sessionToken"])
     charge = _owned_charge(ctx, user, args["chargeId"])
     today = stored_today(ctx)
@@ -66,7 +66,7 @@ def declare(ctx, args):
     if charge["status"] == "paid":
         raise app_error("YA_PAGADO")
     now = ctx.now()
-    # A request still open could be paid through CoDi a moment later; the tenant's real payment wins.
+    # A request still open could be paid through CoDi® a moment later; the tenant's real payment wins.
     if any(is_open_attempt(a, now) for a in _charge_attempts(ctx, charge["_id"])):
         raise app_error("SOLICITUD_PENDIENTE")
     doc = {

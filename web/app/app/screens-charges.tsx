@@ -43,7 +43,7 @@ export function ChargeList({ rows, showMonth = true }: { rows: ChargeRow[]; show
   );
 }
 
-/** One charge as the landlord: the amount and status, then "Cobrar ahora" while it can be requested, and "Marcar como pagado sin CoDi" as a row. */
+/** One charge as the landlord: the amount and status, then "Cobrar ahora" while it can be requested, and "Marcar como pagado sin CoDi®" as a row. */
 export function ChargeScreen({ chargeId }: { chargeId: string }) {
   const { api, push, pop, today } = useApp();
   const { data: charge, error } = useQuery<ChargeDetail>("charges:getForLandlord", { chargeId });
@@ -72,7 +72,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
       {!canCollect && !paid ? <Help>Esta renta ya no está activa.</Help> : null}
       <Rows>
         {paid ? <NavRow label="Recibo" onClick={() => push({ kind: "receipt", chargeId })} /> : null}
-        {canCollect && !open ? <ActionRow label="Marcar como pagado sin CoDi" onClick={() => push({ kind: "declare", chargeId })} /> : null}
+        {canCollect && !open ? <ActionRow label="Marcar como pagado sin CoDi®" onClick={() => push({ kind: "declare", chargeId })} /> : null}
         {paid && charge.declared ? <ActionRow destructive label="Deshacer" onClick={() => undo.run(async () => { await api("declared:undo", { chargeId }); })} /> : null}
         {!paid && !open && charge.kind === "extra" ? (
           <ActionRow
@@ -85,15 +85,15 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
           />
         ) : null}
       </Rows>
-      {canCollect && !open ? <Help>Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi.</Help> : null}
-      {canCollect && open ? <Help>Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza.</Help> : null}
+      {canCollect && !open ? <Help>Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi®.</Help> : null}
+      {canCollect && open ? <Help>Hay una solicitud de CoDi® en camino. Podrás marcar el pago sin CoDi® cuando venza.</Help> : null}
       {confirmDelete ? <Help>Tu inquilino ya no lo verá ni podrá pagarlo.</Help> : null}
       {paid && charge.declared ? <Help>Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.</Help> : null}
       <ErrorLine message={undo.error ?? remove.error} />
       {canCollect ? (
         <BottomBar>
           <Primary onClick={() => push(sheet)}>
-            {open ? "Ver solicitud de CoDi" : "Cobrar ahora"}
+            {open ? "Ver solicitud de CoDi®" : "Cobrar ahora"}
           </Primary>
         </BottomBar>
       ) : null}
@@ -101,7 +101,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
   );
 }
 
-/** "Marcar como pagado sin CoDi": cash or a transfer outside CoDi. It does not count for the tenant's score. */
+/** "Marcar como pagado sin CoDi®": cash or a transfer outside CoDi®. It does not count for the tenant's score. */
 export function DeclareScreen({ chargeId }: { chargeId: string }) {
   const { api, pop, today } = useApp();
   const [date, setDate] = useState(today);
@@ -119,7 +119,7 @@ export function DeclareScreen({ chargeId }: { chargeId: string }) {
         if (await run(() => api("declared:declare", { chargeId, paidDate: date, method, ...(note.trim() ? { note: note.trim() } : {}) }))) pop();
       }}
       questions={[
-        { id: "date", title: "¿Qué día te pagó?", message: "Fuera de CoDi, en efectivo o por transferencia.", valid, field: <Input label="Fecha de pago" type="date" value={date} onChange={setDate} max={today} /> },
+        { id: "date", title: "¿Qué día te pagó?", message: "Fuera de CoDi®, en efectivo o por transferencia.", valid, field: <Input label="Fecha de pago" type="date" value={date} onChange={setDate} max={today} /> },
         { id: "method", title: "¿Cómo te pagó?", valid: true, field: <Options value={method} onChange={setMethod} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }, { value: "otro", label: "Otro" }]} /> },
         { id: "note", title: "¿Quieres agregar una nota?", message: "Opcional. Solo tú la ves.", valid: true, field: <Input label="Nota" value={note} onChange={setNote} maxLength={200} autoFocus /> },
       ]}

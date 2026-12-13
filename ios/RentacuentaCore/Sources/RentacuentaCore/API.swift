@@ -41,10 +41,10 @@ public protocol RentacuentaAPI: Sendable {
   func bankAccounts(token: String) -> AsyncThrowingStream<[BankAccount], Error>
   func registerBankAccount(token: String, account: NewBankAccount) async throws -> String
 
-  /// Landlord: sends a CoDi request for a charge to the tenant's celular (`push`) or makes a code to
+  /// Landlord: sends a CoDi® request for a charge to the tenant's celular (`push`) or makes a code to
   /// show (`qr`). Returns the attempt id; for a QR it may be an open one.
   func cobrarAhora(token: String, chargeId: String, kind: AttemptKind) async throws -> String
-  /// Tenant: sends a CoDi request for a charge to the caller's own celular. Returns the attempt id.
+  /// Tenant: sends a CoDi® request for a charge to the caller's own celular. Returns the attempt id.
   func pagarPush(token: String, chargeId: String) async throws -> String
   func attempt(token: String, attemptId: String) -> AsyncThrowingStream<PaymentAttempt, Error>
   /// Only works while the backend runs fake Pey (`MeInfo.fakePey`).
@@ -75,7 +75,7 @@ public protocol RentacuentaAPI: Sendable {
   func declineInvite(token: String, inviteId: String) async throws
 
   func chargeDetail(token: String, chargeId: String) -> AsyncThrowingStream<ChargeDetail, Error>
-  /// Marks an unpaid charge "Pagado sin CoDi". Returns the declaration id.
+  /// Marks an unpaid charge "Pagado sin CoDi®". Returns the declaration id.
   func declarePayment(token: String, chargeId: String, paidDate: String, method: DeclaredMethod, note: String?)
     async throws -> String
   /// Undoes the declaration and returns the charge's restored status.
@@ -89,14 +89,14 @@ public protocol RentacuentaAPI: Sendable {
   func updateTenant(token: String, tenantId: String, name: String?, phone: String?) async throws
 
   /// "Editar renta": changes an active lease's rent, pay day or account. This month's charge follows
-  /// while it is unpaid, not late and has no CoDi request in progress.
+  /// while it is unpaid, not late and has no CoDi® request in progress.
   func updateLease(token: String, leaseId: String, changes: LeaseChanges) async throws
   /// "Terminar renta": a date today or earlier ends the lease now; a later one keeps it running until then.
   func endLease(token: String, leaseId: String, endDate: String) async throws
 
   /// "Nuevo cobro": a one-off charge on an active lease. Returns the charge id.
   func createExtraCharge(token: String, charge: NewExtraCharge) async throws -> String
-  /// "Eliminar cobro": only an unpaid extra with no CoDi request in flight.
+  /// "Eliminar cobro": only an unpaid extra with no CoDi® request in flight.
   func deleteExtraCharge(token: String, chargeId: String) async throws
 
   /// "Avisos": saves this device's APNs token (hex) for the signed-in person.

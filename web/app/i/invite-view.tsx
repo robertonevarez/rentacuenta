@@ -21,7 +21,7 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
       return (
         <UnavailableState
           title="Esta invitación ya fue aceptada"
-          body={`Abre rentacuenta para ver la renta de ${invite.unitLabel} y cobrarla con CoDi.`}
+          body={`Abre rentacuenta para ver la renta de ${invite.unitLabel} y cobrarla con CoDi®.`}
         />
       );
     case "declined":
@@ -38,7 +38,7 @@ export function InviteView({ invite, appUrl = downloadUrl() }: { invite: InviteR
             <h1 className="leading-title">
               {invite.fromFirstName} te invita a cobrar la renta de {invite.unitLabel}
             </h1>
-            <p className="lead">Al aceptar se crea la renta y tu inquilino te paga con CoDi, directo a tu cuenta.</p>
+            <p className="lead">Al aceptar se crea la renta y tu inquilino te paga con CoDi®, directo a tu cuenta.</p>
           </header>
           {appUrl ? null : (
             <p className="callout">

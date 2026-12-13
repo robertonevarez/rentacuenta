@@ -164,7 +164,7 @@ import Testing
 @Suite struct StatusTests {
   @Test func badgeWords() {
     #expect(Badge(status: .paid, paidVia: "codi").label == "Pagado")
-    #expect(Badge(status: .paid, paidVia: "declared").label == "Pagado · sin CoDi")
+    #expect(Badge(status: .paid, paidVia: "declared").label == "Pagado · sin CoDi®")
     #expect(Badge(status: .scheduled, paidVia: nil).label == "Pendiente")
     #expect(Badge(status: .sent, paidVia: nil).label == "Pendiente")
     #expect(Badge(status: .expired, paidVia: nil).label == "Pendiente")

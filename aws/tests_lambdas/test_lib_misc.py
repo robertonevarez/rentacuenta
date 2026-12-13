@@ -57,7 +57,7 @@ def test_errors():
 
 def test_small_helpers():
     assert first_name("  Ana López ") == "Ana" and first_name(None) == ""
-    assert badge_for({"status": "paid", "paidVia": "declared"}) == "Pagado · sin CoDi"
+    assert badge_for({"status": "paid", "paidVia": "declared"}) == "Pagado · sin CoDi®"
     assert badge_for({"status": "paid", "paidVia": "codi"}) == "Pagado"
     assert badge_for({"status": "late"}) == "Atrasado" and badge_for({"status": "scheduled"}) == "Pendiente"
     assert demo_role_title("Ana López", "inquilino") == "Inquilina" and demo_role_title("X", "inquilino") == "Inquilino"

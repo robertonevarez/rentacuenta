@@ -7,9 +7,9 @@ import { TenantShell } from "./tenant-page";
 // page is one static shell for every /t/<token>; the token is read in the browser.
 export const metadata: Metadata = {
   title: "Tu renta",
-  description: "Paga tu renta con CoDi.",
+  description: "Paga tu renta con CoDi®.",
   robots: { index: false, follow: false },
-  ...linkPreview("Paga tu renta con CoDi", "Paga tu renta desde la app de tu banco y queda confirmada en tu historial.", SITE_OG_IMAGE),
+  ...linkPreview("Paga tu renta con CoDi®", "Paga tu renta desde la app de tu banco y queda confirmada en tu historial.", SITE_OG_IMAGE),
 };
 
 export default function TenantPage() {

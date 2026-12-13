@@ -4,7 +4,7 @@ public enum AttemptKind: String, Decodable, Sendable {
   case push, qr
 }
 
-/// A CoDi request starts `created`, turns `pending` (with `expiresAt`, and `qrString` for a QR) once
+/// A CoDi® request starts `created`, turns `pending` (with `expiresAt`, and `qrString` for a QR) once
 /// Pey accepts it, and ends `paid`, `expired` or `failed`.
 public enum AttemptStatus: String, Decodable, Sendable {
   case created, pending, paid, expired, failed
@@ -12,7 +12,7 @@ public enum AttemptStatus: String, Decodable, Sendable {
   public var isOpen: Bool { self == .created || self == .pending }
 }
 
-/// One CoDi request, from `attempts.get`.
+/// One CoDi® request, from `attempts.get`.
 public struct PaymentAttempt: Decodable, Sendable, Equatable, Identifiable {
   public let id: String
   public let kind: AttemptKind
@@ -25,7 +25,7 @@ public struct PaymentAttempt: Decodable, Sendable, Equatable, Identifiable {
   public let chargeStatus: ChargeStatus?
   public let tenantName: String
   public let unitLabel: String
-  /// When CoDi confirmed the payment; older backends don't send it.
+  /// When CoDi® confirmed the payment; older backends don't send it.
   public let paidAt: Date?
 
   public init(
@@ -199,10 +199,10 @@ public struct Receipt: Decodable, Sendable, Equatable {
   /// The line under the title: "Depto 3 · Noviembre 2026" or "Depto 3 · Depósito en garantía".
   public var subtitle: String { "\(unitLabel) · \(extraConcept ?? monthText)" }
 
-  /// "Pagado con CoDi" or "Pagado sin CoDi".
-  public var methodText: String { paidVia == "declared" ? "Pagado sin CoDi" : "Pagado con CoDi" }
+  /// "Pagado con CoDi®" or "Pagado sin CoDi®".
+  public var methodText: String { paidVia == "declared" ? "Pagado sin CoDi®" : "Pagado con CoDi®" }
 
-  /// The labeled lines of the printed receipt, in order. Optional CoDi details appear only when present.
+  /// The labeled lines of the printed receipt, in order. Optional CoDi® details appear only when present.
   public var lines: [ReceiptLine] {
     var lines = [
       ReceiptLine("Folio", folio),
@@ -215,7 +215,7 @@ public struct Receipt: Decodable, Sendable, Equatable {
       ReceiptLine("Forma de pago", methodText),
     ]
     if let trackingKey, !trackingKey.isEmpty { lines.append(ReceiptLine("Clave de rastreo", trackingKey)) }
-    if let codiFolio, !codiFolio.isEmpty { lines.append(ReceiptLine("Folio CoDi", codiFolio)) }
+    if let codiFolio, !codiFolio.isEmpty { lines.append(ReceiptLine("Folio CoDi®", codiFolio)) }
     return lines
   }
 

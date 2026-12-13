@@ -29,11 +29,11 @@ struct WelcomeBackdrop: View {
     [.name("Ana López"), .amount(1_250_000), .score("83.0"), .word("Pagado")],
     [.score("79.8"), .word("Depto 3"), .name("Luis Ortega"), .amount(980_000)],
     [.amount(720_000), .word("Excelente"), .name("Mariana Ruiz"), .score("88.4")],
-    [.name("Jorge Méndez"), .word("CoDi"), .amount(1_100_000), .word("Pagado")],
+    [.name("Jorge Méndez"), .word("CoDi®"), .amount(1_100_000), .word("Pagado")],
     [.word("5 dic"), .score("83.0"), .name("Sofía Herrera"), .amount(1_480_000)],
     [.amount(860_000), .name("Daniel Cruz"), .word("Bueno"), .score("76.2")],
     [.name("Ana López"), .word("Pagado"), .amount(1_250_000), .word("15 dic")],
-    [.score("91.0"), .name("Carmen Flores"), .amount(650_000), .word("CoDi")],
+    [.score("91.0"), .name("Carmen Flores"), .amount(650_000), .word("CoDi®")],
   ]
 
   /// Taller than the screen so the tilted edges never show inside the fade.

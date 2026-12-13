@@ -6,11 +6,11 @@ import { InviteShell } from "./invite-shell";
 // Generic on purpose: a link preview never shows who invited whom.
 export const metadata: Metadata = {
   title: "Invitación",
-  description: "Te invitaron a cobrar una renta con CoDi en rentacuenta.",
+  description: "Te invitaron a cobrar una renta con CoDi® en rentacuenta.",
   robots: { index: false, follow: false },
   ...linkPreview(
-    "Invitación para cobrar la renta con CoDi",
-    "Cobra la renta con CoDi: el pago llega directo a tu cuenta y cada mes queda confirmado por el banco.",
+    "Invitación para cobrar la renta con CoDi®",
+    "Cobra la renta con CoDi®: el pago llega directo a tu cuenta y cada mes queda confirmado por el banco.",
     SITE_OG_IMAGE,
   ),
 };

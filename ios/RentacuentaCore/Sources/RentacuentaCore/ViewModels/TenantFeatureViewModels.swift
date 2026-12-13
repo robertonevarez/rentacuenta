@@ -11,7 +11,7 @@ public final class ScoreViewModel {
     case loading
     /// No rental is linked to this celular (a landlord, or nobody yet): the explainer and the sample.
     case noRentals
-    /// Rentals exist but no month counts yet (none paid with CoDi or past its grace days).
+    /// Rentals exist but no month counts yet (none paid with CoDi® or past its grace days).
     case noMonths
     case score
   }
@@ -410,7 +410,7 @@ public final class InviteLandlordViewModel {
 
   /// The text the share sheet sends with the invite link.
   public static func shareText(url: String) -> String {
-    "Hola, quiero pagarte la renta con CoDi en rentacuenta. Acepta mi invitación aquí: \(url)"
+    "Hola, quiero pagarte la renta con CoDi® en rentacuenta. Acepta mi invitación aquí: \(url)"
   }
 }
 

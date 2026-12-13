@@ -85,7 +85,7 @@ struct AddTenantView: View {
           }
         case .phone:
           QuestionStep(
-            title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", actionTitle: "Guardar",
+            title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi®.", actionTitle: "Guardar",
             isLoading: vm.isSaving, canContinue: vm.canSave, identifier: "tenant.save", action: save
           ) { focus in
             TextField("Celular", text: $vm.phone.phoneFormatted(), prompt: Text("55 1234 5678"))
@@ -353,7 +353,7 @@ struct NewRentalView: View {
       }
     case .tenantPhone:
       QuestionStep(
-        title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", actionTitle: actionTitle(step),
+        title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi®.", actionTitle: actionTitle(step),
         canContinue: vm.canContinue(step), identifier: identifier(step), action: action
       ) { focus in
         TextField("Celular", text: $vm.tenantPhone.phoneFormatted(), prompt: Text("55 1234 5678"))

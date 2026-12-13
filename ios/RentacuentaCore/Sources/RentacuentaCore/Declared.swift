@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a landlord says a rent paid outside CoDi arrived.
+/// How a landlord says a rent paid outside CoDi® arrived.
 public enum DeclaredMethod: String, Decodable, Sendable, CaseIterable, Identifiable {
   case efectivo, transferencia, otro
 
@@ -15,7 +15,7 @@ public enum DeclaredMethod: String, Decodable, Sendable, CaseIterable, Identifia
   }
 }
 
-/// The landlord's active "Pagado sin CoDi" declaration of a charge.
+/// The landlord's active "Pagado sin CoDi®" declaration of a charge.
 public struct Declaration: Decodable, Sendable, Equatable {
   public let paidDate: String
   public let method: DeclaredMethod

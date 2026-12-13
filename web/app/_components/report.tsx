@@ -206,7 +206,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
             <MonthsTable months={report.months} />
           </>
         ) : (
-          <p className="section-intro">Todavía no hay meses verificados con CoDi.</p>
+          <p className="section-intro">Todavía no hay meses verificados con CoDi®.</p>
         )}
       </section>
 
@@ -219,7 +219,7 @@ export function ReportView({ report, sample = false, actions }: { report: Report
           o menos de 3 meses de historial, aparece En construcción.
         </p>
         <p>
-          Cada mes de este reporte se pagó con CoDi, el sistema de cobros digitales de Banco de México: el banco confirmó
+          Cada mes de este reporte se pagó con CoDi®, el sistema de cobros digitales de Banco de México: el banco confirmó
           el pago y rentacuenta registró esa confirmación. Los pagos que el arrendador registra a mano no aparecen ni
           cuentan.
         </p>
@@ -255,7 +255,7 @@ export function ReportPreview({ report }: { report: Report }) {
       <ScoreNumber score={report.score} />
       <p className="report-tier">{report.tier}</p>
       <p className="report-preview-sub">
-        Ejemplo: {report.tenantName} · {plural(report.monthsCounted, "mes verificado", "meses verificados")} con CoDi
+        Ejemplo: {report.tenantName} · {plural(report.monthsCounted, "mes verificado", "meses verificados")} con CoDi®
       </p>
       <ScoreComponents components={report.components} />
     </aside>

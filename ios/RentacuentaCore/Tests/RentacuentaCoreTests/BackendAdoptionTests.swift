@@ -60,12 +60,12 @@ import Testing
         id: "b", alias: "Rentas", holderName: "R", entity: .person, clabe: "012180015826225713", status: status,
         failure: failure)
     }
-    #expect(account(.error, .rejected).explanation == "CoDi no aceptó esta CLABE.")
+    #expect(account(.error, .rejected).explanation == "CoDi® no aceptó esta CLABE.")
     #expect(account(.registerFailed, .noAnswer).explanation == "No pudimos agregar esta CLABE. Agrégala de nuevo.")
     #expect(account(.error, .testMode).explanation == "Esta CLABE se agregó en modo de prueba. Agrégala de nuevo.")
-    #expect(account(.registerFailed, nil).explanation == "CoDi no aceptó esta CLABE.")
+    #expect(account(.registerFailed, nil).explanation == "CoDi® no aceptó esta CLABE.")
     #expect(account(.pending, nil).explanation == Messages.clabeValidation)
-    #expect(account(.error, .rejected).problemMessage == "CoDi no aceptó la CLABE Rentas •••• 5713.")
+    #expect(account(.error, .rejected).problemMessage == "CoDi® no aceptó la CLABE Rentas •••• 5713.")
     #expect(
       account(.registerFailed, .noAnswer).problemMessage == "No pudimos agregar la CLABE Rentas •••• 5713. Agrégala de nuevo.")
   }
@@ -90,7 +90,7 @@ import Testing
     // The account the rental pays into failing is.
     api.setAccountStatus(id: leased.id, status: .error)
     #expect(await eventually { vm.accountProblem?.id == leased.id })
-    #expect(vm.accountProblemMessage == "CoDi no aceptó la CLABE Cuenta de rentas •••• 5713.")
+    #expect(vm.accountProblemMessage == "CoDi® no aceptó la CLABE Cuenta de rentas •••• 5713.")
 
     // Once that rental ends, nothing pays into it any more.
     api.endLease(id: "leases_seed", endDate: MXDate.string(from: Date()))

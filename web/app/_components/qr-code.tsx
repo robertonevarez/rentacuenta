@@ -1,10 +1,10 @@
 import { encode } from "uqr";
 
 /**
- * The CoDi QR as an inline SVG. Always dark on white with a four-module quiet zone, in both color
+ * The CoDi® QR as an inline SVG. Always dark on white with a four-module quiet zone, in both color
  * schemes, because bank apps can't read an inverted code.
  */
-export function QrCode({ value, label = "Código QR de CoDi" }: { value: string; label?: string }) {
+export function QrCode({ value, label = "Código QR de CoDi®" }: { value: string; label?: string }) {
   const { data, size } = encode(value, { ecc: "M", border: 4 });
   let path = "";
   data.forEach((row, y) =>

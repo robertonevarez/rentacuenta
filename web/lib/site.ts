@@ -1,7 +1,7 @@
 export const SITE_NAME = "rentacuenta";
 export const PITCH = "Tu renta ya es tu historial crediticio";
 export const DESCRIPTION =
-  "Paga la renta con CoDi y convierte cada pago en un historial confirmado por el banco y un puntaje de renta que puedes compartir con un banco o una financiera.";
+  "Paga la renta con CoDi® y convierte cada pago en un historial confirmado por el banco y un puntaje de renta que puedes compartir con un banco o una financiera.";
 /**
  * Where the invite page sends people to get the iPhone app: the TestFlight public link or the App
  * Store listing. Null until one exists; the invite page shows the download button only for a real

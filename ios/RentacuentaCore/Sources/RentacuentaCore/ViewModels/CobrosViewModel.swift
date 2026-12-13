@@ -17,7 +17,7 @@ public final class CobrosViewModel {
     public let kind: Kind
     /// The checklist item, a noun ("Tu CLABE").
     public let title: String
-    /// One quiet line under the title, for example while CoDi validates the CLABE.
+    /// One quiet line under the title, for example while CoDi® validates the CLABE.
     public let detail: String?
     public let done: Bool
     public var id: String { kind.rawValue }
@@ -41,7 +41,7 @@ public final class CobrosViewModel {
   public internal(set) var leases: [LeaseItem]?
   public internal(set) var accounts: [BankAccount]?
   public private(set) var errorMessage: String?
-  /// Charges on screen that turned paid with CoDi while subscribed; Inicio plays the money haptic.
+  /// Charges on screen that turned paid with CoDi® while subscribed; Inicio plays the money haptic.
   public private(set) var paidTransition = LiveTransition()
   /// CLABEs that turned "Activa" while subscribed; Inicio plays the money haptic during setup.
   public private(set) var activationTransition = LiveTransition()
@@ -68,7 +68,7 @@ public final class CobrosViewModel {
   }
 
   /// The step the setup card offers as its one primary action. A CLABE that is registered but
-  /// still waiting for CoDi to validate it counts as handled, so the button moves on to the rental;
+  /// still waiting for CoDi® to validate it counts as handled, so the button moves on to the rental;
   /// a rejected one does not.
   public var nextStep: SetupStep? {
     guard case .setup(let steps) = content else { return nil }
@@ -124,7 +124,7 @@ public final class CobrosViewModel {
     return accounts.first { $0.activeLeaseCount > 0 && !$0.status.isUsable }
   }
 
-  /// "CoDi no aceptó la CLABE Cuenta de rentas •••• 5713." above "Agregar otra CLABE".
+  /// "CoDi® no aceptó la CLABE Cuenta de rentas •••• 5713." above "Agregar otra CLABE".
   public var accountProblemMessage: String? { accountProblem?.problemMessage }
 
   public func detail(for row: ChargeRow) -> RowDetail {
@@ -144,12 +144,12 @@ public final class CobrosViewModel {
     let label = period.map { $0 == row.period ? unit : "\(unit) · \(MXDate.monthName(row.period))" } ?? unit
     if row.status == .paid {
       let when = row.paidDate.map { "pagó el \(MXDate.short($0))" } ?? "pagado"
-      // Same wording as the badge, "Pagado · sin CoDi".
-      return RowDetail(text: "\(label) · \(when)\(row.paidVia == "declared" ? " · sin CoDi" : "")", isLate: false)
+      // Same wording as the badge, "Pagado · sin CoDi®".
+      return RowDetail(text: "\(label) · \(when)\(row.paidVia == "declared" ? " · sin CoDi®" : "")", isLate: false)
     }
     if row.leaseEnded { return RowDetail(text: "\(label) · renta terminada", isLate: false) }
     let days = MXDate.days(from: row.dueDate, to: today)
-    // An expired CoDi request is still inside the grace period; only "late" is overdue.
+    // An expired CoDi® request is still inside the grace period; only "late" is overdue.
     if row.status == .late {
       let late = days == 1 ? "1 día tarde" : "\(max(days, 1)) días tarde"
       return RowDetail(text: "\(label) · \(late)", isLate: true)

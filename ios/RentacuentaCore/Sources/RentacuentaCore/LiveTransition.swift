@@ -17,7 +17,7 @@ public struct LiveTransition: Equatable, Sendable {
 
   /// - Parameters:
   ///   - waiting: the ids now shown in the earlier state (unpaid, in validation).
-  ///   - reached: the ids now in the state that counts (paid with CoDi, active).
+  ///   - reached: the ids now in the state that counts (paid with CoDi®, active).
   /// - Returns: how many of the ids waiting in the last value reached it in this one.
   @discardableResult
   public mutating func observe(waiting nowWaiting: Set<String>, reached: Set<String>) -> Int {
@@ -30,7 +30,7 @@ public struct LiveTransition: Equatable, Sendable {
 }
 
 extension LiveTransition {
-  /// Charges that turn paid with CoDi. One the landlord marks paid without CoDi is their own action,
+  /// Charges that turn paid with CoDi®. One the landlord marks paid without CoDi® is their own action,
   /// confirmed where they saved it, so it just stops waiting.
   @discardableResult
   public mutating func observe(charges: [ChargeRow]) -> Int {
@@ -39,7 +39,7 @@ extension LiveTransition {
       reached: Set(charges.filter { $0.badgeKind == .paid }.map(\.id)))
   }
 
-  /// A rental's months and extras that turn paid with CoDi, as `observe(charges:)`.
+  /// A rental's months and extras that turn paid with CoDi®, as `observe(charges:)`.
   @discardableResult
   public mutating func observe(leaseCharges: [LeaseCharge]) -> Int {
     observe(
@@ -47,7 +47,7 @@ extension LiveTransition {
       reached: Set(leaseCharges.filter { $0.badge == .paid }.map(\.id)))
   }
 
-  /// CLABEs that CoDi validates: from registering or in validation to "Activa". One that fails just
+  /// CLABEs that CoDi® validates: from registering or in validation to "Activa". One that fails just
   /// stops waiting.
   @discardableResult
   public mutating func observe(accounts: [BankAccount]) -> Int {

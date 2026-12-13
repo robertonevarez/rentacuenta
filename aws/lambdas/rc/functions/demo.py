@@ -188,7 +188,7 @@ def insert_charges(ctx, lease: dict, plan: dict, demo_date: str, bank_account_pe
 
 
 def insert_deposit(ctx, lease: dict, bank_account_pey_id: str) -> None:
-    """Ana's deposit: an "Otros cobros" extra of one month's rent, due and paid through CoDi on the
+    """Ana's deposit: an "Otros cobros" extra of one month's rent, due and paid through CoDi® on the
     lease's first day, a month before her first rent. Never in the current month, so Cobros' numbers
     stay the same."""
     due_date = lease["startDate"]
@@ -248,7 +248,7 @@ def demo_exists(ctx, ana_phone: str | None = None) -> bool:
 
 
 def resolve_ana_phone(ana_phone: str | None) -> str:
-    """Ana's celular: the demo default, or the tenant iPhone's real CoDi-registered number so a live
+    """Ana's celular: the demo default, or the tenant iPhone's real CoDi®-registered number so a live
     "Cobrar ahora" reaches a real bank app."""
     if ana_phone is None:
         return DEMO_TENANTS["ana"]["phone"]

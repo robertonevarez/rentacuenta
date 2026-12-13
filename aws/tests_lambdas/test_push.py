@@ -183,7 +183,7 @@ class TestRentaAtrasada:
         rows = notifications(t)
         assert sorted([n["userId"], n["role"], n["title"], n["body"]] for n in rows) == sorted(
             [
-                [w["tenant"]["userId"], "tenant", "Renta atrasada", "Tu renta de noviembre está atrasada. Puedes pagarla con CoDi desde la app."],
+                [w["tenant"]["userId"], "tenant", "Renta atrasada", "Tu renta de noviembre está atrasada. Puedes pagarla con CoDi® desde la app."],
                 [w["landlord"]["userId"], "landlord", "Renta atrasada", "La renta de noviembre de Ana López está atrasada."],
             ]
         )

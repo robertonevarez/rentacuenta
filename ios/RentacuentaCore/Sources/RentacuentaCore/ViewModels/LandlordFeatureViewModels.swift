@@ -125,8 +125,8 @@ public final class ReceivedInviteViewModel {
   }
 }
 
-/// One charge for its landlord, a month of rent or an extra: status, CoDi request, the "Pagado sin
-/// CoDi" declaration and the form that makes one, and "Eliminar cobro" for an unpaid extra.
+/// One charge for its landlord, a month of rent or an extra: status, CoDi® request, the "Pagado sin
+/// CoDi®" declaration and the form that makes one, and "Eliminar cobro" for an unpaid extra.
 @MainActor
 @Observable
 public final class ChargeDetailViewModel {
@@ -151,7 +151,7 @@ public final class ChargeDetailViewModel {
   public private(set) var isDeclaring = false
   public private(set) var declareError: String?
   public private(set) var declareErrorStep: DeclareStep?
-  /// "Marcar como pagado sin CoDi" saves; undoing and deleting stay silent like every destructive action.
+  /// "Marcar como pagado sin CoDi®" saves; undoing and deleting stay silent like every destructive action.
   public private(set) var declareOutcomes = SubmitOutcomes()
 
   public private(set) var isUndoing = false
@@ -160,8 +160,8 @@ public final class ChargeDetailViewModel {
   public private(set) var didDelete = false
   public private(set) var receiptLoading = false
   @ObservationIgnored private var allLeases: [LeaseItem] = []
-  /// Bumped when the open CoDi request reaches its expiry, so `hasOpenRequest` is read again and
-  /// "Marcar como pagado sin CoDi" appears without any data changing.
+  /// Bumped when the open CoDi® request reaches its expiry, so `hasOpenRequest` is read again and
+  /// "Marcar como pagado sin CoDi®" appears without any data changing.
   private var expiryTick = 0
   @ObservationIgnored private var expiryTask: Task<Void, Never>?
 
@@ -188,7 +188,7 @@ public final class ChargeDetailViewModel {
   /// What the screen calls this charge in its sentences: "este mes" or "este cobro".
   private var noun: String { isExtra ? "este cobro" : "este mes" }
 
-  /// "Eliminar cobro": an unpaid extra with no CoDi request in flight (the backend refuses the rest).
+  /// "Eliminar cobro": an unpaid extra with no CoDi® request in flight (the backend refuses the rest).
   public var canDelete: Bool {
     guard let detail, detail.row.isExtra else { return false }
     return !detail.isPaid && !hasOpenRequest
@@ -237,7 +237,7 @@ public final class ChargeDetailViewModel {
   public var leaseEndedNote: String? {
     guard let detail, !detail.isPaid, !detail.leaseActive else { return nil }
     if let end = lease?.endDate, detail.row.dueDate > end { return "La renta terminó antes de que venciera \(noun)." }
-    return "La renta terminó. Tu inquilino todavía puede pagar \(noun) con CoDi."
+    return "La renta terminó. Tu inquilino todavía puede pagar \(noun) con CoDi®."
   }
 
   public var isPaidWithCoDi: Bool { (detail?.isPaid ?? false) && !(detail?.isDeclared ?? false) }
@@ -370,7 +370,7 @@ public final class ChargeDetailViewModel {
     }
   }
 
-  /// The CoDi receipt, for the PDF; nil (with `errorMessage` set) when it fails.
+  /// The CoDi® receipt, for the PDF; nil (with `errorMessage` set) when it fails.
   public func receipt() async -> Receipt? {
     guard isPaidWithCoDi, !receiptLoading else { return nil }
     receiptLoading = true

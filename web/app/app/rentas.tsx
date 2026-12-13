@@ -71,8 +71,8 @@ export function Rentas() {
       <Screen title="Rentas" trailing={<AddMenu />}>
         <LeadingHeader title="Todavía no tienes rentas" message="Aquí verás las rentas que cobras y las que pagas." />
         <Rows>
-          <ChoiceRow icon="banknote" title="Cobro una renta" detail="Tu inquilino te paga con CoDi, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
-          <ChoiceRow icon="house" title="Pago una renta" detail="Paga con CoDi y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
+          <ChoiceRow icon="banknote" title="Cobro una renta" detail="Tu inquilino te paga con CoDi®, directo a tu cuenta." onClick={() => push({ kind: "newLease" })} />
+          <ChoiceRow icon="house" title="Pago una renta" detail="Paga con CoDi® y arma tu historial de buen inquilino." onClick={() => push({ kind: "inviteLandlord" })} />
         </Rows>
       </Screen>
     );
@@ -168,8 +168,8 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
       {list.map((c) => {
         const line = ledgerLine({ ...c, kind: "rent" }, today, undefined, false);
         const name = c.kind === "extra" ? (c.label ?? "Otro cobro") : formatLongPeriod(c.period);
-        // As iOS: "Pagado el 2 nov" (· sin CoDi), else the due line.
-        const detail = c.status === "paid" && c.paidDate ? `Pagado el ${formatShortDate(c.paidDate)}${c.paidVia === "declared" ? " · sin CoDi" : ""}` : line.text.charAt(0).toUpperCase() + line.text.slice(1);
+        // As iOS: "Pagado el 2 nov" (· sin CoDi®), else the due line.
+        const detail = c.status === "paid" && c.paidDate ? `Pagado el ${formatShortDate(c.paidDate)}${c.paidVia === "declared" ? " · sin CoDi®" : ""}` : line.text.charAt(0).toUpperCase() + line.text.slice(1);
         return <LedgerRow key={c._id} avatar={false} name={withMonth ? name.charAt(0).toUpperCase() + name.slice(1) : name} detail={detail} late={line.late} paid={c.status === "paid"} amount={formatMoney(c.amountCentavos)} onClick={open(c)} />;
       })}
       {extra}
@@ -215,7 +215,7 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
               <SectionTitle>Otros cobros</SectionTitle>
               {rows(extras, false, isActive && !paying ? <ActionRow label="Nuevo cobro" onClick={() => push({ kind: "extra", leaseId })} /> : null)}
               {paying ? (
-                extras.some((c) => c.status !== "paid" && c.payable) ? <Help>Toca un cobro para pagarlo con CoDi.</Help> : null
+                extras.some((c) => c.status !== "paid" && c.payable) ? <Help>Toca un cobro para pagarlo con CoDi®.</Help> : null
               ) : (
                 <Help>Depósito, agua, luz u otro pago aparte de la renta. No cuenta para el puntaje de tu inquilino.</Help>
               )}
@@ -223,7 +223,7 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
           ) : null}
           <SectionTitle>Por mes</SectionTitle>
           {rentCharges.length === 0 ? <Help>Todavía no hay cobros.</Help> : rows(rentCharges, true)}
-          {paying && rentCharges.some((c) => c.status === "paid" && c.paidVia !== "declared") ? <Help>Toca un mes pagado con CoDi para ver su recibo.</Help> : null}
+          {paying && rentCharges.some((c) => c.status === "paid" && c.paidVia !== "declared") ? <Help>Toca un mes pagado con CoDi® para ver su recibo.</Help> : null}
         </>
       ) : paying ? (
         <Rows>
@@ -261,7 +261,7 @@ export function RentalScreen({ leaseId, paying }: { leaseId: string; paying: boo
   );
 }
 
-/** The tenant's page link: with it the tenant sees the rent and pays with CoDi, without an account. */
+/** The tenant's page link: with it the tenant sees the rent and pays with CoDi®, without an account. */
 function TenantLinkSection({ leaseId }: { leaseId: string }) {
   const { api } = useApp();
   const { data: link } = useQuery<TenantLink | null>("tenantLinks:getForLease", { leaseId });
@@ -276,7 +276,7 @@ function TenantLinkSection({ leaseId }: { leaseId: string }) {
         {shown ? <CopyRow text={shown.url} /> : null}
         <ActionRow label={shown ? "Generar nuevo enlace" : "Generar enlace"} disabled={regenerate.working} onClick={() => regenerate.run(async () => setFresh(await api<TenantLink>("tenantLinks:regenerate", { leaseId })))} />
       </Rows>
-      <Help>Con este enlace tu inquilino ve su renta y paga con CoDi, sin descargar la app.{shown ? " Si generas uno nuevo, el anterior deja de funcionar." : ""}</Help>
+      <Help>Con este enlace tu inquilino ve su renta y paga con CoDi®, sin descargar la app.{shown ? " Si generas uno nuevo, el anterior deja de funcionar." : ""}</Help>
       <ErrorLine message={regenerate.error} />
     </>
   );
@@ -320,7 +320,7 @@ export function NewTenantScreen() {
       }}
       questions={[
         { id: "name", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: name.trim().length >= 2, field: <Input label="Nombre y apellidos" value={name} onChange={setName} maxLength={80} placeholder="Nombre y apellidos" autoFocus /> },
-        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
+        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi®.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phone), field: <Input label="Celular" value={phone} onChange={setPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> },
       ]}
     />
   );
@@ -377,7 +377,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
       <Sheet onClose={pop}>
         <LeadingHeader title="Primero, tu CLABE" message="La renta llega directo a tu cuenta. Agrégala para crear la renta." />
         <Rows>
-          <ChoiceRow icon="landmark" title="Agregar CLABE" detail="CoDi valida tu cuenta en hasta 5 días hábiles." onClick={() => push({ kind: "newBank" })} />
+          <ChoiceRow icon="landmark" title="Agregar CLABE" detail="CoDi® valida tu cuenta en hasta 5 días hábiles." onClick={() => push({ kind: "newBank" })} />
         </Rows>
       </Sheet>
     );
@@ -403,7 +403,7 @@ export function NewLeaseScreen({ unitId: initialUnit }: { unitId?: string }) {
   }
   if (newTenant) {
     questions.push({ id: "tenantName", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: tenantName.trim().length >= 2, field: <Input label="Nombre y apellidos" value={tenantName} onChange={setTenantName} maxLength={80} placeholder="Nombre y apellidos" autoFocus /> });
-    questions.push({ id: "tenantPhone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(tenantPhone), field: <Input label="Celular" value={tenantPhone} onChange={setTenantPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> });
+    questions.push({ id: "tenantPhone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi®.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(tenantPhone), field: <Input label="Celular" value={tenantPhone} onChange={setTenantPhone} inputMode="tel" placeholder="55 1234 5678" autoFocus /> });
   }
   questions.push({ id: "rent", title: "¿Cuánto paga al mes?", message: "En pesos.", errors: ["MONTO_NO_PERMITIDO", "CLABE_DE_PRUEBA"], valid: centavos !== null, field: <Input label="Renta mensual" value={rent} onChange={setRent} inputMode="decimal" placeholder="12500" autoFocus />, footer: centavos !== null ? <Help>Cobrarás {formatMoney(centavos)} cada mes.</Help> : null });
   questions.push({
@@ -530,7 +530,7 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
       }}
       questions={[
         { id: "name", title: "¿Cómo se llama tu inquilino?", message: "Nombre y apellidos.", valid: nameValue.trim().length >= 2, field: <Input label="Nombre y apellidos" value={nameValue} onChange={setName} maxLength={80} autoFocus /> },
-        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phoneValue), field: <Input label="Celular" value={phoneValue} onChange={setPhone} inputMode="tel" autoFocus />, footer: tenant.hasAccount ? <Help>Ya tiene cuenta: cambiar el celular no cambia su cuenta.</Help> : null },
+        { id: "phone", title: "¿Cuál es su celular?", message: "Ahí le llegan los cobros de CoDi®.", errors: ["TELEFONO_INVALIDO", "INQUILINO_EXISTE", "TELEFONO_PROPIO", "TELEFONO_REGISTRADO"], valid: isValidPhone(phoneValue), field: <Input label="Celular" value={phoneValue} onChange={setPhone} inputMode="tel" autoFocus />, footer: tenant.hasAccount ? <Help>Ya tiene cuenta: cambiar el celular no cambia su cuenta.</Help> : null },
       ]}
     />
   );
@@ -656,7 +656,7 @@ export function ReceivedInviteScreen({ inviteId }: { inviteId: string }) {
     <Sheet title="Invitación" onClose={pop}>
       <div className="question-head">
         <h1>{invite.fromName}</h1>
-        <p>Quiere pagarte la renta con CoDi.</p>
+        <p>Quiere pagarte la renta con CoDi®.</p>
       </div>
       <Rows>
         <ValueRow label="Propiedad" value={invite.unitLabel} />

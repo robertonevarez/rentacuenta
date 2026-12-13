@@ -25,7 +25,7 @@ def _month_index(period: str) -> int:
 
 
 def concept_for(period: str, unit_label: str, label: str = "Renta") -> str:
-    """CoDi concept shown in the payer's bank app, e.g. "Renta nov 2026 Depto 3", or for an extra
+    """CoDi® concept shown in the payer's bank app, e.g. "Renta nov 2026 Depto 3", or for an extra
     its label instead of "Renta" ("Agua nov 2026 Depto 3")."""
     i = _month_index(period)
     month = SHORT_MONTHS[i] if 0 <= i < 12 else ""

@@ -152,7 +152,7 @@ describe("tenant page", () => {
   it("makes the push primary on phones and the QR primary on wide screens, the other way a secondary button under it", () => {
     const html = render(pageWith());
     expect(html).toContain(
-      '<div class="actions pay-narrow"><button type="button" class="button primary">Pagar con CoDi en mi celular</button><button type="button" class="button secondary">Mostrar código QR</button></div>',
+      '<div class="actions pay-narrow"><button type="button" class="button primary">Pagar con CoDi® en mi celular</button><button type="button" class="button secondary">Mostrar código QR</button></div>',
     );
     expect(html).toContain(
       '<div class="actions pay-wide"><button type="button" class="button primary">Mostrar código QR</button><button type="button" class="button secondary">Enviar a mi celular</button></div>',
@@ -211,7 +211,7 @@ describe("tenant page", () => {
     const html = render(pageWith({ currentCharge: paid, unpaidCount: 0 }));
     expect(html).toContain("Pagada el 3 nov");
     expect(html).toContain("La próxima vence el 5 dic");
-    expect(html).not.toContain("Pagar con CoDi en mi celular");
+    expect(html).not.toContain("Pagar con CoDi® en mi celular");
   });
 
   it("shows the success state once, with the next due date, when the tracked request is paid", () => {
@@ -238,7 +238,7 @@ describe("tenant page", () => {
   it("shows the QR and the countdown while a QR request is open", () => {
     const now = Date.UTC(2026, 10, 20, 17, 0);
     const html = render(pageWith(), attempt({ kind: "qr", qrString: "codi-qr-test", expiresAt: now + 582_000 }), now);
-    expect(html).toContain('aria-label="Código QR de CoDi"');
+    expect(html).toContain('aria-label="Código QR de CoDi®"');
     expect(html).toContain("El código vence en 9:42");
   });
 
@@ -251,7 +251,7 @@ describe("tenant page", () => {
 
   it("explains a failed request without Pey's wording", () => {
     const html = render(pageWith(), attempt({ status: "failed", failureCode: "SERVICE_UNAVAILABLE" }));
-    expect(html).toContain("CoDi no está disponible. Intenta de nuevo.");
+    expect(html).toContain("CoDi® no está disponible. Intenta de nuevo.");
     expect(html).toContain("Intentar de nuevo");
   });
 
@@ -290,7 +290,7 @@ describe("otros cobros", () => {
     const card = html.slice(html.indexOf("pay-charge"), html.indexOf("</section>"));
     expect(card).toContain('<p class="pay-period">Agua</p>');
     expect(card).toContain("$350");
-    expect(card).toContain("Pagar con CoDi en mi celular");
+    expect(card).toContain("Pagar con CoDi® en mi celular");
     expect(html).toContain('aria-label="Cobro por pagar"');
     expect(html).toContain('<h2 id="otros-cobros">También por pagar</h2>');
     expect(html).toContain("<strong>Renta de noviembre 2026</strong>");

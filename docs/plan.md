@@ -11,7 +11,7 @@ Written 2026-11-17 (day 4 of the build). Submissions close Sat 2026-12-12 at 23:
 | App Store Connect app record for `com.rentacuenta.app`, plus the one-time Xcode Cloud setup in Xcode | Dec 1 | Xcode Cloud builds to TestFlight |
 | Pey API key applied for, and the email sent | today | Every real payment |
 | Pey API key active | Nov 27 | Live payment #1. Until then, Pey is simulated. |
-| Both iPhones have CoDi registered and receive a 0.01 push | as soon as the key is active | The live demo |
+| Both iPhones have CoDi® registered and receive a 0.01 push | as soon as the key is active | The live demo |
 | Second Pey key (dev) | optional | Without it, live tests run against prod |
 | Hackathon registration | Dec 10 | The submission |
 

@@ -2,7 +2,7 @@ import RentacuentaCore
 import SwiftUI
 
 /// Bank account alias over its status and masked CLABE ("Activa · CLABE •••• 1234"), and optionally
-/// what the status means (an error line when CoDi rejected it). Levels, no status column.
+/// what the status means (an error line when CoDi® rejected it). Levels, no status column.
 struct BankAccountRow: View {
   let account: BankAccount
   var showsExplanation = false

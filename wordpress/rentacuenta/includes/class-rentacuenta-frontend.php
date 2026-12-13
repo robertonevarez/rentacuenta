@@ -174,9 +174,9 @@ class RentaCuenta_Frontend {
 				/* translators: 1: property name, 2: landlord first name */
 				'for'          => __( '%1$s · para %2$s', 'rentacuenta' ),
 				'dueOn'        => __( 'Vence el', 'rentacuenta' ),
-				'payCodi'      => __( 'Pagar con CoDi', 'rentacuenta' ),
+				'payCodi'      => __( 'Pagar con CoDi®', 'rentacuenta' ),
 				'payQr'        => __( 'Pagar con QR', 'rentacuenta' ),
-				'hintPush'     => __( 'Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco.', 'rentacuenta' ),
+				'hintPush'     => __( 'Te llega una solicitud de CoDi® a tu celular y la apruebas en la app de tu banco.', 'rentacuenta' ),
 				'sending'      => __( 'Enviando la solicitud…', 'rentacuenta' ),
 				'waitPush'     => __( 'Solicitud enviada a tu celular. Apruébala en la app de tu banco.', 'rentacuenta' ),
 				'waitQr'       => __( 'Escanea este código con la app de tu banco.', 'rentacuenta' ),
@@ -261,8 +261,8 @@ class RentaCuenta_Frontend {
 		$h .= '<h2 class="rentacuenta-heading">' . esc_html( isset( $r['tenantName'] ) ? $r['tenantName'] : '' ) . '</h2>';
 		$h .= '<p class="rentacuenta-score"><span class="rentacuenta-score-number">' . esc_html( $score ) . '</span><span class="rentacuenta-score-max">/100</span></p>';
 		$h .= '<p class="rentacuenta-tier">' . esc_html( $tier ) . '</p>';
-		/* translators: 1: verification note like "Verificado con CoDi", 2: number of months */
-		$h .= '<p class="rentacuenta-muted">' . esc_html( sprintf( _n( '%1$s · %2$d mes', '%1$s · %2$d meses', $months, 'rentacuenta' ), isset( $r['verifiedNote'] ) ? $r['verifiedNote'] : __( 'Verificado con CoDi', 'rentacuenta' ), $months ) ) . '</p>';
+		/* translators: 1: verification note like "Verificado con CoDi®", 2: number of months */
+		$h .= '<p class="rentacuenta-muted">' . esc_html( sprintf( _n( '%1$s · %2$d mes', '%1$s · %2$d meses', $months, 'rentacuenta' ), isset( $r['verifiedNote'] ) ? $r['verifiedNote'] : __( 'Verificado con CoDi®', 'rentacuenta' ), $months ) ) . '</p>';
 
 		$h .= '<ul class="rentacuenta-facts">';
 		/* translators: 1: months paid on time, 2: months counted */
@@ -307,7 +307,7 @@ class RentaCuenta_Frontend {
 		}
 
 		$date = isset( $r['generatedDate'] ) ? rentacuenta_format_date( $r['generatedDate'] ) : '';
-		$h   .= '<p class="rentacuenta-fine">' . esc_html__( 'Solo cuenta pagos de renta confirmados por el banco con CoDi. La persona inquilina autorizó compartir este reporte. No es un reporte de buró de crédito.', 'rentacuenta' );
+		$h   .= '<p class="rentacuenta-fine">' . esc_html__( 'Solo cuenta pagos de renta confirmados por el banco con CoDi®. La persona inquilina autorizó compartir este reporte. No es un reporte de buró de crédito.', 'rentacuenta' );
 		if ( '' !== $date ) {
 			/* translators: %s: date like 5 dic 2026 */
 			$h .= ' ' . esc_html( sprintf( __( 'Generado el %s.', 'rentacuenta' ), $date ) );

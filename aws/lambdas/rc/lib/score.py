@@ -28,7 +28,7 @@ def add_days(d: str, days: int) -> str:
 
 def _counted_month(charge: dict, today: str) -> dict | None:
     """The month as the score sees it, or None when it does not count: extras, declared payments,
-    months still inside grace and anything not paid through CoDi are left out."""
+    months still inside grace and anything not paid through CoDi® are left out."""
     if charge.get("kind") == "extra":
         return None
     base = {
@@ -153,7 +153,7 @@ def score_history(charges: list[dict], today: str) -> list[dict]:
 
 
 def score_outlook(others: list[dict], next_charge: dict, today: str) -> dict:
-    """What one more month would do: `next_charge` paid via CoDi today (or on its due date when later),
+    """What one more month would do: `next_charge` paid via CoDi® today (or on its due date when later),
     and paid 15 days late (counts the same as never paying it)."""
 
     def paid_on(paid_date: str) -> dict:

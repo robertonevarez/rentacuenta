@@ -132,7 +132,7 @@ public final class EditRentalViewModel {
   private var currentCharge: LeaseCharge? { charges?.first { $0.period == period && !$0.isExtra } }
 
   /// What saving does to this month's charge, by the backend's rule (`syncCurrentCharge`): it follows
-  /// the new rent and pay day only while it is unpaid, not late and has no CoDi request in progress.
+  /// the new rent and pay day only while it is unpaid, not late and has no CoDi® request in progress.
   /// Nil when neither the rent nor the pay day changed (the account is read when a request is sent).
   public var currentMonthNote: String? {
     guard let rent = rentCentavos, rentChanged || dueDayChanged else { return nil }
@@ -162,7 +162,7 @@ public final class EditRentalViewModel {
   }
 
   private static func inProgressNote(month: String, nextMonth: String) -> String {
-    "Hay una solicitud de CoDi en camino para \(month), así que ese mes no cambia. El cambio aplica desde \(nextMonth)."
+    "Hay una solicitud de CoDi® en camino para \(month), así que ese mes no cambia. El cambio aplica desde \(nextMonth)."
   }
 
   // MARK: Live data and saving

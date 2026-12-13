@@ -55,7 +55,7 @@ export default async function OpengraphImage() {
             color: INK_SECONDARY_COLOR,
           }}
         >
-          Pagos de renta con CoDi, confirmados por el banco.
+          Pagos de renta con CoDi®, confirmados por el banco.
         </div>
       </div>
     ),

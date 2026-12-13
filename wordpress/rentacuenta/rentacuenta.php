@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       RentaCuenta para WordPress
  * Plugin URI:        https://rentacuenta.com
- * Description:       Cobra la renta por CoDi desde WordPress, deja que tus inquilinos paguen desde tu sitio y comparte un reporte de historial de renta con un banco o una financiera. Tu renta cuenta.
+ * Description:       Cobra la renta por CoDi® desde WordPress, deja que tus inquilinos paguen desde tu sitio y comparte un reporte de historial de renta con un banco o una financiera. Tu renta cuenta.
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0

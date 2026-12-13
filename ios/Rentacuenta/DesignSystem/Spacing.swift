@@ -74,7 +74,7 @@ enum Spacing {
   static let barHeight = space2
   /// The thin bar of each score component in "Cómo se calcula" and the report preview.
   static let thinBarHeight = space1
-  /// The largest side of a CoDi QR code; narrower screens fit it to the column. Large enough to scan
+  /// The largest side of a CoDi® QR code; narrower screens fit it to the column. Large enough to scan
   /// across a table.
   static let qrCodeSize: CGFloat = 280
   /// The circle above a payment phase's message (waiting, paid), and the icon inside it.

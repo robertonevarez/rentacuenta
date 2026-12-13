@@ -6,7 +6,7 @@ import { formatPoints, plural } from "./format";
 import type { Report } from "./types";
 
 export const REPORT_OG_SIZE = { width: 1200, height: 630 };
-export const REPORT_OG_ALT = "Historial de renta verificado con CoDi";
+export const REPORT_OG_ALT = "Historial de renta verificado con CoDi®";
 
 /**
  * The link preview of a lender report: tier, score and months only, never the name. `null` gives
@@ -61,8 +61,8 @@ export async function reportOgImage(summary: Pick<Report, "tier" | "score" | "mo
           }}
         >
           {summary
-            ? `${plural(summary.monthsCounted, "mes verificado", "meses verificados")} con CoDi`
-            : "Pagos de renta verificados con CoDi."}
+            ? `${plural(summary.monthsCounted, "mes verificado", "meses verificados")} con CoDi®`
+            : "Pagos de renta verificados con CoDi®."}
         </div>
       </div>
     ),

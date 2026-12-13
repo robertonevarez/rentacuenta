@@ -165,7 +165,7 @@ private func firstValue<T: Sendable>(_ stream: AsyncThrowingStream<T, Error>) as
     let next = MXDate.monthName(MXDate.addingMonths(1, to: period))
     #expect(
       vm.currentMonthNote
-        == "Hay una solicitud de CoDi en camino para \(month), así que ese mes no cambia. El cambio aplica desde \(next).")
+        == "Hay una solicitud de CoDi® en camino para \(month), así que ese mes no cambia. El cambio aplica desde \(next).")
     #expect(vm.changes == LeaseChanges(dueDay: vm.dueDay))
     #expect(await vm.save())
     let charges = try await firstValue(api.leaseCharges(token: session.token, leaseId: lease.id))

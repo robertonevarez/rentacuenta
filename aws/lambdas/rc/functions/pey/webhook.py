@@ -254,7 +254,7 @@ def _process_payload(ctx, payload: dict, type_: str, record) -> str:
                 account["_id"],
                 {
                     "status": "ERROR",
-                    "errorMessage": _str(payload.get("errorMessage")) or "Error de registro en CoDi",
+                    "errorMessage": _str(payload.get("errorMessage")) or "Error de registro en CoDi®",
                     "lastCheckedAt": ctx.now(),
                 },
             )

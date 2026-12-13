@@ -123,11 +123,11 @@ struct InicioView: View {
       identifier: "inicio.choices"
     ) {
       ChoiceButton(
-        icon: .banknote, title: "Cobro una renta", detail: "Tu inquilino te paga con CoDi, directo a tu cuenta.",
+        icon: .banknote, title: "Cobro una renta", detail: "Tu inquilino te paga con CoDi®, directo a tu cuenta.",
         identifier: "inicio.collect"
       ) { sheet = .rental }
       ChoiceButton(
-        icon: .house, title: "Pago una renta", detail: "Paga con CoDi y arma tu historial de buen inquilino.",
+        icon: .house, title: "Pago una renta", detail: "Paga con CoDi® y arma tu historial de buen inquilino.",
         identifier: "inicio.pay"
       ) { sheet = .paying }
       if let message = vm.errorMessage ?? cobros.errorMessage {
@@ -295,7 +295,7 @@ struct InicioView: View {
         .canvasRows()
       }
     } footer: {
-      HelpText("Toca un cobro para pagarlo con CoDi.")
+      HelpText("Toca un cobro para pagarlo con CoDi®.")
     }
   }
 
@@ -313,7 +313,7 @@ struct InicioView: View {
       Section {
         LeadingHeader(
           title: "Empieza a cobrar",
-          message: "Dos pasos y tus inquilinos te pagan con CoDi, directo a tu cuenta.")
+          message: "Dos pasos y tus inquilinos te pagan con CoDi®, directo a tu cuenta.")
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("cobros.empty")
           .canvasBlock()
@@ -387,7 +387,7 @@ struct InicioView: View {
       ForEach(vm.pendingInvites) { invite in
         Button { openInvite = InviteRoute(id: invite.id) } label: {
           LedgerRow(
-            name: invite.fromName, detail: "Quiere pagarte la renta de \(invite.unitLabel) con CoDi",
+            name: invite.fromName, detail: "Quiere pagarte la renta de \(invite.unitLabel) con CoDi®",
             amount: Money.short(centavos: invite.rentCentavos))
         }
         .accessibilityHint("Abre la invitación")
@@ -416,7 +416,7 @@ struct InicioView: View {
     }
   }
 
-  /// Shown only when CoDi rejected the CLABE an active rental pays into (`CobrosViewModel.accountProblem`).
+  /// Shown only when CoDi® rejected the CLABE an active rental pays into (`CobrosViewModel.accountProblem`).
   private func accountAlert(_ message: String) -> some View {
     Section {
       VStack(alignment: .leading, spacing: Spacing.stackRegular) {

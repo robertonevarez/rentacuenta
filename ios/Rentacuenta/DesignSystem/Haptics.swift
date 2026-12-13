@@ -12,7 +12,7 @@ enum Haptic {
   case money
   /// Choosing one option among several: text tabs, an option list in a question step.
   case selection
-  /// Something you created or sent went through: a final "Guardar" or "Crear", a CoDi request
+  /// Something you created or sent went through: a final "Guardar" or "Crear", a CoDi® request
   /// sent, a link made or copied, Avisos turned on.
   case confirm
   /// A submit failed: a wrong SMS code, a rejected CLABE, a server error under the button.

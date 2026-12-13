@@ -83,7 +83,7 @@ export function paymentPhase(
 
 const BADGE_TONE: Record<Badge, StatusTone> = {
   Pagado: "paid",
-  "Pagado · sin CoDi": "neutral",
+  "Pagado · sin CoDi®": "neutral",
   Pendiente: "pending",
   Atrasado: "late",
 };
@@ -98,13 +98,13 @@ export function dueLine(dueDate: string, today: string): string {
   return dueDate < today ? `Venció el ${formatShortDate(dueDate)}` : `Vence el ${formatShortDate(dueDate)}`;
 }
 
-/** One line about a charge's state: "Vence el 5 dic", "Vence hoy", "Venció el 5 dic", "Pagada el 3 nov", "Pagada sin CoDi". */
+/** One line about a charge's state: "Vence el 5 dic", "Vence hoy", "Venció el 5 dic", "Pagada el 3 nov", "Pagada sin CoDi®". */
 export function chargeLine(
   charge: Pick<TenantHistoryItem, "status" | "dueDate"> & Partial<Pick<TenantHistoryItem, "paidVia" | "paidDate">>,
   today: string,
 ): string {
   if (charge.status === "paid") {
-    if (charge.paidVia === "declared") return "Pagada sin CoDi";
+    if (charge.paidVia === "declared") return "Pagada sin CoDi®";
     return charge.paidDate ? `Pagada el ${formatShortDate(charge.paidDate)}` : "Pagada";
   }
   return dueLine(charge.dueDate, today);
@@ -143,7 +143,7 @@ type Actions = {
 };
 
 const OTHER: Record<PayKind, PayKind> = { push: "qr", qr: "push" };
-const START_LABEL: Record<PayKind, string> = { push: "Pagar con CoDi en mi celular", qr: "Mostrar código QR" };
+const START_LABEL: Record<PayKind, string> = { push: "Pagar con CoDi® en mi celular", qr: "Mostrar código QR" };
 const AGAIN_LABEL: Record<PayKind, string> = { push: "Enviar de nuevo", qr: "Mostrar otro código" };
 // The backend refuses only a second open request of the same kind, so either way can be switched to.
 const SWITCH_LABEL: Record<PayKind, string> = { push: "Mejor muestra el código QR", qr: "Mejor envíalo a mi celular" };
@@ -168,7 +168,7 @@ function PaymentPanel({ phase, error, now, canPay, nextDue, today, messageRef, o
   switch (phase.name) {
     case "idle":
       if (!canPay) return errorLine;
-      // A CoDi QR is scanned with the bank app on the phone: on a phone the push is the way to pay,
+      // A CoDi® QR is scanned with the bank app on the phone: on a phone the push is the way to pay,
       // on a computer the QR is.
       return (
         <div className="pay-panel">
@@ -546,7 +546,7 @@ export function TenantView({
       <History items={history} truncated={rentMonths >= HISTORY_LIMIT} today={today} />
 
       <p className="callout">
-        <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita el pago directo en la cuenta de tu arrendador.
+        <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi® deposita el pago directo en la cuenta de tu arrendador.
       </p>
     </div>
   );

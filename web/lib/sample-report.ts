@@ -75,7 +75,7 @@ export const SAMPLE_REPORT: Report = {
     },
   ],
   months: sampleMonths(),
-  verifiedNote: "Verificado con CoDi",
+  verifiedNote: "Verificado con CoDi®",
   generatedAt: Date.UTC(2026, 10, 20, 18, 0),
   generatedDate: "2026-11-20",
 };

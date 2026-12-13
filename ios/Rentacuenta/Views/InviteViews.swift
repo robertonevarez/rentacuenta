@@ -203,12 +203,12 @@ struct SentInvitesView: View {
       if invites.isEmpty {
         EmptyState(
           title: "Todavía no has invitado a tu arrendador",
-          message: "Invítalo con su celular y cuando acepte, pagas tu renta con CoDi.",
+          message: "Invítalo con su celular y cuando acepte, pagas tu renta con CoDi®.",
           identifier: "invites.empty"
         ) {
           ChoiceButton(
             icon: .userPlus, title: "Invitar a mi arrendador",
-            detail: "Le mandas un enlace para que cobre tu renta con CoDi.", identifier: "invites.empty.invite"
+            detail: "Le mandas un enlace para que cobre tu renta con CoDi®.", identifier: "invites.empty.invite"
           ) { invitesLandlord = true }
           if let message = vm.errorMessage { ErrorText(message: message).canvasBlock() }
         }

@@ -149,13 +149,13 @@ export function PayScreen({ latestAttempt, chargeKind, by, chargeId, title, amou
           <div className="app-choices">
             <SectionTitle>¿Cómo quieres cobrar?</SectionTitle>
             <Rows>
-              <ChoiceRow icon="smartphone" title="Enviar a su celular" detail="Le llega una solicitud de CoDi." onClick={() => start("push")} />
+              <ChoiceRow icon="smartphone" title="Enviar a su celular" detail="Le llega una solicitud de CoDi®." onClick={() => start("push")} />
               <ChoiceRow icon="qr-code" title="Mostrar código QR" detail="Lo escanea aquí con la app de su banco." onClick={() => start("qr")} />
             </Rows>
           </div>
         ) : (
           <>
-            <p className="pay-help">Te llega una solicitud de CoDi a tu celular y la apruebas en la app de tu banco.</p>
+            <p className="pay-help">Te llega una solicitud de CoDi® a tu celular y la apruebas en la app de tu banco.</p>
             <BottomBar>
               <Primary onClick={() => start("push")}>Enviar a mi celular</Primary>
             </BottomBar>
@@ -187,10 +187,10 @@ export function ReceiptScreen({ chargeId }: { chargeId: string }) {
     receipt.kind === "extra" ? ["Concepto", receipt.concept ?? "Otro cobro"] : ["Mes", month],
     ["Monto", formatMoney(receipt.amountCentavos)],
     ["Fecha de pago", formatLongDate(receipt.paidDate)],
-    ["Forma de pago", receipt.paidVia === "declared" ? "Pagado sin CoDi" : "Pagado con CoDi"],
+    ["Forma de pago", receipt.paidVia === "declared" ? "Pagado sin CoDi®" : "Pagado con CoDi®"],
   ];
   if (receipt.trackingKey) lines.push(["Clave de rastreo", receipt.trackingKey]);
-  if (receipt.codiFolio) lines.push(["Folio CoDi", receipt.codiFolio]);
+  if (receipt.codiFolio) lines.push(["Folio CoDi®", receipt.codiFolio]);
   return (
     <Screen title={receipt.kind === "extra" ? "Recibo de pago" : "Recibo de renta"} lead={`${receipt.unitLabel} · ${receipt.kind === "extra" ? (receipt.concept ?? "Otro cobro") : month}`} back>
       <Rows>

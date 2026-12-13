@@ -10,13 +10,13 @@ Last commit when this was written: `59ffbc8` (iOS: no "+" on Inicio's navigation
 
 ## 1. The project in one minute
 
-- **What it is:** a rent app on CoDi (Mexico's bank-to-bank request-to-pay), built on the Pey API. A landlord (arrendador) charges rent with a CoDi push to the tenant's celular or a QR code. The tenant approves in her bank app, the money lands in the landlord's own CLABE, and every bank-confirmed month builds a 0-100 rent score the tenant can share with "un banco o una financiera". Pitch line: "Tu renta ya es tu historial crediticio."
+- **What it is:** a rent app on CoDi® (Mexico's bank-to-bank request-to-pay), built on the Pey API. A landlord (arrendador) charges rent with a CoDi® push to the tenant's celular or a QR code. The tenant approves in her bank app, the money lands in the landlord's own CLABE, and every bank-confirmed month builds a 0-100 rent score the tenant can share with "un banco o una financiera". Pitch line: "Tu renta ya es tu historial crediticio."
 - **Competition:** Hackatón Nacional 2026.
   - Registration closes **2026-12-10**. As of this writing, it is not confirmed that Roberto has registered. Ask him.
   - Submissions close **2026-12-12 23:59 Mexico City time**.
   - The submission needs a **public working production demo** (rule 6.3, rentacuenta.com) plus a **recorded demo video**. It is not a live stage presentation.
   - Code written before kickoff (2026-11-14) must be declared.
-  - Judging weights: use of CoDi and the API 30%, impact 25%, technical execution 15%, design 15%, originality 15%.
+  - Judging weights: use of CoDi® and the API 30%, impact 25%, technical execution 15%, design 15%, originality 15%.
 - **Owner:** Roberto Nevárez (robertonevarez@bittendevelopment.com, GitHub `robertonevarez`). He is the only human on the project.
 - **Stack:** Convex backend (`convex/`), Next.js 16 web on Vercel (`web/`), and a SwiftUI iOS app (`ios/`, XcodeGen, logic in the `RentacuentaCore` Swift package). One app serves landlords and tenants, with no modes.
 
@@ -70,8 +70,8 @@ Everything below is committed and pushed. "On dev" means deployed to the dev Con
 
 - **Milestone 1, foundation:** phone + SMS code sign-in (static code `123456` in `SMS_MODE=static`), units, tenants, leases, CLABE registration with Pey (fake on dev), the 3-hourly bank account poll, the signed webhook, the money guards, and the iOS tab app (Inicio, Rentas, Puntaje, Cuenta).
 - **Milestone 2, charging:** the midnight and 08:07 jobs, "Cobrar ahora" (push or QR) for landlords, "Pagar" for tenants, live updates when the webhook marks a charge paid, and PDF receipts.
-- **Milestone 3, tenant and score:** the score with history and next step, share links to `/r`, tenant links to `/t`, declared payments ("Pagado · sin CoDi"), and the tenant-invites-landlord flow (`/i`).
-- **Otros cobros** (`389652c`): one-off charges (deposit, water, electricity, gas, maintenance, or a named one) through CoDi, on iOS and the tenant web page. On dev.
+- **Milestone 3, tenant and score:** the score with history and next step, share links to `/r`, tenant links to `/t`, declared payments ("Pagado · sin CoDi®"), and the tenant-invites-landlord flow (`/i`).
+- **Otros cobros** (`389652c`): one-off charges (deposit, water, electricity, gas, maintenance, or a named one) through CoDi®, on iOS and the tenant web page. On dev.
 - **Historial** (`8fd5aae`): the landlord's month-by-month history from Cobros (`charges.historyForLandlord`, `charges.listForLandlordMonth`, `hasHistory`). On dev.
 - **Avisos** (`de1b947`): push notifications through APNs. The events are "Pago recibido", "Renta por vencer", "Renta atrasada" and "Nuevo cobro". Verified end to end on Roberto's iPhone 11 from dev: "Pago recibido — Jorge Ruiz pagó $1,235 de Agua." arrived, with APNs status `sent`. Dev has all `APNS_*` variables with `APNS_ENV=development`.
 - **Design passes since then:** text buttons in the Action blue (`4c5bf4b`, `1a60b89`), destructive text buttons in red (`54fbd6f`), text tabs "Este mes" / "Historial" and "Pagos" / "Renta" with a blue underline (`518805e`…`27a04e0`), destructive confirmations as centered alerts (`9e4b542`), the "recu" app icon on iOS and the web (`5a450fd`), a haptics vocabulary (`f91b576`), and no "+" on Inicio's navigation bar (`59ffbc8`).
@@ -186,17 +186,17 @@ The plan I proposed:
 
 - **Carlos (landlord):** the iOS app in the **iOS Simulator**, screen-recorded on the Mac. The Mac is Apple silicon (arm64), with Xcode 27.2 and the iOS 27.2 Simulator runtime installed. On Apple silicon the Simulator can receive real APNs pushes, so "Pago recibido" should also appear there. **This is not tested yet.**
 - **Ana (tenant):** her web page `/t/<token>` in Safari or a second Simulator, screen-recorded. It shows "Pagado" and the receipt live.
-- **The bank approval is the one step that must happen on a real phone.** Bank apps don't run in the Simulator. Roberto approves the $0.01 CoDi push in his bank app on his phone, for about 5 seconds, screen-recorded on the phone or filmed. That makes one phone, not two.
-- **Ana = Roberto's Mexican number.** It must be the number registered for CoDi in his bank app, because that's where the push goes. Pass it as `anaPhone` to `demo.reset` and add it to the prod allow-list.
-- **Carlos = the American number**, used only to sign in. It needs no CoDi. Open questions:
+- **The bank approval is the one step that must happen on a real phone.** Bank apps don't run in the Simulator. Roberto approves the $0.01 CoDi® push in his bank app on his phone, for about 5 seconds, screen-recorded on the phone or filmed. That makes one phone, not two.
+- **Ana = Roberto's Mexican number.** It must be the number registered for CoDi® in his bank app, because that's where the push goes. Pass it as `anaPhone` to `demo.reset` and add it to the prod allow-list.
+- **Carlos = the American number**, used only to sign in. It needs no CoDi®. Open questions:
   - The seed hard-codes Carlos at `5511110001`, so using another number needs a small change: a `carlosPhone` argument to `demo.seed` / `demo.reset`, plus tests.
   - It's untested whether a US number passes the iOS phone input and the backend end to end.
   - Simple fallback: keep Carlos on `55 1111 0001`. Nobody sees his number on camera.
-- **Payee CLABE:** Carlos's CLABE must be a different account from the one Roberto's bank app pays from. A bank may reject a CoDi payment to the same account it comes from (**unverified**). If Pey has not authorized third-party accounts in writing, the payee is Roberto's own second account (`docs/decisions.md`, Pey fallback). His name may then show as the payee in the bank app, so decide whether to blur it.
+- **Payee CLABE:** Carlos's CLABE must be a different account from the one Roberto's bank app pays from. A bank may reject a CoDi® payment to the same account it comes from (**unverified**). If Pey has not authorized third-party accounts in writing, the payee is Roberto's own second account (`docs/decisions.md`, Pey fallback). His name may then show as the payee in the bank app, so decide whether to blur it.
 - **Key shot:** a split screen of the Simulator recording (Carlos) and the phone recording (bank app). He taps approve on the phone, and seconds later Carlos's row turns "Pagado" in the Simulator. Sync the clips by their clocks or a clap. This replaces the old two-phone camera take (shot 6 in `docs/demo.md`).
 - **Fallback if the Pey key never arrives:**
   - Record on fake Pey with "Simular pago", captioned "Pago simulado", and drop the bank-app shots (the "simulated cut" in `docs/demo.md`).
-  - The public site should probably stay in fake mode either way: judges can't approve a CoDi push without Roberto's number, but they can tap "Simular pago" and sign in with `123456`.
+  - The public site should probably stay in fake mode either way: judges can't approve a CoDi® push without Roberto's number, but they can tap "Simular pago" and sign in with `123456`.
   - **This conflicts with "prod = live Pey"**, so decide it with Roberto. One option is a separate fake-mode deployment for the public demo. Another is live prod with a note for judges.
 
 My last message asked "Should I start?". Roberto then asked for this handoff instead, so **the plan is not approved yet**. Confirm with him first.
@@ -249,9 +249,9 @@ My last message asked "Should I start?". Roberto then asked for this handoff ins
 
 | Item | Why it matters | Status at handoff |
 | --- | --- | --- |
-| Pey API key active | Real CoDi pushes (30% of the score). Expected around 2026-11-27. | **Unknown, ask.** |
+| Pey API key active | Real CoDi® pushes (30% of the score). Expected around 2026-11-27. | **Unknown, ask.** |
 | Pey's answers (legal@pey.mx): third-party CLABEs in writing, the maximum push expiration, the restricted "inmuebles" activity, who can own the key | Whether Carlos can be anyone other than Roberto | Unknown |
-| His Mexican number registered for CoDi in his bank app, and a $0.01 push received | The approval shot | Not done |
+| His Mexican number registered for CoDi® in his bank app, and a $0.01 push received | The approval shot | Not done |
 | A second bank account for the payee CLABE | A payment to the same account may be rejected | Not decided |
 | Hackathon registration | Hard deadline 2026-12-10 | **Unknown, ask.** |
 | Approval of the plan in section 8, and the public-site mode (fake vs live) | Unblocks the prod deploy | Pending |

@@ -2,7 +2,7 @@
 
 Tu renta ya es tu historial crediticio.
 
-Rent payments over CoDi (via the Pey API) become a bank-confirmed rent history and a 0-100 rent score that tenants can share with lenders. Landlords get rent straight to their own bank account plus simple property management. Built for Hackatón Nacional 2026 (Pey WordPress Bounty).
+Rent payments over CoDi® (via the Pey API) become a bank-confirmed rent history and a 0-100 rent score that tenants can share with lenders. Landlords get rent straight to their own bank account plus simple property management. Built for Hackatón Nacional 2026 (Pey WordPress Bounty).
 
 The whole project deploys to AWS with CDK: Python Lambdas behind API Gateway, DynamoDB, and the website on S3 + CloudFront.
 
@@ -11,7 +11,7 @@ The whole project deploys to AWS with CDK: Python Lambdas behind API Gateway, Dy
 - `aws/` CDK app (`stacks/`), the Python backend (`lambdas/rc/`) and its tests (`tests_lambdas/`). Start with `aws/README.md` and `aws/PORTING.md`.
 - `web/` Next.js static export (landing, tenant page, lender report, invites), served by CloudFront.
 - `ios/` SwiftUI app (one home for landlords and tenants), generated with XcodeGen.
-- `wordpress/rentacuenta/` WordPress plugin: landlords collect rent by CoDi from their own site; tenants pay and see their puntaje there.
+- `wordpress/rentacuenta/` WordPress plugin: landlords collect rent by CoDi® from their own site; tenants pay and see their puntaje there.
 - `docs/` decisions and architecture. `docs/architecture.md` still describes the Convex era; the backend behaviour is the same, see `docs/aws.md` for what changed.
 
 ## Requirements

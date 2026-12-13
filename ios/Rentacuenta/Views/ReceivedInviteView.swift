@@ -69,7 +69,7 @@ struct ReceivedInviteView: View {
       Section {
         LeadingHeader(
           title: "\(invite.fromName) te invita a cobrar su renta",
-          message: "Al aceptar se crea la renta y tu inquilino puede pagarte con CoDi.")
+          message: "Al aceptar se crea la renta y tu inquilino puede pagarte con CoDi®.")
         .canvasBlock()
       }
       CanvasSection("La renta") {

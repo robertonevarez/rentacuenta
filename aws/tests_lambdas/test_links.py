@@ -15,7 +15,7 @@ def now_ms():
 
 
 def tenant_with_history(t):
-    """A tenant with an account whose November charge was paid through CoDi on the due date."""
+    """A tenant with an account whose November charge was paid through CoDi® on the due date."""
     a = landlord_with_lease(t)
     tenant = sign_up(t, phone=a["tenantPhone"], name="Ana López")
     charge = charge_for_lease(t, a["leaseId"])
@@ -57,7 +57,7 @@ def test_create_list_view_and_revoke():
 
     report = t.query("reports:byToken", {"token": created["token"]})
     assert report["status"] == "ok" and report["tenantName"] == "Ana López"
-    assert report["monthsCounted"] == 1 and report["verifiedNote"] == "Verificado con CoDi"
+    assert report["monthsCounted"] == 1 and report["verifiedNote"] == "Verificado con CoDi®"
     assert t.mutation("reports:recordView", {"token": created["token"]}) is None
     t.mutation("reports:recordView", {"token": created["token"]})
     [listed] = t.query("shareLinks:listMine", tok)
@@ -104,7 +104,7 @@ def test_reports_sample_ana_after_the_demo_payment():
     assert sample["score"] == 83 and sample["tier"] == "Excelente"
     assert sample["monthsCounted"] == 13 and sample["onTimeMonths"] == 12
     assert sample["streakMonths"] == 12 and sample["totalDaysLate"] == 4
-    assert sample["verifiedNote"] == "Verificado con CoDi"
+    assert sample["verifiedNote"] == "Verificado con CoDi®"
     assert sample["generatedAt"] == now_ms() and sample["generatedDate"] == "2026-11-17"
     first = sample["months"][0]
     assert (first["period"], first["periodLabel"], first["paidDate"]) == ("2026-11", "noviembre 2026", "2026-11-01")

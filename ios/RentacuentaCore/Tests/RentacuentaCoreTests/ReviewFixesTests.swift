@@ -64,7 +64,7 @@ import Testing
     #expect(vm.needsAccountMessage == nil)
     api.setAccountStatus(id: id, status: .error)
     #expect(await eventually { vm.needsAccount })
-    #expect(vm.needsAccountMessage == "CoDi no aceptó la CLABE Rentas •••• 5713.")
+    #expect(vm.needsAccountMessage == "CoDi® no aceptó la CLABE Rentas •••• 5713.")
   }
 
   // MARK: 17 and 26, months and payments
@@ -89,8 +89,8 @@ import Testing
     }
     let detail = RentalDetailViewModel.paymentDetail(for:)
     #expect(detail(charge(.paid, via: "codi", paid: "2026-11-04")) == "Pagado el 4 nov")
-    #expect(detail(charge(.paid, via: "declared", paid: "2026-11-06")) == "Pagado el 6 nov · sin CoDi")
-    #expect(detail(charge(.paid, via: "declared")) == "Pagado · sin CoDi")
+    #expect(detail(charge(.paid, via: "declared", paid: "2026-11-06")) == "Pagado el 6 nov · sin CoDi®")
+    #expect(detail(charge(.paid, via: "declared")) == "Pagado · sin CoDi®")
     #expect(detail(charge(.late)) == "Atrasado")
     #expect(detail(charge(.scheduled)) == "Pendiente")
   }

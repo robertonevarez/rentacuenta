@@ -260,7 +260,7 @@ function rentacuenta_state_label( $state ) {
 		case 'paid':
 			return __( 'Pagado', 'rentacuenta' );
 		case 'declared':
-			return __( 'Pagado · sin CoDi', 'rentacuenta' );
+			return __( 'Pagado · sin CoDi®', 'rentacuenta' );
 		case 'late':
 			return __( 'Atrasado', 'rentacuenta' );
 		default:
@@ -333,7 +333,7 @@ function rentacuenta_error_message( $code ) {
 		'CLABE_INVALIDA'           => __( 'La CLABE no es válida. Debe tener 18 dígitos.', 'rentacuenta' ),
 		'CLABE_REPETIDA'           => __( 'Ya registraste esa CLABE.', 'rentacuenta' ),
 		'CLABE_DE_PRUEBA'          => __( 'La CLABE de prueba solo sirve para rentas de $0.01.', 'rentacuenta' ),
-		'CUENTA_NO_VALIDA'         => __( 'Esa cuenta no está lista para recibir pagos con CoDi.', 'rentacuenta' ),
+		'CUENTA_NO_VALIDA'         => __( 'Esa cuenta no está lista para recibir pagos con CoDi®.', 'rentacuenta' ),
 		'INQUILINO_EXISTE'         => __( 'Ya tienes un inquilino con ese celular.', 'rentacuenta' ),
 		'TELEFONO_PROPIO'          => __( 'Ese es tu propio celular.', 'rentacuenta' ),
 		'UNIDAD_OCUPADA'           => __( 'Esa propiedad ya tiene una renta activa.', 'rentacuenta' ),
@@ -371,7 +371,7 @@ function rentacuenta_public_error_message( $code ) {
 		case 'YA_PAGADO':
 			return __( 'Esta renta ya está pagada.', 'rentacuenta' );
 		case 'CUENTA_NO_VALIDA':
-			return __( 'Por ahora no se puede pagar: la cuenta de tu arrendador no está lista para recibir pagos con CoDi. Avísale.', 'rentacuenta' );
+			return __( 'Por ahora no se puede pagar: la cuenta de tu arrendador no está lista para recibir pagos con CoDi®. Avísale.', 'rentacuenta' );
 		case 'SOLICITUD_PENDIENTE':
 			return __( 'Ya hay una solicitud en camino a tu celular. Apruébala en la app de tu banco o espera a que venza.', 'rentacuenta' );
 		case 'CELULAR_NO_PERMITIDO':
@@ -386,16 +386,16 @@ function rentacuenta_public_error_message( $code ) {
 }
 
 /**
- * Why a CoDi request failed, from the attempt's failureCode. Pey's own messages are never shown.
+ * Why a CoDi® request failed, from the attempt's failureCode. Pey's own messages are never shown.
  *
  * @param string|null $failure_code Failure code.
  * @return string
  */
 function rentacuenta_attempt_failure_message( $failure_code ) {
 	if ( 'GUARD_ACCOUNT_NOT_ACTIVE' === $failure_code ) {
-		return __( 'CoDi no aceptó la cuenta del arrendador. Avísale.', 'rentacuenta' );
+		return __( 'CoDi® no aceptó la cuenta del arrendador. Avísale.', 'rentacuenta' );
 	}
-	return __( 'CoDi no está disponible. Intenta de nuevo.', 'rentacuenta' );
+	return __( 'CoDi® no está disponible. Intenta de nuevo.', 'rentacuenta' );
 }
 
 /**

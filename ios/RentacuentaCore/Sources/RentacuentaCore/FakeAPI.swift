@@ -15,7 +15,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     /// `landlordWithLease` plus the rent Roberto pays María.
     case both
     /// `landlordWithLease` plus thirteen months of history for Historial: Luis's rental in Depto 5
-    /// (a deposit, a water bill, a month paid without CoDi, one paid late and last month unpaid) and
+    /// (a deposit, a water bill, a month paid without CoDi®, one paid late and last month unpaid) and
     /// Sofía's Estudio 2, which ended half a year ago. It spans two calendar years.
     case landlordHistory
   }
@@ -146,14 +146,14 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   private let fakePey: Bool
   private let attemptActivationDelay: Duration?
   private let staticSMS: Bool
-  /// How long a CoDi request stays open once pending, as Pey's 10 minutes.
+  /// How long a CoDi® request stays open once pending, as Pey's 10 minutes.
   public static let attemptLifetime: TimeInterval = 600
 
   /// - Parameters:
   ///   - bankActivationDelay: how long a new CLABE stays PENDING before turning ACTIVE; nil keeps it PENDING.
   ///   - latency: artificial delay on every mutation, to show progress UI in previews.
   ///   - fakePey: what `me` reports as `fakePey`, which lets the payment sheets offer "Simular pago".
-  ///   - attemptActivationDelay: how long a new CoDi request stays `created` before turning `pending`;
+  ///   - attemptActivationDelay: how long a new CoDi® request stays `created` before turning `pending`;
   ///     nil keeps it `created`.
   ///   - staticSMS: the backend's static SMS mode: `requestCode` returns `demoCode` and
   ///     `demoAccounts` lists the seeded users. Off, it acts like live SMS (no code returned, no accounts).
@@ -763,7 +763,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     }
   }
 
-  /// Test hook: Pey accepts a CoDi request, which becomes pending for ten minutes.
+  /// Test hook: Pey accepts a CoDi® request, which becomes pending for ten minutes.
   public func activateAttempt(id: String) {
     let expiresAt = now().addingTimeInterval(Self.attemptLifetime)
     locked { state in
@@ -779,7 +779,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
-  /// Test hook: a CoDi request ends without a payment, `expired` or `failed` with a Pey code.
+  /// Test hook: a CoDi® request ends without a payment, `expired` or `failed` with a Pey code.
   public func endAttempt(id: String, status: AttemptStatus, failureCode: String? = nil) {
     locked { state in
       guard let i = state.attempts.firstIndex(where: { $0.id == id }) else { return }
@@ -790,7 +790,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   }
 
   /// Test hook: move a bank account to another status, as the Pey poll or webhook would. An account
-  /// that can't be used fails with `failure` (CoDi rejected it, unless the test says otherwise).
+  /// that can't be used fails with `failure` (CoDi® rejected it, unless the test says otherwise).
   public func setAccountStatus(id: String, status: BankAccountStatus, failure: BankAccountFailure = .rejected) {
     locked { state in
       guard let i = state.accounts.firstIndex(where: { $0.item.id == id }) else { return }
@@ -824,7 +824,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     notify()
   }
 
-  /// Test hook: a CoDi payment arrives for a charge, as the Pey webhook would report it.
+  /// Test hook: a CoDi® payment arrives for a charge, as the Pey webhook would report it.
   public func markChargePaid(id: String) {
     let today = today()
     locked { state in
@@ -1039,7 +1039,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
       history: scoreHistory(charges, today: today), nextStep: next)
   }
 
-  /// `reports.sample`: Ana's thirteen months through CoDi, the oldest 4 days late, due on the 1st.
+  /// `reports.sample`: Ana's thirteen months through CoDi®, the oldest 4 days late, due on the 1st.
   static func sampleReport(today: String) -> LenderReport {
     let current = MXDate.period(of: today)
     let charges = (0..<13).map { i -> Charge in
@@ -1070,7 +1070,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
   }
 
   public static let consentText =
-    "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. Puedo desactivar el enlace cuando quiera."
+    "Autorizo que quien tenga este enlace vea mi nombre, mi puntaje de renta y mis pagos verificados con CoDi® durante 30 días. No se comparten mi celular, mi dirección ni los datos de mi arrendador. Puedo desactivar el enlace cuando quiera."
 
   public func shareConsent() -> AsyncThrowingStream<ShareConsent, Error> {
     AsyncThrowingStream { continuation in
@@ -1596,7 +1596,7 @@ public final class FakeAPI: RentacuentaAPI, @unchecked Sendable {
     return id
   }
 
-  /// Test hook: an open CoDi request on a charge, without the activation delay.
+  /// Test hook: an open CoDi® request on a charge, without the activation delay.
   @discardableResult
   public func addAttempt(chargeId: String, kind: AttemptKind = .push) -> String {
     let expiresAt = now().addingTimeInterval(Self.attemptLifetime)

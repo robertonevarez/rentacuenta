@@ -105,11 +105,11 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
       ChargeDetail.self,
       #"""
       {"_id":"c1","leaseId":"l1","unitLabel":"Depto 3","tenantName":"Ana López","period":"2026-11","dueDate":"2026-11-05",
-       "amountCentavos":1250000,"status":"paid","paidVia":"declared","paidDate":"2026-11-06","badge":"Pagado · sin CoDi",
+       "amountCentavos":1250000,"status":"paid","paidVia":"declared","paidDate":"2026-11-06","badge":"Pagado · sin CoDi®",
        "latestAttempt":null,"leaseActive":true,"graceEndDate":"2026-11-08","daysLate":1,
        "declared":{"paidDate":"2026-11-06","method":"efectivo","note":"Me pagó en la oficina","declaredAt":1763704800000}}
       """#)
-    #expect(declared.isDeclared && declared.row.badge == "Pagado · sin CoDi")
+    #expect(declared.isDeclared && declared.row.badge == "Pagado · sin CoDi®")
     #expect(declared.row.badgeKind == .paidDeclared)
     #expect(declared.declared?.method == .efectivo && declared.declared?.note == "Me pagó en la oficina")
     #expect(declared.graceEndDate == "2026-11-08" && declared.daysLate == 1)
@@ -473,7 +473,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     vm.note = "SPEI de Ana"
     #expect(await vm.declare())
     #expect(await eventually { vm.detail?.isDeclared == true })
-    #expect(vm.row?.badge == "Pagado · sin CoDi")
+    #expect(vm.row?.badge == "Pagado · sin CoDi®")
     #expect(vm.detail?.declared?.method == .transferencia)
     #expect(vm.detail?.declared?.note == "SPEI de Ana")
     #expect(!vm.canDeclare && !vm.canCollect && !vm.isPaidWithCoDi)
@@ -540,8 +540,8 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     score.start()
     defer { score.stop() }
     #expect(await eventually { score.score?.monthsCounted == 5 })
-    // A declared month never counts, so turning a CoDi month into a declared one isn't possible;
-    // undo the CoDi payment first, as if it had never arrived, then declare it.
+    // A declared month never counts, so turning a CoDi® month into a declared one isn't possible;
+    // undo the CoDi® payment first, as if it had never arrived, then declare it.
     api.markChargeUnpaid(id: try #require(paidId))
     _ = try await api.declarePayment(
       token: maria, chargeId: paidId!, paidDate: MXDate.string(from: Date()), method: .efectivo, note: nil)

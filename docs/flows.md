@@ -95,7 +95,7 @@ flowchart TD
   Setup -- "CLABE in validation counts as done" --> Setup
   Setup -- "first lease created" --> Ledger
   Ledger -- "newest CLABE failed" --> Alert["Error line + Agregar otra CLABE"]
-  Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, money haptic only while the screen is watching (loads and 'sin CoDi' stay silent)"]
+  Ledger -- "webhook marks a charge paid" --> Live["Row moves to Pagado, total counts up, money haptic only while the screen is watching (loads and 'sin CoDi®' stay silent)"]
   Ledger -- "a charge in an earlier month" --> Tabs["Text tabs Este mes | Historial at the top (Este mes on launch)"]
   Tabs -- "Este mes" --> Ledger
   Tabs -- "Historial" --> Historial["Historial inline: Cobrado en 2026, de $X; one row per month, newest first (year labels only across years); no pinned button"]
@@ -104,7 +104,7 @@ flowchart TD
   TuRenta --> Status{"Earliest unpaid charge"}
   Status -- "before due" --> S1["Vence el 5 dic"]
   Status -- "due today" --> S2["Vence hoy"]
-  Status -- "in grace (incl. expired CoDi request)" --> S3["Venció el 5 dic"]
+  Status -- "in grace (incl. expired CoDi® request)" --> S3["Venció el 5 dic"]
   Status -- "late" --> S4["N días tarde (late color)"]
   Status -- "none unpaid" --> S5["Pagada el 3 nov · la próxima vence el 5 dic"]
   Status -- "no charges yet" --> S6["Tu primer pago vence el 5 dic"]
@@ -151,7 +151,7 @@ flowchart TD
   Register -- "CLABE_INVALIDA" --> AliasErr["Error on last step"]
   Register -- ok --> Registering["Registrando"]
   Registering -- "Pey Register Bank Account ok" --> Validating["En validación (up to 5 business days)"]
-  Registering -- "Pey 4xx" --> Invalid["No válida: CoDi no aceptó esta CLABE."]
+  Registering -- "Pey 4xx" --> Invalid["No válida: CoDi® no aceptó esta CLABE."]
   Validating -- "poll every 3 h (fake mode: active after 30 s)" --> Active["Activa"]
   Validating -- "poll ERROR" --> Invalid
   Active --> Usable([Leases can charge to it])
@@ -200,11 +200,11 @@ flowchart TD
   Landlord --> Otros["Otros cobros under the strip: extras newest first, Nuevo cobro (active rental)"]
   Otros -- "Nuevo cobro" --> NewExtra[["¿Qué vas a cobrar? (Depósito, Mantenimiento, Agua, Luz, Gas, Otro) → ¿Cómo se llama el cobro? (Otro only) → ¿Cuánto es? → ¿Para cuándo? (today) → Crear cobro"]]
   NewExtra -- "created" --> Otros
-  Otros -- "an extra" --> ChargeDetail["Charge detail: Cobrar ahora, Marcar como pagado sin CoDi, Deshacer, Recibo, Eliminar cobro (unpaid, no open request, confirm)"]
+  Otros -- "an extra" --> ChargeDetail["Charge detail: Cobrar ahora, Marcar como pagado sin CoDi®, Deshacer, Recibo, Eliminar cobro (unpaid, no open request, confirm)"]
   Payer --> OtrosPay["Otros cobros: an unpaid one opens Pagar cobro, a paid one its receipt"]
 ```
 
-"Otros cobros" (decided 2026-11-24) are one-off charges next to the rent: the deposit, a water or electricity bill, or anything the landlord names (up to 24 characters). They read Pendiente, Atrasado or Pagado like rent and are paid with CoDi the same way, but never count toward the score, the lender report or the twelve-month strip, and never get the 08:07 pushes. After "Crear cobro" the sheet just closes: the new extra appears under "Otros cobros", one tap from "Cobrar ahora". In Cobros an extra due this month counts in the totals and the bar and reads "Agua · Depto 3 · vence el 20 nov" under the tenant's name. A tenant sees unpaid extras in Inicio under "Otros cobros" (below "Tu renta") and in the rental detail, and pays each from its row; the pinned "Pagar" stays the earliest unpaid rent. On `/t/<token>` unpaid extras sit under the rent, each with its own "Pagar", and paid ones get their own "Otros pagos" list after the months of rent.
+"Otros cobros" (decided 2026-11-24) are one-off charges next to the rent: the deposit, a water or electricity bill, or anything the landlord names (up to 24 characters). They read Pendiente, Atrasado or Pagado like rent and are paid with CoDi® the same way, but never count toward the score, the lender report or the twelve-month strip, and never get the 08:07 pushes. After "Crear cobro" the sheet just closes: the new extra appears under "Otros cobros", one tap from "Cobrar ahora". In Cobros an extra due this month counts in the totals and the bar and reads "Agua · Depto 3 · vence el 20 nov" under the tenant's name. A tenant sees unpaid extras in Inicio under "Otros cobros" (below "Tu renta") and in the rental detail, and pays each from its row; the pinned "Pagar" stays the earliest unpaid rent. On `/t/<token>` unpaid extras sit under the rent, each with its own "Pagar", and paid ones get their own "Otros pagos" list after the months of rent.
 
 ## 9. Charges and payments (backend)
 
@@ -213,16 +213,16 @@ flowchart TD
   Midnight(["00:01 job"]) --> Ensure["Create this month's charge per active lease (scheduled)"]
   Midnight --> Late["Unpaid after 3 días de tolerancia: late"]
   Midnight --> Sweep["Expire stale attempts; charge expired when none pending"]
-  Morning(["08:07 job"]) --> Push["Due today: CoDi push to tenant celular (sent)"]
+  Morning(["08:07 job"]) --> Push["Due today: CoDi® push to tenant celular (sent)"]
   Push -- "request expires unpaid" --> Expired["expired (still Pendiente)"]
   Expired -- "M2: Cobrar ahora / Pagar" --> Push
   Webhook(["Pey webhook, verified"]) --> Paid["paid (codi), any prior state"]
-  Declared(["Landlord declares (M2 UI)"]) --> PaidD["paid (declared): Pagado · sin CoDi"]
+  Declared(["Landlord declares (M2 UI)"]) --> PaidD["paid (declared): Pagado · sin CoDi®"]
   Extra(["Landlord: Nuevo cobro"]) --> ExtraCharge["extra charge (scheduled, or late when back-dated past grace); late after grace like rent, no 08:07 pushes"]
   Poll(["Every 3 h"]) --> Accounts["Pending CLABEs: Activa or No válida"]
 ```
 
-Avisos (APNs notifications, decided 2026-11-24) ride on these events, at most once per charge and person, and only to someone with a registered iPhone: the webhook's CoDi payment sends "Pago recibido" to the landlord; the 09:00 job sends "Renta por vencer" to the tenant the day before the due date; the midnight job's late marking sends "Renta atrasada" to both at 09:00 (dropped if paid by then); "Nuevo cobro" tells the tenant about a new extra. Declared payments send nothing. Tapping one opens Inicio, and a landlord's notification about a charge opens that charge's detail.
+Avisos (APNs notifications, decided 2026-11-24) ride on these events, at most once per charge and person, and only to someone with a registered iPhone: the webhook's CoDi® payment sends "Pago recibido" to the landlord; the 09:00 job sends "Renta por vencer" to the tenant the day before the due date; the midnight job's late marking sends "Renta atrasada" to both at 09:00 (dropped if paid by then); "Nuevo cobro" tells the tenant about a new extra. Declared payments send nothing. Tapping one opens Inicio, and a landlord's notification about a charge opens that charge's detail.
 
 The permission sheet "Activa los avisos" comes up once per install on Inicio after sign-in, only while iOS has not asked; "Ahora no" leaves it for the Cuenta row.
 

@@ -59,14 +59,14 @@ struct PuntajeView: View {
         VStack(alignment: .leading, spacing: Spacing.heroLeadGap) {
           LeadingHeader(
             title: "Tu renta puede ser tu historial",
-            message: "Cada mes que pagas con CoDi suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera."
+            message: "Cada mes que pagas con CoDi® suma a un puntaje de 0 a 100 que puedes compartir con un banco o una financiera."
           )
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("score.explainer")
           if let sample = vm.sample {
             ScoreHero(
               eyebrow: "Ejemplo", score: sample.score, tier: sample.tier,
-              footnote: "\(sample.tenantName) · \(sample.monthsCounted) meses verificados con CoDi",
+              footnote: "\(sample.tenantName) · \(sample.monthsCounted) meses verificados con CoDi®",
               lastShown: $shownSample
             )
             .accessibilityIdentifier("score.sample")
@@ -285,7 +285,7 @@ struct ReportPreviewView: View {
       }
       CanvasSection("Pagos verificados") {
         if report.months.isEmpty {
-          HelpText("Todavía no hay meses verificados con CoDi.").canvasBlock()
+          HelpText("Todavía no hay meses verificados con CoDi®.").canvasBlock()
         }
         ForEach(Array(report.months.enumerated()), id: \.offset) { _, month in
           let result = month.reportResult
@@ -319,7 +319,7 @@ struct ReportPreviewView: View {
   /// The web report's "Qué significa este reporte", word for word.
   static let meaning = [
     "El puntaje de renta va de 0 a 100 y resume cuatro aspectos de los pagos: cuántos llegaron a tiempo, cuánto historial hay, la racha actual de pagos puntuales y los días de atraso. Un pago cuenta a tiempo si llegó a más tardar 3 días después de la fecha límite. 80 o más es Excelente y de 60 a 79 es Bueno; con menos de 60 puntos, o menos de 3 meses de historial, aparece En construcción.",
-    "Cada mes de este reporte se pagó con CoDi, el sistema de cobros digitales de Banco de México: el banco confirmó el pago y rentacuenta registró esa confirmación. Los pagos que el arrendador registra a mano no aparecen ni cuentan.",
+    "Cada mes de este reporte se pagó con CoDi®, el sistema de cobros digitales de Banco de México: el banco confirmó el pago y rentacuenta registró esa confirmación. Los pagos que el arrendador registra a mano no aparecen ni cuentan.",
     "La persona compartió este reporte con su consentimiento. No incluye su celular, su dirección ni datos de su arrendador.",
     "Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.",
   ]
@@ -340,7 +340,7 @@ struct ShareLinksView: View {
       Section {
         LeadingHeader(
           title: "Compartir con un banco o una financiera",
-          message: "Crea un enlace para que vean tu puntaje y tus pagos verificados con CoDi. Dura 30 días y lo puedes desactivar cuando quieras."
+          message: "Crea un enlace para que vean tu puntaje y tus pagos verificados con CoDi®. Dura 30 días y lo puedes desactivar cuando quieras."
         )
         .canvasBlock()
       }
@@ -435,7 +435,7 @@ struct ShareLinkDetailView: View {
               .canvasRows()
           } footer: {
             HelpText(
-              "Quien tenga el enlace ve tu nombre, tu puntaje y tus pagos verificados con CoDi. No ve tu celular, tu dirección ni los datos de tu arrendador."
+              "Quien tenga el enlace ve tu nombre, tu puntaje y tus pagos verificados con CoDi®. No ve tu celular, tu dirección ni los datos de tu arrendador."
             )
           }
         }

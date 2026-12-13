@@ -280,7 +280,7 @@ struct ScoreChartDescriptor: AXChartDescriptorRepresentable {
 }
 
 /// The top of the lender report preview: what it is (eyebrow), the person's full name (serif
-/// `title`) and "Verificado con CoDi" or "Datos de ejemplo" as status text, left-aligned.
+/// `title`) and "Verificado con CoDi®" or "Datos de ejemplo" as status text, left-aligned.
 struct ReportHeader: View {
   let eyebrow: String
   let name: String

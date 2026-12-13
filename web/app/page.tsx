@@ -32,7 +32,7 @@ const problemStats = [
 
 /** The promises under the hero, each one a fact the product keeps. */
 const proofPoints = [
-  { title: "Confirmado por el banco", text: "Cada pago CoDi queda con su rastro bancario." },
+  { title: "Confirmado por el banco", text: "Cada pago CoDi® queda con su rastro bancario." },
   { title: "Directo a la cuenta", text: "La renta llega a la CLABE del arrendador." },
   { title: "Puntaje de 0 a 100", text: "Ves qué lo forma y cómo sube mes con mes." },
   { title: "Tú decides", text: "Lo compartes con un enlace que puedes desactivar." },
@@ -40,19 +40,19 @@ const proofPoints = [
 
 const tenantSteps = [
   "Entra con tu celular. Si tu arrendador todavía no usa rentacuenta, puedes invitarlo desde la app.",
-  "Abre tu renta y elige Pagar. Aprueba la solicitud de CoDi en la app de tu banco.",
+  "Abre tu renta y elige Pagar. Aprueba la solicitud de CoDi® en la app de tu banco.",
   "Consulta el recibo cuando el banco confirme el pago.",
   "Revisa tu puntaje de renta y comparte tu historial si tú lo decides.",
 ];
 
 const questions = [
   {
-    q: "¿Qué es CoDi?",
+    q: "¿Qué es CoDi®?",
     a: "Es el sistema de cobros digitales de Banxico. El pago sale de la app de tu banco y llega en segundos a la cuenta de quien cobra, sin tarjeta ni efectivo.",
   },
   {
     q: "¿rentacuenta toca mi dinero?",
-    a: "No. CoDi deposita cada pago directo en la cuenta del arrendador. rentacuenta solo registra que el banco lo confirmó.",
+    a: "No. CoDi® deposita cada pago directo en la cuenta del arrendador. rentacuenta solo registra que el banco lo confirmó.",
   },
   {
     q: "¿Quién puede ver mi historial?",
@@ -60,11 +60,11 @@ const questions = [
   },
   {
     q: "¿El puntaje de renta es mi Buró?",
-    a: "No. Es un modelo propio, basado solo en pagos confirmados con CoDi, para que un banco o una financiera vea cómo pagas la renta.",
+    a: "No. Es un modelo propio, basado solo en pagos confirmados con CoDi®, para que un banco o una financiera vea cómo pagas la renta.",
   },
   {
     q: "¿Qué necesita el arrendador?",
-    a: "Una cuenta en un banco con CoDi y su CLABE. La agrega una vez y desde ahí cobra cada mes.",
+    a: "Una cuenta en un banco con CoDi® y su CLABE. La agrega una vez y desde ahí cobra cada mes.",
   },
 ];
 
@@ -82,7 +82,7 @@ export default function Home() {
             <div className="hero-grid">
               <div className="hero-copy">
                 <h1>{PITCH}.</h1>
-                <p className="lead">Cobra o paga la renta con CoDi, directo a la cuenta. El banco confirma cada pago.</p>
+                <p className="lead">Cobra o paga la renta con CoDi®, directo a la cuenta. El banco confirma cada pago.</p>
                 <div className="actions">
                   <Link className="button primary" href="/app/">
                     Empezar en la web
@@ -176,14 +176,14 @@ export default function Home() {
                       02
                     </span>
                     <span>
-                      Desde <strong>Cobrar ahora</strong> envías una solicitud CoDi al celular de tu inquilino o le muestras un QR.
+                      Desde <strong>Cobrar ahora</strong> envías una solicitud CoDi® al celular de tu inquilino o le muestras un QR.
                     </span>
                   </li>
                   <li>
                     <span className="step-index" aria-hidden="true">
                       03
                     </span>
-                    <span>CoDi deposita la renta directo a tu cuenta. Puedes consultar el recibo después del pago.</span>
+                    <span>CoDi® deposita la renta directo a tu cuenta. Puedes consultar el recibo después del pago.</span>
                   </li>
                   <li>
                     <span className="step-index" aria-hidden="true">
@@ -199,7 +199,7 @@ export default function Home() {
             </div>
 
             <p className="callout">
-              <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi deposita cada pago directo en la cuenta del
+              <strong>rentacuenta nunca guarda tu dinero.</strong> CoDi® deposita cada pago directo en la cuenta del
               arrendador.
             </p>
           </div>
@@ -211,11 +211,11 @@ export default function Home() {
               <div className="score-copy">
                 <h2 id="puntaje">El puntaje de renta</h2>
                 <p className="section-intro">
-                  Cada mes que pagas con CoDi suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera
+                  Cada mes que pagas con CoDi® suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera
                   como un reporte, sin tu celular ni datos de tu arrendador.
                 </p>
                 <p className="note">
-                  80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi; un pago en efectivo
+                  80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi®; un pago en efectivo
                   registrado a mano no cuenta.
                 </p>
                 <p className="note">

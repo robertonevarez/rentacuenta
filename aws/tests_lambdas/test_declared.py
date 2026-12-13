@@ -23,9 +23,9 @@ class TestDeclare:
         assert decl["landlordId"] == a["landlord"]["userId"] and decl["amountCentavos"] == 1
         assert decl["method"] == "efectivo" and decl["note"] == "En mano"
         rows = t.query("charges:listForLandlord", tok)["rows"]
-        assert rows[0]["badge"] == "Pagado · sin CoDi" and rows[0]["paidVia"] == "declared"
+        assert rows[0]["badge"] == "Pagado · sin CoDi®" and rows[0]["paidVia"] == "declared"
         rentals = t.query("charges:listForTenant", {"sessionToken": a["tenant"]["token"]})
-        assert rentals[0]["charges"][0]["badge"] == "Pagado · sin CoDi" and rentals[0]["charges"][0]["paidVia"] == "declared"
+        assert rentals[0]["charges"][0]["badge"] == "Pagado · sin CoDi®" and rentals[0]["charges"][0]["paidVia"] == "declared"
         detail = t.query("charges:getForLandlord", {**tok, "chargeId": a["charge"]["_id"]})
         assert detail["declared"]["paidDate"] == "2026-11-16" and detail["declared"]["method"] == "efectivo" and detail["declared"]["note"] == "En mano"
         receipt = t.query("receipts:get", {"sessionToken": a["tenant"]["token"], "chargeId": a["charge"]["_id"]})

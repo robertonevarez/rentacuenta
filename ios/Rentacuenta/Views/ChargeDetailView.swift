@@ -10,8 +10,8 @@ struct ChargeRoute: Hashable {
   var subtitle = ""
 }
 
-/// One month of rent or one extra, for its landlord: amount and status, the CoDi request or receipt,
-/// the "Pagado sin CoDi" declaration (make it, see it, undo it) and, for an unpaid extra, "Eliminar
+/// One month of rent or one extra, for its landlord: amount and status, the CoDi® request or receipt,
+/// the "Pagado sin CoDi®" declaration (make it, see it, undo it) and, for an unpaid extra, "Eliminar
 /// cobro".
 struct ChargeDetailView: View {
   @Environment(AppModel.self) private var model
@@ -88,7 +88,7 @@ struct ChargeDetailView: View {
         Section {
           Button { showReceipt() } label: {
             LedgerRow(
-              name: "Recibo", detail: vm.receiptLoading ? "Preparando recibo…" : "Comprobante del pago con CoDi",
+              name: "Recibo", detail: vm.receiptLoading ? "Preparando recibo…" : "Comprobante del pago con CoDi®",
               amount: "", showsAvatar: false)
           }
           .accessibilityHint("Abre el recibo")
@@ -115,7 +115,7 @@ struct ChargeDetailView: View {
   }
 
   private func declarationSection(_ declaration: Declaration) -> some View {
-    CanvasSection("Pagado · sin CoDi") {
+    CanvasSection("Pagado · sin CoDi®") {
       LabeledContent("Fecha de pago", value: MXDate.long(declaration.paidDate)).canvasRows()
       LabeledContent("Método", value: declaration.method.label).canvasRows()
       if let note = declaration.note, !note.isEmpty {
@@ -133,7 +133,7 @@ struct ChargeDetailView: View {
           ? "Si fue un error, deshazlo."
           : "Este mes no cuenta para el puntaje de tu inquilino. Si fue un error, deshazlo.")
     }
-    .alert("¿Deshacer el pago sin CoDi?", isPresented: $confirmUndo) {
+    .alert("¿Deshacer el pago sin CoDi®?", isPresented: $confirmUndo) {
       Button("Deshacer", role: .destructive) {
         Task { _ = await vm.undo() }
       }
@@ -152,7 +152,7 @@ struct ChargeDetailView: View {
             vm.resetDeclaration()
             declares = true
           } label: {
-            Text("Marcar como pagado sin CoDi")
+            Text("Marcar como pagado sin CoDi®")
           }
           .buttonFont()
           .accessibilityIdentifier("charge.declare")
@@ -161,8 +161,8 @@ struct ChargeDetailView: View {
         if vm.hasOpenRequest, !vm.detail!.isPaid {
           HelpText(
             vm.isExtra
-              ? "Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi o eliminar el cobro cuando venza."
-              : "Hay una solicitud de CoDi en camino. Podrás marcar el pago sin CoDi cuando venza."
+              ? "Hay una solicitud de CoDi® en camino. Podrás marcar el pago sin CoDi® o eliminar el cobro cuando venza."
+              : "Hay una solicitud de CoDi® en camino. Podrás marcar el pago sin CoDi® cuando venza."
           )
           .accessibilityIdentifier("charge.openRequest")
           .canvasBlock()
@@ -176,7 +176,7 @@ struct ChargeDetailView: View {
         }
       } footer: {
         if vm.canDeclare {
-          HelpText("Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi.")
+          HelpText("Úsalo cuando tu inquilino te pagó en efectivo o por transferencia, fuera de CoDi®.")
         }
       }
       .alert("¿Eliminar este cobro?", isPresented: $confirmDelete) {
@@ -199,7 +199,7 @@ struct ChargeDetailView: View {
   }
 }
 
-/// "Marcar como pagado sin CoDi": the date, the method and an optional note, one question per screen.
+/// "Marcar como pagado sin CoDi®": the date, the method and an optional note, one question per screen.
 struct DeclarePaymentView: View {
   @Bindable var vm: ChargeDetailViewModel
   @State private var methodPicks = 0
@@ -256,7 +256,7 @@ struct DeclarePaymentView: View {
       }
     }
     // The confirm plays here, not as Cobros or the rental sees the charge turn paid: a payment marked
-    // without CoDi never plays the money haptic.
+    // without CoDi® never plays the money haptic.
     .submitHaptics(vm.declareOutcomes)
     .onChange(of: vm.detail?.isDeclared == true) { _, declared in
       if declared { dismiss() }

@@ -27,7 +27,7 @@ public enum Messages {
     case "RENTA_TERMINADA": return "Esta renta ya terminó."
     case "CONSENTIMIENTO_REQUERIDO": return "Para crear el enlace, acepta la autorización."
     case "SIN_HISTORIAL": return noHistory
-    case "NO_DECLARADO": return "Este mes no está marcado como pagado sin CoDi."
+    case "NO_DECLARADO": return "Este mes no está marcado como pagado sin CoDi®."
     case "INVITACION_NO_DISPONIBLE": return "Esta invitación ya no está disponible."
     default: return generic
     }
@@ -74,10 +74,10 @@ public enum Messages {
   public static let ownPhone = "Ese es tu celular. Escribe el de tu inquilino."
   public static let ownPhoneLandlord = "Ese es tu celular. Escribe el de tu arrendador."
   public static let noHistory =
-    "Todavía no tienes meses en tu historial. Podrás compartirlo cuando pagues tu primera renta con CoDi."
-  public static let clabeValidation = "CoDi valida tu CLABE en hasta 5 días hábiles."
-  public static let clabeRejected = "CoDi no aceptó esta CLABE."
-  public static let codiUnavailable = "CoDi no está disponible. Intenta de nuevo."
+    "Todavía no tienes meses en tu historial. Podrás compartirlo cuando pagues tu primera renta con CoDi®."
+  public static let clabeValidation = "CoDi® valida tu CLABE en hasta 5 días hábiles."
+  public static let clabeRejected = "CoDi® no aceptó esta CLABE."
+  public static let codiUnavailable = "CoDi® no está disponible. Intenta de nuevo."
 
   /// Why an account can't be used, from its `failureCode`. Pey's own messages are never shown.
   public static func accountFailure(_ failure: BankAccountFailure?) -> String {
@@ -88,7 +88,7 @@ public enum Messages {
     }
   }
 
-  /// Why a CoDi request failed. Pey's own messages are never shown.
+  /// Why a CoDi® request failed. Pey's own messages are never shown.
   public static func attemptFailure(_ failureCode: String?) -> String {
     failureCode == "GUARD_ACCOUNT_NOT_ACTIVE" ? clabeRejected : codiUnavailable
   }
