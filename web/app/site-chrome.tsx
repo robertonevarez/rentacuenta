@@ -15,6 +15,7 @@ const NAV = [
  * a tenant away from paying.
  */
 export function SiteHeader({ nav = false, children }: { nav?: boolean; children?: React.ReactNode }) {
+  const appUrl = downloadUrl();
   return (
     <header className={nav ? "topbar sticky" : "topbar"}>
       <div className="wrap topbar-inner">
@@ -30,9 +31,14 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
                 </li>
               ))}
             </ul>
-            <Link className="button primary compact" href="/app/">
+            <Link className={appUrl ? "button secondary compact" : "button primary compact"} href="/app/">
               Entrar
             </Link>
+            {appUrl ? (
+              <a className="button primary compact" href={appUrl}>
+                App iPhone
+              </a>
+            ) : null}
           </nav>
         ) : null}
         {children}

@@ -101,12 +101,25 @@ export default function Home() {
                   La renta llega directo a la CLABE del arrendador. El banco confirma cada pago y suma a tu historial.
                 </p>
                 <div className="actions">
-                  <Link className="button primary" href="/app/">
-                    Empezar en la web
-                  </Link>
-                  <a className="button secondary" href="#como-funciona">
-                    Cómo funciona
-                  </a>
+                  {appUrl ? (
+                    <>
+                      <a className="button primary" href={appUrl}>
+                        Descargar para iPhone
+                      </a>
+                      <Link className="button secondary" href="/app/">
+                        Empezar en la web
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link className="button primary" href="/app/">
+                        Empezar en la web
+                      </Link>
+                      <a className="button secondary" href="#como-funciona">
+                        Cómo funciona
+                      </a>
+                    </>
+                  )}
                 </div>
               </div>
 
