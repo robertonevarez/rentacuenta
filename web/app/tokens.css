@@ -130,10 +130,6 @@
   /* Decorative only (rules, faint marks): below 4.5:1, never for text that matters. */
   --ink-tertiary: #8f8f8f;
   --on-ink: #ffffff;
-  /* The app badge stays black with white type in both palettes. */
-  --badge-bg: #000000;
-  --badge-ink: #ffffff;
-  --badge-border: #595959;
   /* Apple's button blue (#0071E3, as on apple.com), the same in light and dark, for brand shapes: the primary button, the score bars, paid progress segments and the paid mark.
      Never text, status, links or focus rings. White labels on it are 4.7:1. */
   --primary: #0071e3;

@@ -103,15 +103,8 @@ export default function Home() {
                 <div className="actions">
                   {appUrl ? (
                     <>
-                      <a className="button store" href={appUrl}>
-                        <svg className="store-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                          <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                          <path d="M10.5 18.5h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                        </svg>
-                        <span className="store-text">
-                          <span className="store-kicker">Descárgala en</span>
-                          <span className="store-name">TestFlight</span>
-                        </span>
+                      <a className="button primary" href={appUrl}>
+                        Descargar en TestFlight
                       </a>
                       <Link className="button secondary" href="/app/">
                         Empezar en la web

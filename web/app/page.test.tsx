@@ -32,13 +32,12 @@ describe("landing page", () => {
     expect(html).not.toMatch(/Próximamente|123456|href="\/t\//);
   });
 
-  it("leads the hero with the iPhone app badge, with the web app beside it", () => {
+  it("leads the hero with the TestFlight download, with the web app beside it", () => {
     expect(html).toContain(
-      '<div class="actions"><a class="button store" href="https://testflight.apple.com/join/EhExs3YV">',
+      '<div class="actions"><a class="button primary" href="https://testflight.apple.com/join/EhExs3YV">Descargar en TestFlight</a>',
     );
-    expect(html).toContain("Descárgala en");
     expect(html).toContain('<a class="button secondary" href="/app">Empezar en la web</a></div>');
-    expect(html).toContain('<a class="button primary compact" href="https://testflight.apple.com/join/EhExs3YV">App iPhone</a>');
+    expect(html).toContain('<a class="button primary compact" href="https://testflight.apple.com/join/EhExs3YV">Descargar</a>');
     expect(html).not.toMatch(/text-link|link-button/);
   });
 
@@ -48,7 +47,7 @@ describe("landing page", () => {
     for (const inner of groups) {
       const links = [...inner.matchAll(/<a class="([^"]*)"/g)].map(([, cls]) => cls);
       expect(links.length, inner).toBeGreaterThan(0);
-      expect(links.every((cls) => ["button primary", "button secondary", "button store"].includes(cls)), inner).toBe(true);
+      expect(links.every((cls) => ["button primary", "button secondary"].includes(cls)), inner).toBe(true);
     }
   });
 
@@ -75,7 +74,7 @@ describe("landing page", () => {
       expect(header).toContain(`href="/#${id}"`);
       expect(html).toContain(`id="${id}"`);
     }
-    expect(header).toContain('<a class="topnav-login" href="/app">Entrar</a>');
+    expect(header).toContain('<a class="button secondary compact" href="/app">Entrar</a>');
   });
 
   it("states the four promises under the hero and answers the common questions in native disclosures", () => {

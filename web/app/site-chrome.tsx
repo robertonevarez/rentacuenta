@@ -33,11 +33,11 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
             </ul>
             {appUrl ? (
               <>
-                <Link className="topnav-login" href="/app/">
+                <Link className="button secondary compact" href="/app/">
                   Entrar
                 </Link>
                 <a className="button primary compact" href={appUrl}>
-                  App iPhone
+                  Descargar
                 </a>
               </>
             ) : (
