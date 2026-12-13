@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SAMPLE_REPORT } from "@/lib/sample-report";
-import { PITCH } from "@/lib/site";
+import { PITCH, downloadUrl } from "@/lib/site";
 import { HeroBackdrop } from "./_components/hero-backdrop";
 import { ReportPreview } from "./_components/report";
 import { SampleCobros } from "./_components/sample-cobros";
@@ -85,6 +85,7 @@ function withRegisteredMark(text: string) {
 }
 
 export default function Home() {
+  const appUrl = downloadUrl();
   return (
     <>
       <SiteHeader nav />
@@ -288,6 +289,11 @@ export default function Home() {
               <Link className="button secondary" href="/app/">
                 Empezar en la web
               </Link>
+              {appUrl ? (
+                <a className="button secondary" href={appUrl}>
+                  App para iPhone en TestFlight
+                </a>
+              ) : null}
             </div>
           </div>
         </section>

@@ -28,7 +28,8 @@ describe("landing page", () => {
     const closing = html.slice(html.indexOf('<section class="section closing"'));
     expect(closing).toContain('<a class="button secondary" href="/app">Empezar en la web</a>');
     expect(closing).toContain("Entra con tu celular si tienes invitación.");
-    expect(html).not.toMatch(/Próximamente|TestFlight|123456|href="\/t\//);
+    expect(closing).toContain('<a class="button secondary" href="https://testflight.apple.com/join/EhExs3YV">');
+    expect(html).not.toMatch(/Próximamente|123456|href="\/t\//);
   });
 
   it("gives the hero a primary web CTA with Cómo funciona beside it", () => {

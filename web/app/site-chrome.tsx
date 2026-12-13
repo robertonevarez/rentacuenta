@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, downloadUrl } from "@/lib/site";
 
 /** The landing's sections, linked from the header (wide screens) and the footer. */
 const NAV = [
@@ -42,6 +42,7 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
 }
 
 export function SiteFooter() {
+  const appUrl = downloadUrl();
   return (
     <footer className="footer">
       <div className="wrap">
@@ -56,6 +57,11 @@ export function SiteFooter() {
               <li>
                 <Link href="/app/">Empezar en la web</Link>
               </li>
+              {appUrl ? (
+                <li>
+                  <a href={appUrl}>App para iPhone (TestFlight)</a>
+                </li>
+              ) : null}
               <li>
                 <Link href="/#como-funciona">Cómo funciona</Link>
               </li>

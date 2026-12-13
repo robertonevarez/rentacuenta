@@ -7,7 +7,7 @@ export const DESCRIPTION =
  * Store listing. Null until one exists; the invite page shows the download button only for a real
  * http(s) URL, so it never promises a download that isn't there.
  */
-export const APP_DOWNLOAD_URL: string | null = null;
+export const APP_DOWNLOAD_URL: string | null = "https://testflight.apple.com/join/EhExs3YV";
 
 export function downloadUrl(url: string | null = APP_DOWNLOAD_URL): string | null {
   return url && /^https?:\/\//.test(url) ? url : null;

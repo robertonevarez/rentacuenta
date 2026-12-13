@@ -16,7 +16,7 @@ describe("invite page", () => {
   });
 
   it("promises no download until the app has a real link", () => {
-    const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} />);
+    const html = renderToStaticMarkup(<InviteView invite={{ status: "pending", ...base }} appUrl={null} />);
     expect(html).not.toContain("Descargar");
     expect(html).not.toContain('href="/#app"');
     expect(html).toContain("La app para iPhone está por salir.");
