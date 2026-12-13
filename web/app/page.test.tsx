@@ -151,9 +151,9 @@ describe("landing page", () => {
   });
 
   it("describes how both roles get started in the app", () => {
-    expect(html).toContain("puedes invitarlo desde la app");
-    expect(html).toContain("Agregas tu CLABE, la propiedad y los datos de tu inquilino");
-    expect(html).toContain("Consultas el recibo en cuanto el banco confirma el pago");
+    expect(html).toContain("invitas a tu arrendador");
+    expect(html).toContain("Agregas tu CLABE, la propiedad y a tu inquilino");
+    expect(html).toContain("Ves tu recibo en cuanto el banco confirma el pago");
   });
 
   it("states market figures only with their source from docs/competition.md", () => {

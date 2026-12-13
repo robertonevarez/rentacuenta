@@ -39,7 +39,14 @@ function PointsBar({ points, maxPoints }: { points: number; maxPoints: number })
   );
 }
 
-export function ScoreComponents({ components }: { components: ScoreComponent[] }) {
+export function ScoreComponents({
+  components,
+  notes,
+}: {
+  components: ScoreComponent[];
+  /** Shorter lines by component, for the landing preview; the report keeps the backend's explanation. */
+  notes?: Partial<Record<ScoreComponent["key"], string>>;
+}) {
   return (
     <ul className="report-components">
       {components.map((c) => (
@@ -51,7 +58,7 @@ export function ScoreComponents({ components }: { components: ScoreComponent[] }
             </span>
           </div>
           <PointsBar points={c.points} maxPoints={c.maxPoints} />
-          <p>{c.explanation}</p>
+          <p>{notes?.[c.key] ?? c.explanation}</p>
         </li>
       ))}
     </ul>
@@ -257,7 +264,15 @@ export function ReportPreview({ report }: { report: Report }) {
       <p className="report-preview-sub">
         Ejemplo: {report.tenantName} · {plural(report.monthsCounted, "mes verificado", "meses verificados")} con CoDi®
       </p>
-      <ScoreComponents components={report.components} />
+      <ScoreComponents
+        components={report.components}
+        notes={{
+          onTime: `${report.onTimeMonths} de ${report.monthsCounted} meses a tiempo.`,
+          history: `${plural(report.monthsCounted, "mes", "meses")} de historial.`,
+          streak: `${plural(report.streakMonths, "mes seguido", "meses seguidos")} a tiempo.`,
+          avgLate: `${plural(report.totalDaysLate, "día", "días")} de atraso en total.`,
+        }}
+      />
     </aside>
   );
 }

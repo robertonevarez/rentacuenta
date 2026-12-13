@@ -827,9 +827,9 @@ html:has(.topbar.sticky) {
 .proof {
   list-style: none;
   display: grid;
-  gap: var(--row-padding);
+  gap: var(--section-gap);
   margin: 0;
-  padding: var(--section-gap) 0;
+  padding: var(--space-8) 0;
   border-block: 1px solid var(--border);
 }
 
@@ -848,7 +848,7 @@ html:has(.topbar.sticky) {
 @media (min-width: 720px) {
   .proof {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--section-gap);
+    gap: var(--space-8);
   }
 }
 
@@ -859,7 +859,7 @@ html:has(.topbar.sticky) {
   }
 
   .proof li {
-    padding: 0 var(--section-gap);
+    padding: 0 var(--space-8);
   }
 
   .proof li:first-child {
@@ -873,6 +873,18 @@ html:has(.topbar.sticky) {
 
 .section-head {
   margin: 0 0 var(--section-break);
+}
+
+/* A section that is only its header ("¿Por qué ahora?") ends on its text, so the next section's
+   padding alone sets the gap. */
+.section-head:last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 720px) {
+  .section-head:not(:last-child) {
+    margin-bottom: var(--space-16);
+  }
 }
 
 .section-head h2 {
@@ -903,8 +915,12 @@ html:has(.topbar.sticky) {
   font-weight: var(--type-heading-weight);
   line-height: var(--line-height-title);
   letter-spacing: var(--letter-spacing-display);
-  margin: 0 0 var(--stack-regular);
+  margin: 0 0 var(--section-gap);
   text-wrap: pretty;
+}
+
+.section-head .stat-source {
+  margin-top: var(--section-header-gap);
 }
 
 /* The market figures: oversized Lora numbers over a hairline, side by side from 960 px with a
@@ -915,8 +931,12 @@ html:has(.topbar.sticky) {
 }
 
 .stats li {
-  padding: var(--section-gap) 0 0;
+  padding: var(--space-8) 0 0;
   border-top: 1px solid var(--ink);
+}
+
+.stats li > p:not(.stat-figure) {
+  max-width: var(--hero-copy-max-width);
 }
 
 .stats .stat-figure {
@@ -929,7 +949,7 @@ html:has(.topbar.sticky) {
 @media (min-width: 960px) {
   .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--section-gap);
+    gap: var(--section-break);
   }
 }
 
@@ -969,11 +989,17 @@ html:has(.topbar.sticky) {
   }
 }
 
+@media (min-width: 960px) {
+  .blocks {
+    gap: var(--space-20);
+  }
+}
+
 .block-head {
   display: flex;
   align-items: center;
   gap: var(--inline-gap);
-  margin-bottom: var(--section-gap);
+  margin-bottom: var(--space-8);
 }
 
 .block-head h3 {
@@ -990,8 +1016,9 @@ html:has(.topbar.sticky) {
   display: grid;
   grid-template-columns: var(--space-12) minmax(0, 1fr);
   gap: var(--inline-gap);
+  align-items: baseline;
   margin: 0;
-  padding: var(--row-padding) 0;
+  padding: var(--section-gap) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -1012,8 +1039,8 @@ html:has(.topbar.sticky) {
 }
 
 .landing .callout {
-  margin: var(--section-break) 0 0;
-  padding: var(--section-gap) 0 0;
+  margin: var(--space-16) 0 0;
+  padding: var(--space-8) 0 0;
   border-block: 0;
   border-top: 1px solid var(--ink);
   max-width: var(--landing-max-width);
@@ -1024,11 +1051,6 @@ html:has(.topbar.sticky) {
 .section.band {
   background: var(--bg);
   color: var(--ink);
-}
-
-/* "Cómo funciona" runs into the score as one navy block, with a single section break between. */
-.section.band + .section.band {
-  padding-top: 0;
 }
 
 .section.inverse {
@@ -1063,10 +1085,19 @@ html:has(.topbar.sticky) {
 
 .score-copy h2 {
   font-size: var(--type-section-size);
+  margin-bottom: var(--section-header-gap);
 }
 
 .score-copy .section-intro {
-  margin-bottom: var(--section-gap);
+  margin: 0 0 var(--section-gap);
+}
+
+.score-copy .note {
+  margin: 0;
+}
+
+.band .report-components li {
+  padding-block: var(--section-gap);
 }
 
 .band .report-preview {
