@@ -48,7 +48,7 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div className="footer-brand">
             <span className="footer-wordmark">{SITE_NAME}</span>
-            <p>Tu renta cuenta. Cobros de renta con CoDi®, directo a la cuenta, confirmados por el banco.</p>
+            <p>Cobros de renta con CoDi®, directo a la cuenta del arrendador y confirmados por el banco.</p>
           </div>
           <nav aria-label="Producto">
             <p className="footer-heading">Producto</p>

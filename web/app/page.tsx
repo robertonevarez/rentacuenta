@@ -33,22 +33,22 @@ const problemStats = [
 /** The promises under the hero, each one a fact the product keeps. */
 const proofPoints = [
   { title: "Confirmado por el banco", text: "Cada pago CoDi® queda con su rastro bancario." },
-  { title: "Directo a la cuenta", text: "La renta llega a la CLABE del arrendador." },
+  { title: "Directo a la CLABE", text: "La renta llega a la cuenta del arrendador." },
   { title: "Puntaje de 0 a 100", text: "Ves qué lo forma y cómo sube mes con mes." },
-  { title: "Tú decides", text: "Lo compartes con un enlace que puedes desactivar." },
+  { title: "Tú decides quién lo ve", text: "Con un enlace que puedes desactivar." },
 ];
 
 const tenantSteps = [
-  "Entra con tu celular. Si tu arrendador todavía no usa rentacuenta, puedes invitarlo desde la app.",
-  "Abre tu renta y elige Pagar. Aprueba la solicitud de CoDi® en la app de tu banco.",
-  "Consulta el recibo cuando el banco confirme el pago.",
-  "Revisa tu puntaje de renta y comparte tu historial si tú lo decides.",
+  "Entras con tu celular. Si tu arrendador aún no usa rentacuenta, puedes invitarlo desde la app.",
+  "Eliges Pagar y apruebas la solicitud de CoDi® en la app de tu banco.",
+  "Consultas el recibo en cuanto el banco confirma el pago.",
+  "Ves tu puntaje de renta y compartes tu historial solo si quieres.",
 ];
 
 const questions = [
   {
     q: "¿Qué es CoDi®?",
-    a: "Es el sistema de cobros digitales de Banxico. El pago sale de la app de tu banco y llega en segundos a la cuenta de quien cobra, sin tarjeta ni efectivo.",
+    a: "El sistema de cobros digitales de Banxico. El pago sale de la app de tu banco y llega en segundos a la cuenta de quien cobra.",
   },
   {
     q: "¿rentacuenta toca mi dinero?",
@@ -56,11 +56,11 @@ const questions = [
   },
   {
     q: "¿Quién puede ver mi historial?",
-    a: "Nadie, hasta que tú lo compartes. El enlace dura 30 días, puedes desactivarlo cuando quieras y no muestra tu celular ni los datos de tu arrendador.",
+    a: "Nadie, hasta que tú lo compartes. El enlace dura 30 días, lo puedes desactivar y no muestra tu celular ni los datos de tu arrendador.",
   },
   {
     q: "¿El puntaje de renta es mi Buró?",
-    a: "No. Es un modelo propio, basado solo en pagos confirmados con CoDi®, para que un banco o una financiera vea cómo pagas la renta.",
+    a: "No. Es un modelo propio que solo usa pagos confirmados con CoDi®, para que un banco o una financiera vea cómo pagas la renta.",
   },
   {
     q: "¿Qué necesita el arrendador?",
@@ -69,6 +69,20 @@ const questions = [
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Sets each ® of a display line as a small raised mark, so "CoDi®" doesn't shout at 72 px. */
+function withRegisteredMark(text: string) {
+  return text.split("®").flatMap((part, index) =>
+    index === 0
+      ? [part]
+      : [
+          <span key={index} className="reg">
+            ®
+          </span>,
+          part,
+        ],
+  );
+}
 
 export default function Home() {
   return (
@@ -81,8 +95,11 @@ export default function Home() {
           <div className="wrap">
             <div className="hero-grid">
               <div className="hero-copy">
-                <h1>{PITCH}.</h1>
-                <p className="lead">Cobra o paga la renta con CoDi®, directo a la cuenta. El banco confirma cada pago.</p>
+                <h1>{withRegisteredMark(PITCH)}.</h1>
+                <p className="lead">
+                  La renta llega directo a la CLABE del arrendador y el banco confirma cada pago. Cada mes pagado suma
+                  a tu historial de renta.
+                </p>
                 <div className="actions">
                   <Link className="button primary" href="/app/">
                     Empezar en la web
@@ -112,10 +129,10 @@ export default function Home() {
         <section className="section" aria-labelledby="problema">
           <div className="wrap">
             <div className="section-head split">
-              <h2 id="problema">El problema</h2>
+              <h2 id="problema">Pagas la renta a tiempo, pero no queda prueba</h2>
               <p className="section-intro">
-                Pagar la renta a tiempo por años no cuenta para un crédito: no queda una prueba que un banco pueda
-                verificar. Y el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
+                Años de renta pagada no cuentan para un crédito, porque un banco no tiene cómo verificarlos. Del otro
+                lado, el arrendador cobra por WhatsApp y revisa su estado de cuenta a mano.
               </p>
             </div>
             <ul className="stats">
@@ -137,7 +154,8 @@ export default function Home() {
             <div className="section-head split">
               <h2 id="como-funciona-title">Cómo funciona</h2>
               <p className="section-intro">
-                Entra a la app web con tu celular. Desde la misma cuenta puedes pagar tu renta, cobrar rentas o hacer ambas cosas.
+                Una sola cuenta para pagar tu renta, cobrar rentas o las dos cosas. Entras desde la app web con tu
+                celular.
               </p>
             </div>
 
@@ -169,21 +187,22 @@ export default function Home() {
                     <span className="step-index" aria-hidden="true">
                       01
                     </span>
-                    <span>Agregas tu CLABE, la propiedad y los datos de tu inquilino para crear la renta.</span>
+                    <span>Agregas tu CLABE, la propiedad y los datos de tu inquilino.</span>
                   </li>
                   <li>
                     <span className="step-index" aria-hidden="true">
                       02
                     </span>
                     <span>
-                      Desde <strong>Cobrar ahora</strong> envías una solicitud CoDi® al celular de tu inquilino o le muestras un QR.
+                      Con <strong>Cobrar ahora</strong> envías una solicitud CoDi® al celular de tu inquilino, o le
+                      muestras un QR.
                     </span>
                   </li>
                   <li>
                     <span className="step-index" aria-hidden="true">
                       03
                     </span>
-                    <span>CoDi® deposita la renta directo a tu cuenta. Puedes consultar el recibo después del pago.</span>
+                    <span>Recibes la renta directo en tu cuenta y consultas el recibo en la app.</span>
                   </li>
                   <li>
                     <span className="step-index" aria-hidden="true">
@@ -209,14 +228,14 @@ export default function Home() {
           <div className="wrap">
             <div className="score-grid">
               <div className="score-copy">
-                <h2 id="puntaje">El puntaje de renta</h2>
+                <h2 id="puntaje">Un puntaje que puedes mostrar a un banco</h2>
                 <p className="section-intro">
-                  Cada mes que pagas con CoDi® suma a un puntaje de 0 a 100. Lo compartes con un banco o una financiera
-                  como un reporte, sin tu celular ni datos de tu arrendador.
+                  Cada mes que pagas con CoDi® suma a un puntaje de 0 a 100. Lo compartes como reporte con un banco o
+                  una financiera, sin tu celular ni los datos de tu arrendador.
                 </p>
                 <p className="note">
-                  80 o más es Excelente y de 60 a 79 es Bueno. Solo cuentan los pagos con CoDi®; un pago en efectivo
-                  registrado a mano no cuenta.
+                  80 o más es Excelente; de 60 a 79, Bueno. Solo cuentan los pagos con CoDi®, no los pagos en efectivo
+                  registrados a mano.
                 </p>
                 <p className="note">
                   Es un modelo de demostración. No es un puntaje de Buró de Crédito ni una calificación oficial.
@@ -239,9 +258,9 @@ export default function Home() {
               <div>
                 <p className="statement">
                   El <strong>14 de diciembre de 2026</strong> entran en vigor las reglas de Banxico: todos los bancos
-                  mostrarán igual los pagos desde el celular, con un código QR para recibir. Cada pago con CoDi deja un
-                  rastro bancario verificable.
+                  mostrarán igual los pagos desde el celular, con un código QR para recibir.
                 </p>
+                <p className="section-intro">Cada pago con CoDi® deja un rastro bancario verificable.</p>
                 <p className="stat-source">
                   Fuente: Banxico, Circulares 9/2026 y 10/2026, según{" "}
                   <a href="https://www.informabtl.com/pagos-qr-mexico-14-diciembre-2026-pey-codi/">InformaBTL</a>
@@ -271,7 +290,7 @@ export default function Home() {
         <section className="section closing" aria-labelledby="demo">
           <div className="wrap">
             <h2 id="demo" className="closing-title">
-              Tu renta cuenta.
+              Empieza con la renta de este mes.
             </h2>
             <p>Entra con tu celular si tienes invitación. También puedes explorar la demo desde la app web.</p>
             <div className="actions">

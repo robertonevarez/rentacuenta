@@ -1,5 +1,5 @@
 export const SITE_NAME = "rentacuenta";
-export const PITCH = "Tu renta ya es tu historial crediticio";
+export const PITCH = "Cobra y paga la renta con CoDi®";
 export const DESCRIPTION =
   "Paga la renta con CoDi® y convierte cada pago en un historial confirmado por el banco y un puntaje de renta que puedes compartir con un banco o una financiera.";
 /**

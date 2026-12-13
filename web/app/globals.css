@@ -213,10 +213,11 @@ html:has(.topbar.sticky) {
 /* Hero */
 
 /* The hero is its own stacking context: the drifting backdrop sits behind its content. */
+/* It closes on a shorter break than a section: the proof strip under it reads as part of the hero. */
 .hero {
   position: relative;
   isolation: isolate;
-  padding: var(--section-padding) 0;
+  padding: var(--section-padding) 0 var(--space-16);
 }
 
 .hero > .wrap {
@@ -801,12 +802,14 @@ html:has(.topbar.sticky) {
 
 .hero .lead {
   font-size: var(--type-headline-size);
+  text-wrap: balance;
 }
 
+/* Left-aligned under the copy on phones and tablets, like every other block on the page. */
 .hero .ledger {
   width: 100%;
   margin: 0;
-  justify-self: center;
+  justify-self: start;
 }
 
 @media (min-width: 960px) {
@@ -904,7 +907,7 @@ html:has(.topbar.sticky) {
   text-wrap: pretty;
 }
 
-/* The market figures: oversized Lora numbers over a hairline, side by side from 720 px with a
+/* The market figures: oversized Lora numbers over a hairline, side by side from 960 px with a
    hairline between them. */
 .stats {
   display: grid;
@@ -922,7 +925,8 @@ html:has(.topbar.sticky) {
   margin-bottom: var(--stack-regular);
 }
 
-@media (min-width: 720px) {
+/* Three across only from 960 px: on a tablet "6.1 millones" would break at the figure size. */
+@media (min-width: 960px) {
   .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--section-gap);
@@ -1123,14 +1127,21 @@ html:has(.topbar.sticky) {
   color: var(--ink-secondary);
 }
 
-/* The closing: the tagline set large, the demo line and its button under it. */
+/* The closing: a plain call to action at the hero's size, the demo line and its button under it. */
 .closing-title {
   font-family: var(--font-display);
   font-size: var(--type-closing-size);
   font-weight: var(--type-heading-weight);
-  letter-spacing: var(--letter-spacing-mega);
-  line-height: 1;
-  margin: 0 0 var(--section-gap);
+  letter-spacing: var(--letter-spacing-score-hero);
+  max-width: var(--landing-max-width);
+  margin: 0 0 var(--section-header-gap);
+}
+
+/* The registered mark in a large Lora line sits small and raised, as in print. */
+.reg {
+  font-size: 45%;
+  vertical-align: super;
+  line-height: 0;
 }
 
 .placeholder {

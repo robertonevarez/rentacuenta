@@ -5,8 +5,13 @@ import Home from "./page";
 const html = renderToStaticMarkup(<Home />);
 
 describe("landing page", () => {
-  it("leads with the pitch line in Spanish", () => {
-    expect(html).toContain("<h1>Tu renta ya es tu historial crediticio.</h1>");
+  it("leads with what it does in Spanish, the ® set as a small mark", () => {
+    expect(html).toContain('<h1>Cobra y paga la renta con CoDi<span class="reg">®</span>.</h1>');
+  });
+
+  it("uses no slogan: neither the old tagline nor the old pitch", () => {
+    expect(html).not.toContain("Tu renta cuenta");
+    expect(html).not.toContain("historial crediticio");
   });
 
   it("links to the sample report and the privacy notice", () => {
@@ -77,11 +82,11 @@ describe("landing page", () => {
     expect(html).toContain("CoDi® deposita cada pago directo en la cuenta del arrendador.");
   });
 
-  it("sets the score in the dark band and closes with the tagline", () => {
+  it("sets the score in the dark band and closes with a plain call to action", () => {
     const band = html.slice(html.indexOf('<section class="section band" aria-labelledby="puntaje"'));
     expect(band.indexOf("Vista previa del reporte de ejemplo")).toBeGreaterThan(0);
     expect(band.indexOf("Vista previa del reporte de ejemplo")).toBeLessThan(band.indexOf("</section>"));
-    expect(html).toContain('<h2 id="demo" class="closing-title">Tu renta cuenta.</h2>');
+    expect(html).toContain('<h2 id="demo" class="closing-title">Empieza con la renta de este mes.</h2>');
   });
 
   it("shows the preview's score as 83.0/100, as on iOS", () => {
@@ -148,7 +153,7 @@ describe("landing page", () => {
   it("describes how both roles get started in the app", () => {
     expect(html).toContain("puedes invitarlo desde la app");
     expect(html).toContain("Agregas tu CLABE, la propiedad y los datos de tu inquilino");
-    expect(html).toContain("Consulta el recibo cuando el banco confirme el pago");
+    expect(html).toContain("Consultas el recibo en cuanto el banco confirma el pago");
   });
 
   it("states market figures only with their source from docs/competition.md", () => {

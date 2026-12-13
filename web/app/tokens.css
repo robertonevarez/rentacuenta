@@ -87,14 +87,15 @@
   --type-display-weight: var(--type-heading-weight);
   --type-title-size: 1.375rem;
   --type-title-weight: var(--type-heading-weight);
-  /* Landing only: the hero and section headings step up from 720 px; on phones they are the display and title roles. */
+  /* Landing only: the hero and section headings step up from 720 px. On phones the hero is the display
+     role and a section heading sits a step over the title role, so it still leads the 22 px statement. */
   --type-hero-size: var(--type-display-size);
-  --type-section-size: var(--type-title-size);
-  --type-statement-size: 1.5rem;
-  /* Landing only: the market figures, and the closing line. */
+  --type-section-size: 1.75rem;
+  --type-statement-size: var(--type-title-size);
+  /* Landing only: the market figures. The closing call to action is set at the hero size, a sentence
+     like the hero's, not an oversized line. */
   --type-figure-size: 2.5rem;
-  --type-closing-size: 3rem;
-  --letter-spacing-mega: -0.045em;
+  --type-closing-size: var(--type-hero-size);
   --type-hero-number-size: 3rem;
   --type-hero-number-weight: var(--type-heading-weight);
   /* The score on the report and the landing preview, as iOS scoreHero: Lora 64, proportional
@@ -171,14 +172,12 @@
     --type-section-size: 2.5rem;
     --type-statement-size: 1.75rem;
     --type-figure-size: 3.5rem;
-    --type-closing-size: 5rem;
   }
 }
 
 @media (min-width: 960px) {
   :root {
     --type-hero-size: 4.5rem;
-    --type-closing-size: 6.5rem;
   }
 }
 
