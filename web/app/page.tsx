@@ -98,7 +98,7 @@ export default function Home() {
               <div className="hero-copy">
                 <h1>{withRegisteredMark(PITCH)}.</h1>
                 <p className="lead">
-                  La renta llega directo a la CLABE del arrendador. El banco confirma cada pago y suma a tu historial.
+                  Con CoDi®, la renta llega directo a la CLABE del arrendador y el banco confirma cada pago. Si cobras rentas, ves quién ya pagó.
                 </p>
                 <div className="actions">
                   {appUrl ? (

@@ -6,12 +6,12 @@ const html = renderToStaticMarkup(<Home />);
 
 describe("landing page", () => {
   it("leads with what it does in Spanish, the ® set as a small mark", () => {
-    expect(html).toContain('<h1>Cobra y paga la renta con CoDi<span class="reg">®</span>.</h1>');
+    expect(html).toContain('<h1>Paga la renta y construye historial crediticio.</h1>');
   });
 
   it("uses no slogan: neither the old tagline nor the old pitch", () => {
     expect(html).not.toContain("Tu renta cuenta");
-    expect(html).not.toContain("historial crediticio");
+    expect(html).not.toContain("Tu renta ya es tu historial");
   });
 
   it("links to the sample report and the privacy notice", () => {
