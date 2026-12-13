@@ -31,14 +31,20 @@ export function SiteHeader({ nav = false, children }: { nav?: boolean; children?
                 </li>
               ))}
             </ul>
-            <Link className={appUrl ? "button secondary compact" : "button primary compact"} href="/app/">
-              Entrar
-            </Link>
             {appUrl ? (
-              <a className="button primary compact" href={appUrl}>
-                App iPhone
-              </a>
-            ) : null}
+              <>
+                <Link className="topnav-login" href="/app/">
+                  Entrar
+                </Link>
+                <a className="button primary compact" href={appUrl}>
+                  App iPhone
+                </a>
+              </>
+            ) : (
+              <Link className="button primary compact" href="/app/">
+                Entrar
+              </Link>
+            )}
           </nav>
         ) : null}
         {children}
